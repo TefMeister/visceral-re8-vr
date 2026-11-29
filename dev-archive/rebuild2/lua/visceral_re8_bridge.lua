@@ -704,6 +704,12 @@ end
 -- last: right after the loader's own placing, where our second placing call already stands [verified-live
 -- 2026-11-26 for the call; the plain write of the offset is NOT worn]. It proves itself in the log: what was
 -- asked and what the solver holds after the write, on the first picture of every ease.
+-- 2026-11-30 (b195), worn on b194: Tefa, the crib scene: "rose sunk through the crib". The hold had kept the body
+-- 11.4 cm level and 8.2 cm DOWN for the scene's first moment while Ethan lowered her (the log, c10e050_00). So:
+-- (1) only the level part is held; the height goes to the loader's at once, as before b194 (the slide's jump that
+-- the hold is for is a level one, 13.2 cm, measured 2026-11-29); (2) a scene that starts while Rose is carried
+-- (the game's own arms, B.game_arms) is not held at all: the loader's zero stands, as before b194.
+local ease_carried = false
 local ease_off, ease_told, ease_error_told, ease_read_told = nil, 0, false, false
 local function ease_leg()
     local player = re8vr.player
@@ -715,11 +721,16 @@ local function event_ease(in_scene)
     if ease == nil then return end
     local share, began = ease.step(in_scene, os.clock())
     if in_scene then
+        if began and ease_carried and ease_told < 40 then
+            ease_told = ease_told + 1
+            log.info(string.format("%s event ease: a scene starts (%s) with Rose carried: not held, the loader's zero stands", TAG, tostring(event_name())))
+        end
+        if ease_carried then return end
         if ease_off == nil or share <= 0.0 then return end        -- nothing kept, or all gone: the loader's zero stands
         if re8vr.in_re8_end_game_event or re8vr.has_vehicle then return end
         local ik = ease_leg()
         if ik == nil then return end
-        ik:call("set_CenterOffset", Vector3f.new(ease_off.x * share, ease_off.y * share, ease_off.z * share))
+        ik:call("set_CenterOffset", Vector3f.new(ease_off.x * share, 0.0, ease_off.z * share))
         if began and ease_told < 40 then
             ease_told = ease_told + 1
             local got = ik:call("get_CenterOffset")
@@ -734,11 +745,12 @@ local function event_ease(in_scene)
     local o = ik and ik:call("get_CenterOffset")
     if o == nil then ease_off = nil return end
     ease_off = { x = o.x, y = o.y, z = o.z }
+    ease_carried = B.game_arms()
     if not ease_read_told then
         ease_read_told = true
         log.info(string.format("%s event ease: the leg solver's offset reads %.3f, %.3f, %.3f", TAG, o.x, o.y, o.z))
     end
-    if share < 1.0 then ik:call("set_CenterOffset", Vector3f.new(o.x * share, o.y * share, o.z * share)) end
+    if share < 1.0 then ik:call("set_CenterOffset", Vector3f.new(o.x * share, o.y, o.z * share)) end
 end
 local function event_ease_safe(in_scene)
     local ok, e = pcall(event_ease, in_scene)

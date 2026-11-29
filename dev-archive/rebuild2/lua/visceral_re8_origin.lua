@@ -32,12 +32,29 @@ local function safe(f, ...)
     return nil
 end
 
-local function set_now(why)
+-- 2026-11-30 (b195): the per-load set never LOWERS the standing height. Tefa, after the slide on b194: "ethan seems
+-- to be above ground just a little when walking and only very slightly when still". The log: the per-load set after
+-- the slide (a new player object) took the headset 16 cm lower than the set before it (-0.16 against -0.01: the
+-- head bent or crouched right after the slide), and from then on the walk file has the feet and the hip 12 to 15 cm
+-- higher than before it and than on b193 [measured 2026-11-30, n=1 run]. So a per-load set keeps the old height when
+-- the head is more than LOWER_OK_M below it (a crouch); it may raise it (sat down at launch, stood up later). The
+-- first set and a system recenter (the jump) take the height as it is: the room's frame has changed then.
+local LOWER_OK_M = 0.05
+local set_y = nil               -- the height of the last set, in the headset's own frame
+
+local function set_now(why, keep_height)
     local p = safe(function() return vrmod:get_position(0) end)
     if p == nil then
         log.info(TAG .. " NOT set (" .. why .. "): the headset's position could not be read")
         return
     end
+    if keep_height and set_y ~= nil and p.y < set_y - LOWER_OK_M then
+        local low = (set_y - p.y) * 100.0
+        local ok = pcall(function() p.y = set_y end)
+        log.info(string.format("%s %s: the head is %.0f cm below the standing height (a crouch?): %s", TAG, why, low,
+            ok and "the height is kept, only the place is set" or "the height could not be kept"))
+    end
+    set_y = p.y
     local ok = pcall(function() vrmod:set_standing_origin(p) end)
     if not ok then
         log.info(TAG .. " NOT set (" .. why .. "): set_standing_origin failed")
@@ -80,7 +97,7 @@ re.on_frame(function()
     since = since or now
     if now - since < SETTLE_S then return end
     done_for = player
-    set_now("gameplay started, headset worn")
+    set_now("gameplay started, headset worn", true)
 end)
 
 log.info(TAG .. " loaded")
