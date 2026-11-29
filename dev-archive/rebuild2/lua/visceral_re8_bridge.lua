@@ -186,7 +186,7 @@ local function place_numbers()
         log.info(TAG .. " stop jog: " .. (sj > 0.5 and "ON, the jog flags are put down when the left stick is let go" or "off, the game's own"))
     end
     carryblip_on = (tonumber(f.carryblip) or 1.0) > 0.5
-    local sm = tonumber(f.spine) or 2.0
+    local sm = tonumber(f.spine) or 0.0   -- off by default since 2026-11-29 23:3x: Tefa, spine 0 worn: "the shake is gone" (RE8-101)
     if sm ~= spine_mode then
         spine_mode = sm
         log.info(TAG .. " still stomach: " .. (sm == 2.0 and "turned back BEFORE the last hand solve (the script)"
