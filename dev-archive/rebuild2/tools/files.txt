@@ -6,6 +6,8 @@ lua/visceral_re8_origin.lua reframework/autorun/visceral_re8_origin.lua
 # the frame (the native plugin) and its bridge
 native/build/Release/visceral_re8.dll reframework/plugins/visceral_re8.dll
 lua/visceral_re8_bridge.lua reframework/autorun/visceral_re8_bridge.lua
+# the event ease's sum (2026-11-29, RE8-098): the bridge asks it how much of the body's place stands in a scene
+lua/visceral_re8_ease.lua reframework/autorun/visceral_re8_ease.lua
 # tuning kept from play ("keep": only put in when the game folder has none)
 # Rose's carry pose, read 2026-11-26 while Tefa stood still (carryarms.h): without it a fresh install bobs
 # until the first stand-still

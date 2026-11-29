@@ -453,3 +453,17 @@ Full write-up: `modding-notes/2026-11-27a-what-starts-the-running-stop-read-off-
   (880,234 of 880,234); only virtual methods can be found (the type's virtual table). Lambdas cannot be named
   statically; hook them by name in the running game instead `[measured 2026-11-27]`.
 
+
+## §14 A scene's start is two jumps: the body's place and the view (2026-11-29, /pd, no game running)
+
+Full write-up: `modding-notes/2026-11-29c-the-slide-start-two-jumps-the-hold-and-ease-built.md`.
+
+- At the start of `Event_Slide_Down` the neck goes from 18.8 cm behind the eyes to 1 cm in front in three pictures:
+  13.2 cm on the first (the hip moves 16 cm in the player's space: the loader zeroing `IkLeg.CenterOffset`), 7.6 cm
+  on the third with the hip still (the view) `[measured 2026-11-29, n=1 run; cut-out in
+  dev-archive/recon/2026-11-29-slide-start/]`. The view then sits at the neck for 0.38 s before the event's own
+  move takes it 44 cm ahead.
+- An ease of the body's place that starts on the first picture does not help (0.3 s: the same view later; 1.2 s:
+  9 cm); a hold of 0.35 s and then an ease does (11 cm) `[verified-numerically 2026-11-29, tools/easetest.lua]`.
+- Built in b194, UNWORN: `visceral_re8_ease.lua` + the bridge's `event_ease` (reads and writes `CenterOffset` from the
+  script `[compile-verified only]`), the camera glide through a scene's first 0.3 s.

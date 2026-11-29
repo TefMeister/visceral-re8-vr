@@ -207,6 +207,17 @@ local function place_numbers()
         PLACE.lean = ln
         log.info(TAG .. " lean fix: " .. (ln > 0.01 and string.format("moves the body, by %.0f%% of what a motion leans it", math.min(ln, 1.0) * 100.0) or "measures only"))
     end
+    local eh, es, eb = tonumber(f.event_hold_s) or 0.35, tonumber(f.event_ease_s) or 0.5, tonumber(f.event_ease_back_s) or 0.3
+    local ease = rawget(_G, "__visceral_re8_ease")
+    if ease ~= nil and (eh ~= ease.hold_s or es ~= ease.start_s or eb ~= ease.back_s or not PLACE.ease_told) then
+        ease.hold_s, ease.start_s, ease.back_s, PLACE.ease_told = eh, es, eb, true
+        log.info(TAG .. string.format(" event ease: when a scene starts the body's place stands %.2f s, then goes over %.2f s; it comes back over %.2f s (all 0 = the snap)", eh, es, eb))
+    end
+    local eg = tonumber(f.event_glide_s) or 0.3
+    if eg ~= PLACE.event_glide_s then
+        PLACE.event_glide_s = eg
+        log.info(TAG .. string.format(" camera glide: a camera jump in a scene's first %.2f s is glided out too (0 = scenes left alone)", eg))
+    end
     local bl = tonumber(f.blip) or 0.0
     if bl ~= PLACE.blip then
         PLACE.blip = bl
@@ -450,10 +461,27 @@ end
 -- So the shift goes in BEFORE the loader's camera fix, on the position the loader reads as the game's camera:
 -- everything the loader works out from it (the drawn camera, the hands, the body's place) then agrees.
 -- re8_vr.lua calls this right before re8vr:fix_player_camera. bodyplace.json "camoff": 0 switches it off.
+-- A SCENE'S FIRST MOMENT (2026-11-29, RE8-098). The slide down the hill is an event, so the glide stood down, and
+-- two pictures after its start the view hops 7.6 cm toward the neck in one picture (walk file 23:22; the hip does
+-- not move on that picture, so it is the view: the same hand-over hop as at a vault, the loader's camera offset
+-- leaving with the camera's type) [measured, n=1; the cause inferred]. So for the first event_glide_s of a scene
+-- (bodyplace.json, 0.3; 0 = scenes left alone as before) a jump is still taken out; after that nothing new is
+-- taken and what is held fades out. NOT worn.
+local scene_since = nil
 local function glide_reset() glide_x, glide_z, glide_was = 0.0, 0.0, nil end
 function B.camera_pre(player_camera)
     if (PLACE.camoff or 0.0) <= 0.5 or not vrmod:is_hmd_active() or not vrmod:is_using_controllers() then glide_reset() return end
-    if event_name() ~= nil or re8vr.is_arm_jacked then glide_reset() return end       -- a real scene: left alone
+    if re8vr.is_arm_jacked then glide_reset() return end                              -- left alone
+    local take = true                                                                 -- a new jump may be taken out
+    if event_name() ~= nil then
+        local t = os.clock()
+        if scene_since == nil then scene_since = t end
+        take = t - scene_since < (PLACE.event_glide_s or 0.3)
+        -- a real scene past its first moment, nothing held: left alone
+        if not take and glide_x == 0.0 and glide_z == 0.0 then glide_reset() return end
+    else
+        scene_since = nil
+    end
     local solver = player_camera:get_field("BaseTransSolver")
     local t = solver and solver:get_field("<currentType>k__BackingField")
     local kind = t and t:get_field("Value")
@@ -478,7 +506,7 @@ function B.camera_pre(player_camera)
     glide_t = now
     -- a one-picture jump against the player's spot counts when the camera itself moved that far in the world (at a
     -- landing the player's spot is pulled a metre under a camera that stays put: the spot moving, left alone)
-    if glide_was ~= nil then
+    if take and glide_was ~= nil then
         local jx, jz = dx - glide_was.x, dz - glide_was.z
         local size = math.sqrt(jx * jx + jz * jz)
         local wx, wz = ex - glide_was.wx, ez - glide_was.wz
@@ -487,11 +515,11 @@ function B.camera_pre(player_camera)
             glide_x, glide_z = glide_x - jx, glide_z - jz
             glide_told = glide_told + 1
             if glide_told <= 120 then
-                log.info(string.format("%s camera glide: type %s, the camera jumped %.1f cm against the player in one picture; taken out over %.2f s (now held: %.1f cm)", TAG, tostring(kind), size * 100.0, GLIDE_S * 3.0, math.sqrt(glide_x * glide_x + glide_z * glide_z) * 100.0))
+                log.info(string.format("%s camera glide: type %s%s, the camera jumped %.1f cm against the player in one picture; taken out over %.2f s (now held: %.1f cm)", TAG, tostring(kind), scene_since and " (a scene's first moment)" or "", size * 100.0, GLIDE_S * 3.0, math.sqrt(glide_x * glide_x + glide_z * glide_z) * 100.0))
             end
         end
     end
-    glide_was = { x = dx, z = dz, wx = ex, wz = ez }
+    glide_was = take and { x = dx, z = dz, wx = ex, wz = ez } or nil
     local keep = math.exp(-dt / GLIDE_S)
     glide_x, glide_z = glide_x * keep, glide_z * keep
     if math.abs(glide_x) + math.abs(glide_z) < 0.001 then glide_x, glide_z = 0.0, 0.0 return end
@@ -669,6 +697,57 @@ end
 -- times in nine minutes, in pairs, half a second apart), so RunEndL / RunEndR are marks inside the run ("which
 -- foot is forward"), not the start of the stop motion. Taken out also to see whether it shook the pistol hand.
 
+-- THE EVENT EASE (2026-11-29, RE8-098; the sum and the why: visceral_re8_ease.lua). In play, right after the body
+-- is placed, the leg solver's centre offset is read and kept. When a real scene starts the loader has just set
+-- it to zero: for event_ease_s the kept offset is written back, a smaller share of it each picture, so the body
+-- glides to where the game has it. When play comes back the share grows again over event_ease_back_s. It runs
+-- last: right after the loader's own placing, where our second placing call already stands [verified-live
+-- 2026-11-26 for the call; the plain write of the offset is NOT worn]. It proves itself in the log: what was
+-- asked and what the solver holds after the write, on the first picture of every ease.
+local ease_off, ease_told, ease_error_told, ease_read_told = nil, 0, false, false
+local function ease_leg()
+    local player = re8vr.player
+    if player == nil then return nil end
+    return player:call("getComponent(System.Type)", sdk.typeof("via.motion.IkLeg"))
+end
+local function event_ease(in_scene)
+    local ease = rawget(_G, "__visceral_re8_ease")
+    if ease == nil then return end
+    local share, began = ease.step(in_scene, os.clock())
+    if in_scene then
+        if ease_off == nil or share <= 0.0 then return end        -- nothing kept, or all gone: the loader's zero stands
+        if re8vr.in_re8_end_game_event or re8vr.has_vehicle then return end
+        local ik = ease_leg()
+        if ik == nil then return end
+        ik:call("set_CenterOffset", Vector3f.new(ease_off.x * share, ease_off.y * share, ease_off.z * share))
+        if began and ease_told < 40 then
+            ease_told = ease_told + 1
+            local got = ik:call("get_CenterOffset")
+            log.info(string.format("%s event ease: a scene starts (%s); the body's place was %.1f cm level, %.1f cm up; asked %.1f cm level, the solver holds %s; going over %.2f s",
+                TAG, tostring(event_name()), math.sqrt(ease_off.x ^ 2 + ease_off.z ^ 2) * 100.0, ease_off.y * 100.0,
+                math.sqrt(ease_off.x ^ 2 + ease_off.z ^ 2) * share * 100.0,
+                got and string.format("%.1f cm level", math.sqrt(got.x ^ 2 + got.z ^ 2) * 100.0) or "nothing readable", ease.start_s))
+        end
+        return
+    end
+    local ik = ease_leg()
+    local o = ik and ik:call("get_CenterOffset")
+    if o == nil then ease_off = nil return end
+    ease_off = { x = o.x, y = o.y, z = o.z }
+    if not ease_read_told then
+        ease_read_told = true
+        log.info(string.format("%s event ease: the leg solver's offset reads %.3f, %.3f, %.3f", TAG, o.x, o.y, o.z))
+    end
+    if share < 1.0 then ik:call("set_CenterOffset", Vector3f.new(o.x * share, o.y * share, o.z * share)) end
+end
+local function event_ease_safe(in_scene)
+    local ok, e = pcall(event_ease, in_scene)
+    if not ok and not ease_error_told then
+        ease_error_told = true
+        log.info(TAG .. " event ease: failed, the snap stands: " .. tostring(e))
+    end
+end
+
 function B.camera_step(player_camera)
     pcall(runend_step)
     local blip = false
@@ -691,7 +770,12 @@ function B.camera_step(player_camera)
         camoff_error_told = true
         log.info(TAG .. " camera offset: failed, left to the loader: " .. tostring(ec))
     end
-    if (re8vr.is_in_cutscene and not blip) or not vrmod:is_hmd_active() then wb(S_TURN_OK, false) return end
+    if (re8vr.is_in_cutscene and not blip) or not vrmod:is_hmd_active() then
+        if re8vr.is_in_cutscene and not SCRIPTBODY_OFF and vrmod:is_hmd_active() and vrmod:is_using_controllers() then
+            event_ease_safe(true)                  -- a real scene: the body's place goes over a moment, not at once
+        end
+        wb(S_TURN_OK, false) return
+    end
     local solver = player_camera:get_field("BaseTransSolver")
     local c = solver and (solver:get_field("CurrentController") or solver:get_field("<CurrentController>k__BackingField"))
     if c == nil then wb(S_TURN_OK, false) return end
@@ -704,6 +788,7 @@ function B.camera_step(player_camera)
     if SCRIPTBODY_OFF then return end          -- the halving test: the loader's own placing stands
     if blip then pcall(function() re8vr.is_in_cutscene = false end) end
     local ok, e = pcall(body_place)
+    if ok then event_ease_safe(false) end          -- keeps the offset just set; after a scene it comes back in
     -- 2026-11-26 late (RE8-096), bodyplace.json "blip": 1: the flag STAYS down for the rest of the frame, so the
     -- loader's hands (which read it later) stay on the controllers through a running stop and the second after it.
     -- Tefa: "when stopping running, then hands do this second long animation that should not be there". The loader
