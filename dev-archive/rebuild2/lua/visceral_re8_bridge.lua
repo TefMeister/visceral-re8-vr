@@ -21,6 +21,10 @@ local S_LEFT_AT, S_RIGHT_AT = 24, 27   -- 24..26 / 27..29 the controllers' place
 local S_LEAN, S_LEAN_APPLIED = 30, 31  -- 30 WRITTEN BY THE PLUGIN: metres the body should sit further back; 31 what
                                        -- body_place really used this frame (0 = nothing: off, or a real scene)
 local S_SCRIPTBODY_OFF = 32         -- 1 = the script half of the body (its place, the steps) is switched off
+-- 33: 1 = the still stomach is the SCRIPT's this frame (or switched off), so the plugin's spinestill stands
+-- down; 0 = the plugin does it after the hand solve, as it did up to b190. bodyplace.json "spine" (RE8-101).
+local S_SPINE_SCRIPT = 33
+local spine_mode = -1.0             -- bodyplace.json "spine": 2 before the hand solve (script), 1 after it (plugin), 0 off
 local S_COUNT = 40
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
@@ -91,6 +95,7 @@ re.on_pre_application_entry("UpdateHID", function()
     end)
     w(S_LEAN_APPLIED, 0.0)          -- body_place writes what it used, later this frame
     wb(S_SCRIPTBODY_OFF, SCRIPTBODY_OFF)
+    wb(S_SPINE_SCRIPT, spine_mode ~= 1.0)
 end)
 
 -- THE BODY TURN (native/src/bodyturn.h). re8_vr.lua calls camera_step right after the loader's camera fix (one dated
@@ -178,6 +183,12 @@ local function place_numbers()
     if sj ~= PLACE.stopjog then
         PLACE.stopjog = sj
         log.info(TAG .. " stop jog: " .. (sj > 0.5 and "ON, the jog flags are put down when the left stick is let go" or "off, the game's own"))
+    end
+    local sm = tonumber(f.spine) or 2.0
+    if sm ~= spine_mode then
+        spine_mode = sm
+        log.info(TAG .. " still stomach: " .. (sm == 2.0 and "turned back BEFORE the last hand solve (the script)"
+            or (sm == 1.0 and "turned back after the hand solve (the plugin, as up to b190)" or "off, the stomach turns with the head")))
     end
     local sh = tonumber(f.shoulders) or 0.0
     if sh ~= PLACE.shoulders then
@@ -485,10 +496,51 @@ end
 -- put in the pose they had while the player STOOD (learned in play), right before the loader's last hand solve
 -- (re8_vr.lua, PrepareRendering pre; our own joint writer runs after it, which would drag the hands). Script
 -- because of that order; if it works it is rebuilt in the plugin with a call at the same place.
+-- THE STILL STOMACH BEFORE THE HAND SOLVE (2026-11-29, RE8-101). Tefa: "when holding out Lemi and running, hand is
+-- shaking with the pistol like it hasn't before ... an irregular wobble". Four body switches and both shake boxes
+-- ruled out in the headset (2026-11-29). What is left that moves a parent of the arms AFTER the loader's last
+-- hand solve is the plugin's spinestill: it turns Spine_0 back by half the head's angle off the body and Spine_1
+-- forward by the same, at PrepareRendering post. The two turns are about two different up axes (the hip's and
+-- Spine_0's own, which tilts with every stride), so they do not cancel exactly and the arms above are carried
+-- by what is left: about a centimetre at the hand, changing with the stride and with how far the head is off
+-- the body [inferred-static 2026-11-29; the recorder reads the hand joints steady, 0.1 cm a picture, which
+-- fits joint places that are not worked out again after a parent is turned]. Here the same two turns are made
+-- right before the loader's last hand solve instead, so the solve puts the hands back on the controllers.
+-- Same numbers as native/src/spinestill.cpp. bodyplace.json "spine": 2 here, 1 the plugin's old way, 0 off.
+local SPINE_SHARE = 0.5              -- the lower spine turns by this much of the head's angle off the body
+local SPINE_SMALL_RAD = 0.003        -- under this (about 0.2 degrees) nothing is turned
+local sp_owner, sp_lower, sp_upper, sp_told, sp_error_told = nil, nil, nil, false, false
+local function about_up(a) return Quaternion.new(math.cos(a * 0.5), 0.0, math.sin(a * 0.5), 0.0) end
+local function spine_step()
+    if spine_mode ~= 2.0 then return end
+    local tf = re8vr.transform
+    if tf == nil then return end
+    local cut = arr:read_float(ARRAY_DATA_AT + S_CUTSCENE * 4)
+    if cut ~= nil and cut > 0.5 then return end                    -- a cutscene: the game's (as the plugin's)
+    local off = arr:read_float(ARRAY_DATA_AT + S_MOVE_TURN * 4)     -- head - body, radians; 0 = the body turn stands down
+    if off == nil or off ~= off or math.abs(off) < SPINE_SMALL_RAD then return end
+    if sp_owner ~= tf then
+        sp_owner = tf
+        sp_lower, sp_upper = tf:call("getJointByName", "Spine_0"), tf:call("getJointByName", "Spine_1")
+        if (sp_lower == nil or sp_upper == nil) and not sp_told then
+            sp_told = true
+            log.info(TAG .. " still stomach: Spine_0 or Spine_1 was not found; the spine is left to the game")
+        end
+    end
+    if sp_lower == nil or sp_upper == nil then return end
+    local share = SPINE_SHARE * off
+    sp_lower:call("set_LocalRotation", about_up(-share) * sp_lower:call("get_LocalRotation"))
+    sp_upper:call("set_LocalRotation", about_up(share) * sp_upper:call("get_LocalRotation"))
+end
 local SHOULDER_NAMES = { "L_Shoulder", "R_Shoulder" }
 local SHOULDER_LEARN_S = 0.7
 local sh_owner, sh_joints, sh_ref, sh_still_since, sh_told = nil, {}, {}, nil, false
 function B.pre_hands()
+    local oks, es = pcall(spine_step)
+    if not oks and not sp_error_told then
+        sp_error_told = true
+        log.info(TAG .. " still stomach: failed in the script, left as the game has it: " .. tostring(es))
+    end
     if (PLACE.shoulders or 0.0) <= 0.5 then return end
     local tf = re8vr.transform
     if tf == nil or not re8vr.can_use_hands or not vrmod:is_hmd_active() or not vrmod:is_using_controllers() then return end

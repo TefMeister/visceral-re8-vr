@@ -15,6 +15,11 @@
 // writer with that half angle turned back (Spine_0) and put back (Spine_1). Nothing is held: the motion's own
 // spine pose passes through. It stands down for a cutscene and when the body turn is not running.
 //
+// 2026-11-29 (RE8-101): by default the SCRIPT makes these two turns now, right before the loader's last hand
+// solve (lua/visceral_re8_bridge.lua, spine_step), because a spine turned after that solve carries the arms and
+// the weapon with it. This part stands down while the bridge slot S_SPINE_SCRIPT is 1; bodyplace.json
+// "spine": 1 brings it back.
+//
 // It writes no joint itself (rule 3) and makes nothing (rule 4). Its switch in off.txt: spinestill.
 #pragma once
 

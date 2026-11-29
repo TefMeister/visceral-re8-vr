@@ -37,6 +37,8 @@ enum Slot : int {
     S_LEAN = 30,           // WRITTEN BY THE PLUGIN (leanfix.h): metres the body should sit further back
     S_LEAN_APPLIED = 31,   // what the script's body placing really used this frame (0 = nothing)
     S_SCRIPTBODY_OFF = 32, // 1 = the script half of the body is switched off (scriptbody-off.json)
+    S_SPINE_SCRIPT = 33,   // 1 = the script turns the stomach back before the hand solve, or it is switched off:
+                           // spinestill stands down (bodyplace.json "spine", RE8-101); 0 = spinestill does it
     S_COUNT = 40,          // the array's length
 };
 
