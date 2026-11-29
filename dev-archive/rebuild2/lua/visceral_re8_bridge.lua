@@ -24,6 +24,7 @@ local S_SCRIPTBODY_OFF = 32         -- 1 = the script half of the body (its plac
 -- 33: 1 = the still stomach is the SCRIPT's this frame (or switched off), so the plugin's spinestill stands
 -- down; 0 = the plugin does it after the hand solve, as it did up to b190. bodyplace.json "spine" (RE8-101).
 local S_SPINE_SCRIPT = 33
+local carryblip_on = true           -- bodyplace.json "carryblip": 0 = a no-event flag counts as play even with Rose carried
 local spine_mode = -1.0             -- bodyplace.json "spine": 2 before the hand solve (script), 1 after it (plugin), 0 off
 local S_COUNT = 40
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
@@ -184,6 +185,7 @@ local function place_numbers()
         PLACE.stopjog = sj
         log.info(TAG .. " stop jog: " .. (sj > 0.5 and "ON, the jog flags are put down when the left stick is let go" or "off, the game's own"))
     end
+    carryblip_on = (tonumber(f.carryblip) or 1.0) > 0.5
     local sm = tonumber(f.spine) or 2.0
     if sm ~= spine_mode then
         spine_mode = sm
@@ -381,6 +383,15 @@ end
 -- the body's turn carry on. The flag is put down only around our own call of the loader's body placing, and put
 -- back as it was. A real scene (an event runs) is left to the loader as before.
 local blip_was, blip_count = nil, 0
+-- WITH ROSE CARRIED A NO-EVENT FLAG IS THE GAME'S (2026-11-29, RE8-103). Tefa, the prologue played again on b190:
+-- "the little scene where Ethan pats Rose on the stairs normally, this time there was no patting, right hand did
+-- not move at all". The log of that run: 01:39:21 to 01:39:27 the loader's cutscene flag is up with NO event
+-- running and the camera type goes 0 -> 2 -> 0: that is the pat [measured, log, n=1]. The blip fix ("blip": 1,
+-- 2026-11-26 late, built for the running stop) keeps the flag down through such a moment, so the plugin's carry
+-- arms (which stand down for a cutscene) go on holding the game's arms still: no pat [inferred-static]. Before
+-- the blip fix the pat played (RE8-090, 2026-11-26 afternoon). While the game's own arms are showing the hands
+-- are not on the controllers anyway, so there the flag goes back up, as with "blip": 0.
+local carry_told, carry_told_at = 0, -1
 local function event_name()
     local c = re8vr.game_event_action_controller
     if c == nil then return nil end
@@ -697,7 +708,16 @@ function B.camera_step(player_camera)
     -- loader's hands (which read it later) stay on the controllers through a running stop and the second after it.
     -- Tefa: "when stopping running, then hands do this second long animation that should not be there". The loader
     -- raises the flag again in its camera fix every frame, so this is decided anew each frame. 0 = put back up.
-    if blip and (PLACE.blip or 0.0) <= 0.5 then pcall(function() re8vr.is_in_cutscene = true end) end
+    local carried = false
+    if blip and carryblip_on then
+        local ga = arr:read_float(ARRAY_DATA_AT + S_GAME_ARMS * 4)
+        carried = ga ~= nil and ga > 0.5
+        if carried and carry_told < 20 and blip_count ~= carry_told_at then
+            carry_told, carry_told_at = carry_told + 1, blip_count
+            log.info(TAG .. " no-event flag with the game's own arms showing (Rose carried): left to the game, the flag stays up")
+        end
+    end
+    if blip and ((PLACE.blip or 0.0) <= 0.5 or carried) then pcall(function() re8vr.is_in_cutscene = true end) end
     if not ok and not body_error_told then
         body_error_told = true
         log.info(TAG .. " body place: failed, the loader's own placing stands: " .. tostring(e))
