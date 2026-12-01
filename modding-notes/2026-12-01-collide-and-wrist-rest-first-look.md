@@ -1,0 +1,35 @@
+# 2026-12-01: hands, body and guns that bump into each other, and a gun rested on the wrist: the first look
+
+Tefa's idea (mod-ideas `games/re-village.md`, "Hands, Ethan's body and the guns bump into each other"): invisible
+shapes on the forearms, hands, guns and magazine; the gun can lie on the free wrist (a torch in the left hand);
+resting = steadier aim, a buzz on contact, the shot's rumble on both controllers while docked. His condition: the
+shapes must ride the hands and guns exactly, every frame.
+
+## What was measured today (no game run; two existing walk files from rebuild 2)
+
+`dev-archive/rebuild2/tools/hand_ride.py <walk.csv>` (new): compares the drawn hand with the real controller, both
+in the head's own space, on frames with free hands, both controllers tracked, no cutscene, no game arms.
+
+| run | frames used | drawn hand vs controller | forearm length | jumps, controller calm |
+|---|---|---|---|---|
+| 2026-11-29 23:22 (a gun out in 10,690 frames) | 16,364 | same frame; match 0.87 L / 0.92 R | 26.8 cm, varies 0.01 cm | 8 L / 3 R |
+| 2026-11-30 00:02 (no gun) | 18,703 | same frame L; R best at 1 frame "ahead" (0.83) | 26.8 cm, varies 0.01 cm | 8 L / 6 R |
+
+- The drawn hands move in the same frame as the controllers `[measured, n=2 runs]`. The R "ahead by one" in the
+  second run is most likely the head pose and the game camera being read at slightly different moments, not the hand
+  leading `[hypothesis]`.
+- The forearm is rigid (elbow to hand 26.8 cm, both arms): a fixed-size tube fits it `[measured]`.
+- A handful of hand jumps per quarter hour while the controller is calm: the shapes would jump with the drawn hand
+  (they are built from it), so they stay on what is seen.
+- The wrist rest never happened in either run (right hand never closer than 25 cm to the left forearm): untested.
+
+## Not known yet
+1. Whether the GUN follows the hand in the same frame: the walk file has no gun position.
+2. Whether anything moves the hands or gun after our reading point (PrepareRendering, post): what is read = what is
+   drawn? Proof: the shapes drawn as outlines in the headset, plus a per-frame gap log (target zero).
+3. Whether Ethan's left forearm sits where Tefa's real one is: needs a run with the right controller resting on the
+   real left wrist for ~10 s, gun out.
+
+## Next (PD, then one short headset run)
+Recorder columns for the gun's position and turn (read only; `gunreport.cpp` in b178's source is the reference),
+then the 10-second wrist-rest run.
