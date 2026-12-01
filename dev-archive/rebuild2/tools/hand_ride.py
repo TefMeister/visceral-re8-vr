@@ -12,7 +12,7 @@ with open(path, newline="") as fh:
     for r in rd:
         try:
             f = int(r["flags"])
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, TypeError):
             continue
         if f & 1 or not f & 2 or f & 32 or f & 64 or f & 128:
             rows.append(None)
@@ -22,7 +22,7 @@ with open(path, newline="") as fh:
             c = {s: tuple(float(r[f"c{s}_{a}"]) for a in "xyz") for s in "LR"}
             e = {s: tuple(float(r[f"e{s}_{a}"]) for a in "xyz") for s in "LR"}
             dt = float(r["dt_ms"])
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, TypeError):
             rows.append(None)
             continue
         bad = any(not (0.02 < math.sqrt(sum(x * x for x in v[s])) < 1.2) for v in (g, c) for s in "LR")
@@ -85,7 +85,7 @@ with open(path, newline="") as fh:
                     gun.append(None); continue
                 gun.append((tuple(float(r[f"wh_{a}"]) for a in "xyz"),
                             tuple(float(r[f"gR_{a}"]) for a in "xyz")))
-            except (ValueError, KeyError):
+            except (ValueError, KeyError, TypeError):
                 gun.append(None)
 if not has_gun_cols:
     print("  no gun columns: a file from before b196")

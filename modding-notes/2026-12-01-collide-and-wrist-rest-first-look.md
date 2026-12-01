@@ -57,3 +57,14 @@ Nothing stops the hands yet (b196 only records); what the walk file says, `walk-
   hands would meet a little BEFORE the real controllers do.
 - No wrist rest in this run (right hand never under 11.7 cm from the left forearm line): that check is still owed.
 Next: the first real wall, hands only (hand vs hand, hand vs the other forearm), with a see-through outline test mode. `MODEL: FABLE` (design).
+
+## The shotgun run on b196 (21:23-21:38) and b197
+Tefa: *"shotgun didn't collide with my wrist"* (expected: nothing stops anything yet). `walk-20261201-212351.csv`:
+- **the gun was read in 0 of 41,067 weapon pictures**: my lookup asked for `app.PlayerUpdater` only; b178's `comp()`
+  also tried the name + "FPS". Fixed in **b197** (all four names; a log line once if the updater or the weapon is
+  still missing). Built clean, installed, saved as `collide wrist rest/v0.1.0-b197`. Unworn.
+- the wrist rest DID happen: the right wrist came to 5.9 cm from the left forearm's bone line, under 10 cm in 268
+  pictures `[measured, n=1]`. Usable for the design: how close the drawn arms get when the real ones touch.
+- with the shotgun out the left hand follows its controller poorly (match 0.40, 237 jumps): the two-handed grip moves
+  it to the gun, not a lag `[hypothesis]`. The right hand: same frame, match 0.82.
+- `hand_ride.py` now skips a cut-off last line.

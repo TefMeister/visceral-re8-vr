@@ -79,10 +79,19 @@ float g_gun_looked = -1000.0f;
 std::string g_gun_name;
 
 MO* find_gun_transform(MO* player_go) {
-    MO* updater = component(player_go, "app.PlayerUpdater");
-    if (updater == nullptr) updater = component(player_go, "app.PlayerUpdaterPl2001");
+    // b178's comp(): the type, then the same name + "FPS" (b196 asked only the first two below and found no gun in a
+    // 41,067-picture shotgun run, 2026-12-01 21:23: the player's updater is the "FPS" one)
+    MO* updater = nullptr;
+    for (const char* type : {"app.PlayerUpdater", "app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001", "app.PlayerUpdaterPl2001FPS"})
+        if (updater == nullptr) updater = component(player_go, type);
+    static bool told = false;
+    if (updater == nullptr && !told) { told = true; LOGW("%s recorders: no player updater found, the gun is not recorded", TAG); }
     MO* weapon = dyn_ptr(dyn_ptr(updater, "get_playerGun"), "get_equipWeaponObject");
-    if (weapon == nullptr) return nullptr;
+    static bool told_weapon = false;
+    if (weapon == nullptr) {
+        if (!told_weapon && updater != nullptr) { told_weapon = true; LOGW("%s recorders: a weapon is out but the updater names none", TAG); }
+        return nullptr;
+    }
     MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
     if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
     MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
