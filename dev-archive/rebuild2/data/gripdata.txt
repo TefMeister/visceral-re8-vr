@@ -1,20 +1,14 @@
 # gripdata.txt -- the grip zones and kept holds, one gun at a time (native/src/leftgrip.h). 2026-12-01, RE8-105 step 2.
 # Read again when it changes (every 2 s), so a number can be tuned with the game running.
 #
-# zone <gun> <part> <radius m> <x> <y> <z>
-#     a sphere around the part's anchor, moved by x y z (metres) in the gun's own axes.
-#     anchors: slide, slide-left = the gun's Slide joint; mag = its Magazine joint; grip = the grip hold below.
+# THE ZONES are in zones.json since 2026-12-01 23:xx (the Grip Zones window edits it; leftgrip.cpp zone_of()).
 # hold <gun> <part> <x> <y> <z> <qx> <qy> <qz> <qw>
 #     where the left hand sits while LG holds that part, in the gun hand's (right hand IK target's) frame.
 #     A part with no hold takes the hand as it came the first time, kept in gripdata-learned.txt (delete a line there
 #     to take a fresh one; a line here wins over one there).
 #
 # ---- LEMI (ri3046_Inventory) ----
-# zones: Tefa's tuned b178 zones.json "3046" (2026-11-04)
-zone ri3046_Inventory slide      0.120 -0.043  0.074 -0.048
-zone ri3046_Inventory slide-left 0.109  0.076  0.081 -0.075
-zone ri3046_Inventory mag        0.109  0.066 -0.088 -0.010
-zone ri3046_Inventory grip       0.100  0.000  0.000  0.000
+# the two-handed grip's ZONE is off on the LEMI (Tefa 2026-12-01 23:0x: "so only hand on mag remains"): pistols have none
 # holds: the two-handed grip = b178 grip_spots.json "3046" ("the game's grip", 2026-10-25 01:10);
 # the slide = b178 hand_holds.json "ri3046_Inventory:slide:v2" and ":slide-from-left:v2"; the magazine has none yet
 hold ri3046_Inventory grip       -0.00132 -0.05783 -0.02048  0.130053  0.144182 -0.965801  0.171833

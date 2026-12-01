@@ -72,3 +72,26 @@ Then the next gun, given at game start by a one-gun dev giver (`visceral_re8_dev
 - **The check (headset):** LEMI drawn; LG at the front of the grip (cupping), on top of the slide, on the slide from
   the left side, at the magazine: each time the hand should jump onto that part and stay while LG is held, the gun
   not pulled about; let go = the hand follows the controller again.
+
+## b199 worn (2026-12-01 22:5x-23:0x, Tefa in the headset) and b200
+Tefa: *"6 yep 7 yes 8 i think there is either only one pose and two grip zones that land in the same spot, or just one
+grip zone active for the slide - same with 9 the magazine - if the grip handle still has an activation zone, that needs
+to be removed, so only hand on mag remains, otherwise they are too close to each other. 10 stays steady 11 yes 12 no all
+seems good so far"*. So: the cup under the handle works, the top-of-slide hold works, the gun stays steady, letting go
+gives the hand back, nothing strange `[verified-live 2026-12-01, n=1]`.
+- The log: 14 takes of `slide-left`, **0 of `slide`**: b199 measured the zones from the DRAWN left hand (the IK target,
+  about 7 cm from the controller), while Tefa's b178 zones were tuned against the REAL controller. The magazine and the
+  two-handed grip zone overlapped (one take of the grip in the magazine tries).
+- The magazine's hold was learned in play (`gripdata-learned.txt`: the hand as it came, 23:01:18).
+- Tefa then: *"i think we have to now start doing things with grip zones active in window view"*.
+
+**b200 (23:xx, Opus, built with the game closed on Tefa's word):**
+- the zones come from `zones.json`, the Grip Zones window's own file (per gun number over "default", `x y z r on`),
+  seeded with Tefa's tuned b178 file (installed only when the game folder has none; the window writes it there);
+  re-read within a third of a second of a change. gripdata.txt keeps only the holds.
+- measured from the REAL left controller in the world again (camera = the headset in the world), as b178 did.
+- the two-handed grip zone is off on pistols (b178's rule: long guns only), so the LEMI's magazine stands alone.
+- `zones_state.json` for the window, four times a second: the gun's number, ONLY this gun's zones (slide, slide-left,
+  mag for the LEMI), each zone's size and the real hand's distance from its middle, and `spot` = the part held.
+- Not yet: the spheres in the game (made objects: the object pool, rule 4, its own step).
+- Built clean, installed, saved as `LEMI mechanics/v0.1.0-b200`. Unworn.

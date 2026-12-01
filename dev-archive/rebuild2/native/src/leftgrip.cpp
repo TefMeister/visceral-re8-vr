@@ -4,30 +4,42 @@
 
 #include "bridge.h"
 #include "gun.h"
+#include "json_mini.h"
 #include "jointwriter.h"
 #include "paths.h"
 #include "ready.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
 #include <string>
+#include <vector>
+
+#include <windows.h>
 
 namespace vr8::leftgrip {
 
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
 constexpr float FILE_CHECK_S = 2.0f;        // gripdata.txt is read again when it changed (tuning without a relaunch)
-constexpr float GRIP_ZONE_M = 0.10f;        // b178's GRIP_ZONE_M: the two-handed grip's zone when the file names none
+constexpr float ZONES_CHECK_S = 0.33f;      // zones.json (the Grip Zones window writes it): read again within a third of a second
+constexpr float STATE_EVERY_S = 0.25f;      // zones_state.json for the Grip Zones window, four times a second (b178's)
+// the zones' own sizes when zones.json names none (b178 settings.h): the slide 14 cm, its left side 10 cm (pistols), the
+// magazine 12 cm, the two-handed grip 10 cm (long guns only, b178 zones.cpp builtin_on)
+constexpr float SLIDE_ZONE_M = 0.14f, SLIDE_LEFT_ZONE_M = 0.10f, MAG_ZONE_M = 0.12f, GRIP_ZONE_M = 0.10f;
 constexpr size_t ARRAY_DATA_AT = 0x20;      // a managed array's first element (the bridge reads its floats the same way)
 
-struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; };
+struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; };
 struct Hold { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 
-std::map<std::string, Zone> g_zones;        // "<gun> <part>"
+json::Value g_zone_file;                    // zones.json as last read (per gun number over "default")
+std::filesystem::file_time_type g_zone_time{};
+float g_zone_checked = -1000.0f;
+float g_state_at = -1000.0f;
 std::map<std::string, Hold> g_holds;        // the same keys
 std::filesystem::file_time_type g_main_time{}, g_learned_time{};
 float g_checked = -1000.0f;
@@ -64,10 +76,7 @@ void read_one(const std::wstring& path) {
         std::istringstream in(line);
         std::string what, gun, part;
         if (!(in >> what >> gun >> part)) continue;
-        if (what == "zone") {
-            Zone z;
-            if (in >> z.r >> z.off.x >> z.off.y >> z.off.z && std::isfinite(z.r)) g_zones[gun + " " + part] = z;
-        } else if (what == "hold") {
+        if (what == "hold") {
             Hold h;
             if (in >> h.p.x >> h.p.y >> h.p.z >> h.q.x >> h.q.y >> h.q.z >> h.q.w) { h.q = qnorm(h.q); g_holds[gun + " " + part] = h; }
         }
@@ -82,15 +91,14 @@ void read_files() {
     const auto main = paths::data(L"gripdata.txt"), learned = paths::data(L"gripdata-learned.txt");
     const auto t1 = std::filesystem::last_write_time(main, e1), t2 = std::filesystem::last_write_time(learned, e2);
     if ((e1 ? std::filesystem::file_time_type{} : t1) == g_main_time && (e2 ? std::filesystem::file_time_type{} : t2) == g_learned_time &&
-        !g_zones.empty())
+        !g_holds.empty())
         return;
     g_main_time = e1 ? std::filesystem::file_time_type{} : t1;
     g_learned_time = e2 ? std::filesystem::file_time_type{} : t2;
-    g_zones.clear();
     g_holds.clear();
     read_one(learned);   // the kept file second: a hold Tefa tuned in gripdata.txt wins over one learned in play
     read_one(main);
-    LOGI("%s leftgrip: %zu zones and %zu holds read", TAG, g_zones.size(), g_holds.size());
+    LOGI("%s leftgrip: %zu holds read", TAG, g_holds.size());
 }
 
 void learn(const std::string& k, const Hold& h) {
@@ -99,6 +107,76 @@ void learn(const std::string& k, const Hold& h) {
     if (f == nullptr) return;
     std::fprintf(f, "hold %s %.5f %.5f %.5f %.6f %.6f %.6f %.6f\n", k.c_str(), h.p.x, h.p.y, h.p.z, h.q.x, h.q.y, h.q.z, h.q.w);
     std::fclose(f);
+}
+
+// ---- zones.json, the Grip Zones window's file (2026-12-01, Tefa: "start doing things with grip zones active in window
+// view"): { "default": { "<zone>": {x, y, z, r, on} }, "3046": { ... } }: per gun number over "default"; a missing
+// number keeps the built-in one. Seeded with Tefa's tuned b178 file. Read again within a third of a second of a change.
+void read_zones() {
+    const float now = now_s();
+    if (now - g_zone_checked < ZONES_CHECK_S) return;
+    g_zone_checked = now;
+    std::error_code ec;
+    const auto path = paths::data(L"zones.json");
+    const auto t = std::filesystem::last_write_time(path, ec);
+    if (ec || t == g_zone_time) return;
+    json::Value v;
+    if (!json::load_file(path, v) || v.kind != json::Value::OBJ) return;   // caught mid-write: the next look gets it
+    g_zone_time = t;
+    g_zone_file = std::move(v);
+    LOGI("%s leftgrip: zones.json read (%zu entries)", TAG, g_zone_file.obj.size());
+}
+
+int gun_number(const std::string& id) {   // "ri3046_Inventory" -> 3046
+    return id.size() > 2 && id[0] == 'r' && id[1] == 'i' ? std::atoi(id.c_str() + 2) : 0;
+}
+
+Zone zone_of(const gun::Kind& kind, Part p) {
+    Zone z;
+    switch (p) {
+    case Part::SLIDE: z.r = kind.rack ? SLIDE_ZONE_M : 0.0f; break;
+    case Part::SLIDE_LEFT: z.r = kind.shape == gun::Shape::PISTOL && kind.rack ? SLIDE_LEFT_ZONE_M : 0.0f; break;
+    case Part::MAG: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
+    case Part::GRIP: z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : 0.0f; break;
+    default: break;
+    }
+    const bool builtin = z.r > 0.0f;
+    char num[16];
+    std::snprintf(num, sizeof num, "%d", gun_number(kind.id));
+    for (const char* layer : {"default", (const char*)num}) {   // the gun's own over "default"
+        const json::Value* zv = g_zone_file.get(layer);
+        zv = zv != nullptr ? zv->get(part_name(p)) : nullptr;
+        if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
+        auto num_of = [&](const char* n, float& out) { if (const auto* x = zv->get(n); x != nullptr && x->kind == json::Value::NUM) out = (float)x->n; };
+        num_of("x", z.off.x); num_of("y", z.off.y); num_of("z", z.off.z); num_of("r", z.r);
+        if (const auto* on = zv->get("on"); on != nullptr && on->kind == json::Value::BOOL) z.on = on->b;
+    }
+    // a zone this gun does not have stays off unless the file switches it on by name for this gun
+    if (!builtin) {
+        const json::Value* own = g_zone_file.get(num);
+        const json::Value* zv = own != nullptr ? own->get(part_name(p)) : nullptr;
+        const json::Value* on = zv != nullptr ? zv->get("on") : nullptr;
+        if (on == nullptr || on->kind != json::Value::BOOL || !on->b) z.on = false;
+    }
+    if (z.r <= 0.0f) z.on = false;
+    return z;
+}
+
+// the REAL left hand (the controller) in the game world, as b178 measured every grab (2026-11-04, Tefa: "real hand
+// please"; the drawn hand sits about 7 cm from it, measured 2026-12-01): the camera is the headset placed in the world
+bool real_left_hand(Vec3& out) {
+    static Call cam_pos("via.Transform", "get_Position", 0), cam_rot("via.Transform", "get_Rotation", 0);
+    MO* cam = ready::camera_transform();
+    Vec3 cp{};
+    Quat cq{};
+    if (cam == nullptr || !cam_pos.value(cam, &cp, sizeof cp) || !cam_rot.value(cam, &cq, sizeof cq)) return false;
+    const Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
+    const Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1),
+                           bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
+    if (bridge::flag(bridge::S_LEFT_ASLEEP)) return false;
+    out = cp + rotate(qmul(qnorm(cq), conjugate(hq)), lc - hmd);
+    return std::isfinite(out.x);
 }
 
 MO* array_element(MO* arr, int i) {
@@ -133,8 +211,12 @@ bool target_pose(MO* ik, Vec3& p, Quat& q) {
 
 bool joint_at(MO* joint, Vec3& p) { return joint != nullptr && joint_position().value(joint, &p, sizeof p) && std::isfinite(p.x); }
 
-// the nearest zone the point is in, measured in each zone's own radii (b178 whichpart); NONE when it is in none
-Part nearest(const std::string& gun, const Vec3& lp, const Vec3& rp, const Quat& rq) {
+struct Seen { Part part; Zone zone; float hand_m; };   // a zone of the gun in hand, for the window
+
+// the nearest zone the point is in, measured in each zone's own radii (b178 whichpart); NONE when it is in none.
+// `seen` gets every zone of this gun with the hand's distance from its middle (-1 = not known).
+Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat& rq, std::vector<Seen>& seen) {
+    seen.clear();
     const auto& g = gun::now();
     Quat gq{0, 0, 0, 1};
     if (!tf_rotation().value(g.transform, &gq, sizeof gq)) return Part::NONE;
@@ -142,20 +224,45 @@ Part nearest(const std::string& gun, const Vec3& lp, const Vec3& rp, const Quat&
     Part best = Part::NONE;
     float best_n = 1.0f;
     auto consider = [&](Part p, bool have_anchor, Vec3 anchor) {
-        if (!have_anchor) return;
-        auto it = g_zones.find(key(gun, p));
-        Zone z = it != g_zones.end() ? it->second : Zone{};
-        if (p == Part::GRIP && it == g_zones.end()) z.r = GRIP_ZONE_M;
-        if (z.r <= 0.0f) return;
-        const float n = dist(anchor + rotate(gq, z.off), lp) / z.r;
+        const Zone z = zone_of(kind, p);
+        if (!z.on) return;
+        if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
+        const float d = hand != nullptr ? dist(anchor + rotate(gq, z.off), *hand) : -1.0f;
+        seen.push_back({p, z, d});
+        if (hand == nullptr) return;
+        const float n = d / z.r;
         if (n <= best_n) { best_n = n; best = p; }
     };
     Vec3 a{};
     consider(Part::SLIDE, joint_at(g.slide, a), a);
     consider(Part::SLIDE_LEFT, joint_at(g.slide, a), a);
     consider(Part::MAG, joint_at(g.magazine, a), a);
-    if (auto h = g_holds.find(key(gun, Part::GRIP)); h != g_holds.end()) consider(Part::GRIP, true, rp + rotate(rq, h->second.p));
+    auto h = g_holds.find(key(kind.id, Part::GRIP));
+    consider(Part::GRIP, h != g_holds.end(), h != g_holds.end() ? rp + rotate(rq, h->second.p) : Vec3{});
     return best;
+}
+
+// zones_state.json for the Grip Zones window (its ZoneFile.cs reads it): the gun's number, ONLY the zones this gun has
+// (the window shows no other box), each zone's size and how far the real hand is from its middle. Written whole to a
+// side file and swapped in, so the window never reads half a file.
+void write_state(int gun, const std::vector<Seen>& seen) {
+    const float now = now_s();
+    if (now - g_state_at < STATE_EVERY_S) return;
+    g_state_at = now;
+    std::string only, zones;
+    for (const auto& z : seen) {
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "%s{\"key\":\"%s\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
+                      part_name(z.part), z.zone.r * 100.0f, z.hand_m < 0.0f ? -1.0f : z.hand_m * 100.0f);
+        zones += buf;
+        only += std::string(only.empty() ? "" : ",") + "\"" + part_name(z.part) + "\"";
+    }
+    const std::wstring path = paths::data(L"zones_state.json"), side = path + L".new";
+    FILE* f = _wfopen(side.c_str(), L"wb");
+    if (f == nullptr) return;
+    std::fprintf(f, "{\"gun\":%d,\"only\":[%s],\"spot\":%d,\"zones\":[%s]}\n", gun, only.c_str(), (int)g_docked, zones.c_str());
+    std::fclose(f);
+    MoveFileExW(side.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
 void undock(const char* why) {
@@ -181,18 +288,28 @@ void pose() {
     const bool lg = bridge::flag(bridge::S_L_GRIP);
     const bool lg_pressed = lg && !g_lg_was;
     g_lg_was = lg;
-    if (!player.hands_are_players || g.transform == nullptr || g.kind == nullptr) { undock("no gun, or the hands are not the player's"); return; }
+    if (!player.hands_are_players || g.transform == nullptr || g.kind == nullptr) {
+        undock("no gun, or the hands are not the player's");
+        write_state(0, {});
+        return;
+    }
     if (g.generation != g_gun_generation) { g_gun_generation = g.generation; undock("the gun changed"); }
     find_iks(player);
     if (g_ik[0] == nullptr || g_ik[1] == nullptr) return;
     read_files();
+    read_zones();
     Vec3 rp{}, lp{};
     Quat rq{}, lq{};
     if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
     const std::string gun = g.kind->id;
+    Vec3 real{};
+    const bool have_real = real_left_hand(real);
+    std::vector<Seen> seen;
+    const Part near_part = nearest(*g.kind, have_real ? &real : nullptr, rp, rq, seen);
+    write_state(gun_number(gun), seen);
     if (!lg) { undock("LG let go"); return; }
     if (lg_pressed && g_docked == Part::NONE) {
-        const Part p = nearest(gun, lp, rp, rq);
+        const Part p = near_part;
         if (p != Part::NONE) {
             const std::string k = key(gun, p);
             const char* how = "the kept hold";

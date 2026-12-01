@@ -14,6 +14,7 @@ add_library(visceral_re8 SHARED
     src/ready.cpp
     src/gun.cpp
     src/leftgrip.cpp
+    src/json_mini.cpp
     src/nodock.cpp
     src/jointwriter.cpp
     src/fingers.cpp

@@ -15,3 +15,6 @@ data/carryarms-rest.txt reframework/data/visceral_re8/carryarms-rest.txt keep
 # 2026-12-01 (RE8-105 step 2): the grip zones and kept holds, one gun at a time (leftgrip.h). Written over at each
 # install: tuning goes into the source copy. What the plugin learns in play goes to gripdata-learned.txt (not listed).
 data/gripdata.txt reframework/data/visceral_re8/gripdata.txt
+# the grip zones (2026-12-01 23:xx): the Grip Zones window writes this one in the game folder, so it is only put in when
+# none is there. Seeded with Tefa's tuned b178 zones.json.
+data/zones.json reframework/data/visceral_re8/zones.json keep
