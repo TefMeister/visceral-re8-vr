@@ -33,3 +33,16 @@ in the head's own space, on frames with free hands, both controllers tracked, no
 ## Next (PD, then one short headset run)
 Recorder columns for the gun's position and turn (read only; `gunreport.cpp` in b178's source is the reference),
 then the 10-second wrist-rest run.
+
+## b196 (same evening): the recorder writes the gun in hand
+- `rec.cpp`: walk file version 3. Every picture, read at PrepareRendering post with the hands: `gun_ok`, the gun in
+  the head's space (`wv_*`), and the gun's place and turn in the RIGHT HAND's own frame (`wh_*`, `whq_*`). Lookup:
+  b178's chain (PlayerUpdater -> get_playerGun -> get_equipWeaponObject -> WeaponGunCore's owner GameObject ->
+  Transform), again every 0.25 s for swaps; one log line `recorders: the gun in hand is <name>` per change.
+- Also learned: praydog's final hand solve runs at PrepareRendering **pre** (`re8_vr.lua`, `update_hand_ik`, after
+  our bridge's `pre_hands`); LockScene only moves the muzzle data and the crosshair. So our read point is after the
+  last hand move `[inferred-static]`.
+- Built clean (scans, maths check, ease test), installed, saved as `collide wrist rest/v0.1.0-b196`. Never run.
+- `hand_ride.py` now prints, for a walk file of b196 or later, the gun's biggest move in the hand's frame from one
+  picture to the next, and the same while the hand moves fast (a move that grows with hand speed = a picture behind).
+- The install named `reframework/autorun/visceral_re8_legs_probe.lua` as on no list: the RE8-099 probe, already known.

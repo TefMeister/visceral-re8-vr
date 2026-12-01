@@ -69,6 +69,41 @@ Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c
 Call& transform_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& transform_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
 
+// 2026-12-01 (the collide / wrist-rest idea, mod-ideas re-village.md): the gun in hand, read at the same moment as
+// the hands, to see whether it rides the right hand exactly (its place in the hand's own frame should never move
+// while it is held). Read only. The chain is b178's player.cpp (PlayerUpdater -> playerGun -> equipWeaponObject ->
+// its owner GameObject -> Transform); looked up again every GUN_LOOK_S so a swap is seen, checked every picture.
+constexpr float GUN_LOOK_S = 0.25f;
+MO* g_gun_tf = nullptr;
+float g_gun_looked = -1000.0f;
+std::string g_gun_name;
+
+MO* find_gun_transform(MO* player_go) {
+    MO* updater = component(player_go, "app.PlayerUpdater");
+    if (updater == nullptr) updater = component(player_go, "app.PlayerUpdaterPl2001");
+    MO* weapon = dyn_ptr(dyn_ptr(updater, "get_playerGun"), "get_equipWeaponObject");
+    if (weapon == nullptr) return nullptr;
+    MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
+    if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
+    MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
+    if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
+    if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
+    if (go == nullptr) return nullptr;
+    const std::string name = read_string(dyn_ptr(go, "get_Name"));
+    if (name != g_gun_name) {
+        g_gun_name = name;
+        LOGI("%s recorders: the gun in hand is %s", TAG, name.empty() ? "(no name)" : name.c_str());
+    }
+    return dyn_ptr(go, "get_Transform");
+}
+
+void refresh_gun(const ready::Snapshot& player) {
+    if (!bridge::flag(bridge::S_WEAPON)) { g_gun_tf = nullptr; g_gun_looked = -1000.0f; return; }
+    if (now_s() - g_gun_looked < GUN_LOOK_S && is_managed(g_gun_tf)) return;
+    g_gun_looked = now_s();
+    g_gun_tf = find_gun_transform(player.player);
+}
+
 Vec3 slot_vec(bridge::Slot first) { return {bridge::read_at(first, 0), bridge::read_at(first, 1), bridge::read_at(first, 2)}; }
 
 void open_walk() {
@@ -84,7 +119,7 @@ void open_walk() {
     g_walk_lines = 0;
     g_walk_t0 = now_s();
     if (g_walk == nullptr) { LOGW("%s recorders: the walk file could not be made", TAG); return; }
-    std::fprintf(g_walk, "# visceral-re8 walkrec 2 off=[%s] scriptbody_off=%d\n", switches::all(),
+    std::fprintf(g_walk, "# visceral-re8 walkrec 3 off=[%s] scriptbody_off=%d\n", switches::all(),
                  bridge::flag(bridge::S_SCRIPTBODY_OFF) ? 1 : 0);
     std::fprintf(g_walk, "t_ms,dt_ms,flags,speed,head_off_deg,stick_x,stick_y,px,pz,pyaw_deg");
     for (int layer = 0; layer < MOTION_LAYERS; ++layer)
@@ -95,6 +130,9 @@ void open_walk() {
     for (int j = 0; j < TORSO; ++j)
         std::fprintf(g_walk, ",%s_x,%s_y,%s_z,%s_w", TORSO_SAY[j], TORSO_SAY[j], TORSO_SAY[j], TORSO_SAY[j]);
     std::fprintf(g_walk, ",eL_x,eL_y,eL_z,eR_x,eR_y,eR_z,hLq_x,hLq_y,hLq_z,hLq_w,hRq_x,hRq_y,hRq_z,hRq_w");
+    // walkrec 3 (2026-12-01): the gun. gun_ok 1 = read this picture; wv = the gun in the head's space (like gL/gR);
+    // wh / whq = the gun's place and turn in the RIGHT HAND's own frame (still while held = it rides the hand)
+    std::fprintf(g_walk, ",gun_ok,wv_x,wv_y,wv_z,wh_x,wh_y,wh_z,whq_x,whq_y,whq_z,whq_w");
     std::fprintf(g_walk, "\n");
 }
 
@@ -191,6 +229,7 @@ void pose() {
     }
     find(player);
     if (!g_on) turn_on();
+    refresh_gun(player);
 
     const auto& pace = ready::pace();
     MO* camera = ready::camera_transform();
@@ -278,6 +317,22 @@ void pose() {
         MO* hand = g_joint[a == 0 ? L_HAND : R_HAND];
         if (hand != nullptr && have_camera && joint_rotation().value(hand, &turn, sizeof turn)) q = times(conjugate(view), turn);
         std::fprintf(g_walk, ",%.4f,%.4f,%.4f,%.4f", q.x, q.y, q.z, q.w);
+    }
+    {
+        Vec3 wp{}, hp{}, wv{}, wh{};
+        Quat wq{0, 0, 0, 1}, hq{0, 0, 0, 1}, whq{0, 0, 0, 1};
+        MO* hand = g_joint[R_HAND];
+        const bool ok = is_managed(g_gun_tf) && have_camera && hand != nullptr &&
+                        transform_position().value(g_gun_tf, &wp, sizeof wp) &&
+                        transform_rotation().value(g_gun_tf, &wq, sizeof wq) &&
+                        joint_position().value(hand, &hp, sizeof hp) && joint_rotation().value(hand, &hq, sizeof hq);
+        if (ok) {
+            wv = rotate(conjugate(view), wp - eye);
+            wh = rotate(conjugate(hq), wp - hp);
+            whq = times(conjugate(hq), wq);
+        }
+        std::fprintf(g_walk, ",%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f", ok ? 1 : 0, wv.x, wv.y, wv.z, wh.x,
+                     wh.y, wh.z, whq.x, whq.y, whq.z, whq.w);
     }
     std::fprintf(g_walk, "\n");
     if (++g_walk_lines % WALK_FLUSH_LINES == 0) std::fflush(g_walk);

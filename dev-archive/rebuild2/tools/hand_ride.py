@@ -72,6 +72,43 @@ for s in "LR":
         m = sum(fl) / len(fl); sd = math.sqrt(sum((x - m) ** 2 for x in fl) / len(fl))
         print(f"  {s} forearm (elbow to hand): {m*100:.1f} cm, varies {sd*100:.2f} cm, range {min(fl)*100:.1f}-{max(fl)*100:.1f}")
 
+# walkrec 3 (b196 on): the gun in the right hand's own frame. Riding exactly = it never moves while held.
+gun, has_gun_cols = [], False
+with open(path, newline="") as fh:
+    fh.readline()
+    rd = csv.DictReader(fh)
+    has_gun_cols = "gun_ok" in (rd.fieldnames or [])
+    if has_gun_cols:
+        for r in rd:
+            try:
+                if r["gun_ok"] != "1":
+                    gun.append(None); continue
+                gun.append((tuple(float(r[f"wh_{a}"]) for a in "xyz"),
+                            tuple(float(r[f"gR_{a}"]) for a in "xyz")))
+            except (ValueError, KeyError):
+                gun.append(None)
+if not has_gun_cols:
+    print("  no gun columns: a file from before b196")
+else:
+    held = [g for g in gun if g]
+    print(f"  gun read in {len(held)} frames")
+    runs, cur = [], []
+    for g in gun:   # stretches of continuous holding (a swap or holster ends one)
+        if g: cur.append(g)
+        elif cur: runs.append(cur); cur = []
+    if cur: runs.append(cur)
+    worst_step, steps, fast = 0.0, 0, []
+    for run in runs:
+        for a, b in zip(run, run[1:]):
+            step = ln(sub(b[0], a[0])); hand = ln(sub(b[1], a[1]))
+            worst_step = max(worst_step, step); steps += 1
+            if hand > 0.01: fast.append(step)
+    if steps:
+        print(f"  gun in the hand's frame, picture to picture: biggest move {worst_step*1000:.1f} mm over {steps} steps")
+    if fast:
+        print(f"  ... while the hand moved over 1 cm a picture: average {sum(fast)/len(fast)*1000:.2f} mm, worst {max(fast)*1000:.1f} mm ({len(fast)} pictures)")
+    print("  (0 mm = the gun rides the hand exactly; a move that grows with hand speed = the gun is a picture behind)")
+
 # how close the right hand comes to the left forearm (the wrist rest)
 best_d = []
 for r in rows:
