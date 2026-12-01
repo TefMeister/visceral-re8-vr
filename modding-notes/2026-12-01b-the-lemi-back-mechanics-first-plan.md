@@ -141,7 +141,7 @@ Tefa: *"7 yep, works now"* (the window shows the slide's right side, its left si
 *"8 yes 9 yes 10 yes"*: the top-of-slide hold from the right, the left-side hold and the magazine each take the hand
 `[verified-live 2026-12-01, n=1; the log: slide 2, slide-left 1, mag 6 takes]`. Step 2 works for the LEMI.
 On the high-capacity magazine: *"i would rather just have Grip zones have the different gun parts listed"*: **b202**
-(00:0x, Opus): its own zone (`zones.json` "mag-hc" over "mag") and hold, its own row in the Grip Zones window
+(23:4x, Opus): its own zone (`zones.json` "mag-hc" over "mag") and hold, its own row in the Grip Zones window
 (grip-zones-vr 339fc2f, installed), live only while fitted; the other magazine's row shows "not on this gun right now".
 Unworn. **Next (Tefa: "spheres please for Grip zone and holster zones"):** the object pool (design rule 4) and the
 spheres on it, then the holsters' spheres when the holsters come back (the pouch first, step 3).
