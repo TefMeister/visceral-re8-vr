@@ -18,12 +18,22 @@ struct Ask {
     Quat rotation;
 };
 std::vector<Ask> g_asks;
+struct HandAsk {
+    Owner owner;
+    MO* ik;
+    Vec3 position;
+    Quat rotation;
+};
+std::vector<HandAsk> g_hand_asks;
 unsigned long long g_written = 0, g_refused = 0;
 float g_last_report = 0.0f;
 
 Call& set_local_rotation() { static Call c("via.Joint", "set_LocalRotation", 1); return c; }
 Call& get_local_rotation() { static Call c("via.Joint", "get_LocalRotation", 0); return c; }
 Call& get_joint_by_name() { static Call c("via.Transform", "getJointByName", 1); return c; }
+Call& target_set_position() { static Call c("via.Transform", "set_Position", 1); return c; }
+Call& target_set_rotation() { static Call c("via.Transform", "set_Rotation", 1); return c; }
+Call& ik_calc() { static Call c("app.AnimIK2Bone", "calc", 0); return c; }
 } // namespace
 
 const char* owner_name(Owner owner) {
@@ -33,6 +43,7 @@ const char* owner_name(Owner owner) {
     case Owner::SleepHands: return "sleep-hands";
     case Owner::SpineStill: return "spine-still";
     case Owner::DoorLeaf: return "door-leaf";
+    case Owner::LeftGrip: return "left-grip";
     default: return "?";
     }
 }
@@ -53,7 +64,29 @@ MO* joint_by_name(MO* transform, const wchar_t* name) {
     return get_joint_by_name().ptr(transform, {(void*)text});
 }
 
+void ask_hand_target(Owner owner, MO* ik, const Vec3& position, const Quat& rotation) {
+    if (ik == nullptr || !std::isfinite(position.x) || !std::isfinite(rotation.w)) return;
+    g_hand_asks.push_back({owner, ik, position, rotation});
+}
+
 void flush() {
+    // the hand IKs first (2026-12-01): target moved, the arm solved again
+    {
+        std::stable_sort(g_hand_asks.begin(), g_hand_asks.end(),
+                         [](const HandAsk& a, const HandAsk& b) { return (int)a.owner < (int)b.owner; });
+        std::set<MO*> done;
+        for (const auto& ask : g_hand_asks) {
+            if (!done.insert(ask.ik).second) { ++g_refused; continue; }
+            if (!is_managed(ask.ik)) continue;
+            MO* target = field_obj(ask.ik, "Target");
+            if (target == nullptr) continue;
+            if (target_set_position().set_value(target, &ask.position) && target_set_rotation().set_value(target, &ask.rotation)) {
+                ik_calc().ptr(ask.ik);
+                ++g_written;
+            }
+        }
+        g_hand_asks.clear();
+    }
     std::stable_sort(g_asks.begin(), g_asks.end(),
                      [](const Ask& a, const Ask& b) { return (int)a.owner < (int)b.owner; });
     std::unordered_map<MO*, Owner> taken;

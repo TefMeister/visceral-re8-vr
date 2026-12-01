@@ -11,6 +11,8 @@
 //   bridge       praydog's flags and the VR state, in from Lua (one float array)     design item 3
 //   ready        the player and the one "the hands are the player's" flag            rules 7, 9
 //   gun          the gun in hand: its id, its kind, its slide and magazine joints     design item 4 (2026-12-01)
+//   leftgrip     the left hand on the gun: the grip zones, the nearest part, the kept holds (2026-12-01)
+//   nodock       praydog's own left-hand dock off while a gun is in hand (2026-12-01)   rule 8
 //   jointwriter  the only code that writes a joint; once per joint, fixed order      rules 1, 2, 3
 // Features on it:
 //   fingers      an empty hand's fingers stay still (2026-11-26)
@@ -47,6 +49,8 @@
 #include "gate.h"
 #include "jointwriter.h"
 #include "leanfix.h"
+#include "leftgrip.h"
+#include "nodock.h"
 #include "leanrec.h"
 #include "ready.h"
 #include "rec.h"
@@ -71,6 +75,8 @@ void on_update() {
     if (!switches::off("doorsounds")) doorsounds::frame();
     if (!switches::off("doors")) doors::frame();
     if (!switches::off("bodyturn")) bodyturn::frame();
+    // 2026-12-01 (RE8-105 step 2): praydog's dock off while a gun is in hand, so the grip zones place the left hand
+    if (!switches::off("nodock") && !switches::off("leftgrip")) { nodock::install(); nodock::frame(); }
 }
 
 void measure() {                                   // after the joints are written: the body as it is drawn
@@ -87,6 +93,7 @@ void on_prepare_rendering() {
     if (!switches::off("sleephands")) sleephands::pose();
     if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
     if (!switches::off("doors")) doors::pose();
+    if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     jointwriter::flush();
     measure();

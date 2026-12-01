@@ -1,0 +1,28 @@
+// leftgrip.h -- rebuild 2 (2026-12-01, RE8-105 step 2; design items 27 + 30, b178's zones / whichpart / rack holds /
+// re8_vrz_begone_grip.lua): THE LEFT HAND ON THE GUN, mechanics first (Tefa 2026-12-01: "hand goes where is expected,
+// even roughly - it can always be tuned in later").
+//
+// Every place the left hand can take hold is a ZONE riding the gun: a sphere around an anchor (the gun's Slide or
+// Magazine joint, or the gun hand's own grip spot), moved by an offset in the gun's own axes. Tefa's tuned sizes and
+// places from b178 (zones.json) are in data/gripdata.txt, one gun at a time. Pressing LG with the left hand inside one or
+// more zones takes the NEAREST (measured in that zone's own radii, b178's whichpart); the hand then holds that part, in
+// the gun hand's frame, until LG is let go: the kept HOLD for that gun + part (b178's grip_spots.json and hand_holds.json,
+// in gripdata.txt), or, for a part with none yet, the hand as it came, kept from then on (gripdata-learned.txt).
+//
+// The hand is put there by setting the left hand IK's target and solving it again, through the joint writer
+// (jointwriter::ask_hand_target), at PrepareRendering post, after praydog's last hand solve. praydog's own dock is kept off
+// meanwhile (nodock.h). No racking, no magazine moving yet: steps 4 and 5.
+#pragma once
+#include "base.h"
+
+namespace vr8::leftgrip {
+
+enum class Part : int { NONE = 0, GRIP = 1, SLIDE = 2, SLIDE_LEFT = 3, MAG = 4 };
+const char* part_name(Part p);
+
+void pose();              // PrepareRendering post, before jointwriter::flush()
+Part docked();            // the part the left hand holds now (NONE = free)
+MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
+MO* ik_right();
+
+} // namespace vr8::leftgrip

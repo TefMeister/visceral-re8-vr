@@ -5,6 +5,7 @@
 #include "base.h"
 #include "bridge.h"
 #include "gun.h"
+#include "leftgrip.h"
 #include "jointwriter.h"
 #include "leanfix.h"
 #include "paths.h"
@@ -88,7 +89,7 @@ void open_walk() {
     g_walk_lines = 0;
     g_walk_t0 = now_s();
     if (g_walk == nullptr) { LOGW("%s recorders: the walk file could not be made", TAG); return; }
-    std::fprintf(g_walk, "# visceral-re8 walkrec 4 off=[%s] scriptbody_off=%d\n", switches::all(),
+    std::fprintf(g_walk, "# visceral-re8 walkrec 5 off=[%s] scriptbody_off=%d\n", switches::all(),
                  bridge::flag(bridge::S_SCRIPTBODY_OFF) ? 1 : 0);
     std::fprintf(g_walk, "t_ms,dt_ms,flags,speed,head_off_deg,stick_x,stick_y,px,pz,pyaw_deg");
     for (int layer = 0; layer < MOTION_LAYERS; ++layer)
@@ -105,6 +106,7 @@ void open_walk() {
     // walkrec 4 (2026-12-01, RE8-105): the controls as the bridge hands them over (grips and triggers 0/1, the grip
     // axes 0..1 or -1, the four face buttons as one number: X 1, Y 2, A 4, B 8)
     std::fprintf(g_walk, ",lgrip,ltrig,rgrip,rtrig,lgrip_ax,rgrip_ax,buttons");
+    std::fprintf(g_walk, ",ldock");   // walkrec 5 (RE8-105 step 2): 0 free, 1 grip, 2 slide, 3 slide-left, 4 mag
     std::fprintf(g_walk, "\n");
 }
 
@@ -311,6 +313,7 @@ void pose() {
         const int buttons = (flag(S_L_X) ? 1 : 0) | (flag(S_L_Y) ? 2 : 0) | (flag(S_R_A) ? 4 : 0) | (flag(S_R_B) ? 8 : 0);
         std::fprintf(g_walk, ",%d,%d,%d,%d,%.2f,%.2f,%d", flag(S_L_GRIP) ? 1 : 0, flag(S_L_TRIGGER) ? 1 : 0,
                      flag(S_R_GRIP) ? 1 : 0, flag(S_R_TRIGGER) ? 1 : 0, read(S_L_GRIP_AXIS), read(S_R_GRIP_AXIS), buttons);
+        std::fprintf(g_walk, ",%d", (int)leftgrip::docked());
     }
     std::fprintf(g_walk, "\n");
     if (++g_walk_lines % WALK_FLUSH_LINES == 0) std::fflush(g_walk);

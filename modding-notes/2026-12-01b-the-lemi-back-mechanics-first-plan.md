@@ -49,3 +49,26 @@ Then the next gun, given at game start by a one-gun dev giver (`visceral_re8_dev
   `LEMI mechanics/v0.1.0-b198`. Never run.
 - **Checked by the next run** (any run with the LEMI drawn, nothing special to do): the log line names the LEMI and
   its joints; the walk file's controls move with the buttons; the gun columns are filled (b197's fix).
+
+## Step 2 built (b199, 2026-12-01 ~22:1x, Opus): the left hand on the gun
+- `leftgrip.cpp` (new): zones riding the gun, read from `data/gripdata.txt` (installed, re-read every 2 s when it
+  changes): the LEMI's slide 12 cm, slide-left 10.9 cm (both on the Slide joint), magazine 10.9 cm (Magazine joint):
+  Tefa's tuned b178 zones.json "3046"; the two-handed grip 10 cm around its kept spot. LG pressed inside one or more:
+  the nearest in its own radii takes the hand (b178 whichpart). Held in the gun hand's frame until LG is let go.
+  Holds: the grip = b178 grip_spots "3046", the slide / slide-left = hand_holds ":v2"; the magazine has none: the
+  hand as it came is kept on the first take (`gripdata-learned.txt`, a line in gripdata.txt wins).
+- The hand is placed by the left hand IK (app.PlayerHandTouch[FPS] HandIK[1]): its Target moved and `calc` run again
+  in `jointwriter::flush()` (new `ask_hand_target`, before the joint asks), at PrepareRendering post, after praydog's
+  last solve. The only setter calls stay in jointwriter.cpp (the build scan).
+- `nodock.cpp` (new, b178's): praydog's left-hand dock is off while a gun is in hand: his
+  `getJointIndexByNameHash` asks for the left hand IK's HashJoint2, returning into REFramework's module, get joint 0.
+  The hook compares its own arguments with two atomics only (rule 8). Log: `nodock: praydog's left-hand dock is OFF`.
+- off.txt switches: `leftgrip`, `nodock`. Walk file v5 adds `ldock` (0 free, 1 grip, 2 slide, 3 slide-left, 4 mag).
+- Built clean (one warning fixed), scans / maths / ease pass; installed, saved as `LEMI mechanics/v0.1.0-b199`. Never run.
+- **Unchecked, all of it on the nightly (b178 ran on the March build):** that praydog's dock still asks through that
+  method (the log counts the answered asks); that HandIK is found (log `leftgrip: the hand IKs found`); that the IK's
+  `Target` is the transform praydog steers (b178's rack assumed the same); that a second solve at PrepareRendering
+  post draws (the joint writer's finger writes there do).
+- **The check (headset):** LEMI drawn; LG at the front of the grip (cupping), on top of the slide, on the slide from
+  the left side, at the magazine: each time the hand should jump onto that part and stay while LG is held, the gun
+  not pulled about; let go = the hand follows the controller again.

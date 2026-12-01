@@ -12,3 +12,6 @@ lua/visceral_re8_ease.lua reframework/autorun/visceral_re8_ease.lua
 # Rose's carry pose, read 2026-11-26 while Tefa stood still (carryarms.h): without it a fresh install bobs
 # until the first stand-still
 data/carryarms-rest.txt reframework/data/visceral_re8/carryarms-rest.txt keep
+# 2026-12-01 (RE8-105 step 2): the grip zones and kept holds, one gun at a time (leftgrip.h). Written over at each
+# install: tuning goes into the source copy. What the plugin learns in play goes to gripdata-learned.txt (not listed).
+data/gripdata.txt reframework/data/visceral_re8/gripdata.txt

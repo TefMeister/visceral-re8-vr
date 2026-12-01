@@ -22,6 +22,7 @@ enum class Owner : int {
     SleepHands,          // sleephands.cpp: an arm held where it was while its controller is asleep
     SpineStill,          // spinestill.cpp: the lower spine's turn toward the view taken out again
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
+    LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
     Count,
 };
 const char* owner_name(Owner owner);
@@ -29,6 +30,11 @@ const char* owner_name(Owner owner);
 void ask_local_rotation(Owner owner, MO* joint, const Quat& rotation);
 bool read_local_rotation(MO* joint, Quat& out);
 MO* joint_by_name(MO* transform, const wchar_t* name);
+
+// 2026-12-01 (RE8-105 step 2): a hand IK's TARGET moved and the IK solved again, after praydog's last solve (his
+// update_hand_ik, PrepareRendering pre). One ask per IK per frame (rule 3 for the arm); applied in flush() BEFORE the
+// joint asks, so a part that turns a finger joint still has the last word on it.
+void ask_hand_target(Owner owner, MO* ik, const Vec3& position, const Quat& rotation);
 
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 
