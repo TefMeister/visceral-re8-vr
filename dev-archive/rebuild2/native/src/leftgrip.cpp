@@ -33,7 +33,7 @@ constexpr float STATE_EVERY_S = 0.25f;      // zones_state.json for the Grip Zon
 constexpr float SLIDE_ZONE_M = 0.14f, SLIDE_LEFT_ZONE_M = 0.10f, MAG_ZONE_M = 0.12f, GRIP_ZONE_M = 0.10f;
 constexpr size_t ARRAY_DATA_AT = 0x20;      // a managed array's first element (the bridge reads its floats the same way)
 
-struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; };
+struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; bool fitted = true; };
 struct Hold { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 
 json::Value g_zone_file;                    // zones.json as last read (per gun number over "default")
@@ -136,16 +136,22 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     switch (p) {
     case Part::SLIDE: z.r = kind.rack ? SLIDE_ZONE_M : 0.0f; break;
     case Part::SLIDE_LEFT: z.r = kind.shape == gun::Shape::PISTOL && kind.rack ? SLIDE_LEFT_ZONE_M : 0.0f; break;
-    case Part::MAG: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
+    case Part::MAG:
+    case Part::MAG_HC: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
     case Part::GRIP: z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : 0.0f; break;
     default: break;
     }
     const bool builtin = z.r > 0.0f;
     char num[16];
     std::snprintf(num, sizeof num, "%d", gun_number(kind.id));
+    // the high-capacity magazine starts from the magazine's numbers, its own over them (2026-12-01)
+    std::vector<const char*> names;
+    if (p == Part::MAG_HC) names.push_back(part_name(Part::MAG));
+    names.push_back(part_name(p));
+    for (const char* name : names)
     for (const char* layer : {"default", (const char*)num}) {   // the gun's own over "default"
         const json::Value* zv = g_zone_file.get(layer);
-        zv = zv != nullptr ? zv->get(part_name(p)) : nullptr;
+        zv = zv != nullptr ? zv->get(name) : nullptr;
         if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
         auto num_of = [&](const char* n, float& out) { if (const auto* x = zv->get(n); x != nullptr && x->kind == json::Value::NUM) out = (float)x->n; };
         num_of("x", z.off.x); num_of("y", z.off.y); num_of("z", z.off.z); num_of("r", z.r);
@@ -159,6 +165,9 @@ Zone zone_of(const gun::Kind& kind, Part p) {
         if (on == nullptr || on->kind != json::Value::BOOL || !on->b) z.on = false;
     }
     if (z.r <= 0.0f) z.on = false;
+    // which of the two magazines is in the gun decides which of the two zones is live (both are listed)
+    if (p == Part::MAG) z.fitted = !gun::now().custom_mag;
+    if (p == Part::MAG_HC) z.fitted = gun::now().custom_mag;
     return z;
 }
 
@@ -229,7 +238,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
         const float d = hand != nullptr ? dist(anchor + rotate(gq, z.off), *hand) : -1.0f;
         seen.push_back({p, z, d});
-        if (hand == nullptr) return;
+        if (hand == nullptr || !z.fitted) return;
         const float n = d / z.r;
         if (n <= best_n) { best_n = n; best = p; }
     };
@@ -242,6 +251,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     consider(Part::SLIDE, have_slide, slide_at);
     consider(Part::SLIDE_LEFT, have_slide, slide_at);
     consider(Part::MAG, have_mag, mag_at);
+    consider(Part::MAG_HC, have_mag, mag_at);
     auto h = g_holds.find(key(kind.id, Part::GRIP));
     consider(Part::GRIP, h != g_holds.end(), h != g_holds.end() ? rp + rotate(rq, h->second.p) : Vec3{});
     return best;
@@ -257,8 +267,8 @@ void write_state(int gun, const std::vector<Seen>& seen) {
     std::string only, zones;
     for (const auto& z : seen) {
         char buf[160];
-        std::snprintf(buf, sizeof buf, "%s{\"key\":\"%s\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
-                      part_name(z.part), z.zone.r * 100.0f, z.hand_m < 0.0f ? -1.0f : z.hand_m * 100.0f);
+        std::snprintf(buf, sizeof buf, "%s{\"key\":\"%s\",\"on\":%s,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
+                      part_name(z.part), z.zone.fitted ? "true" : "false", z.zone.r * 100.0f, z.hand_m < 0.0f ? -1.0f : z.hand_m * 100.0f);
         zones += buf;
         // the window's own row names (grip-zones-vr ZonesUi.cs): the slide / pump / bolt row is "part"
         only += std::string(only.empty() ? "" : ",") + "\"" + (z.part == Part::SLIDE ? "part" : part_name(z.part)) + "\"";
@@ -316,10 +326,9 @@ void pose() {
     write_state(gun_number(gun), seen);
     if (!lg) { undock("LG let go"); return; }
     if (lg_pressed && g_docked == Part::NONE) {
-        Part p = near_part;
-        // 2026-12-01 (Tefa: "hand on the high capacity mag too, i think it looks different than the normal one"): with the
-        // gun's custom magazine fitted the same zone takes the hand to its OWN hold
-        if (p == Part::MAG && g.custom_mag) p = Part::MAG_HC;
+        // 2026-12-01 (Tefa: "hand on the high capacity mag too"; then "i would rather just have Grip zones have the
+        // different gun parts listed"): the high-capacity magazine is its own zone and hold, live only while fitted
+        const Part p = near_part;
         if (p != Part::NONE) {
             const std::string k = key(gun, p);
             const char* how = "the kept hold";

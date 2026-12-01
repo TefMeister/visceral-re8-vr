@@ -17,7 +17,7 @@
 
 namespace vr8::leftgrip {
 
-enum class Part : int { NONE = 0, GRIP = 1, SLIDE = 2, SLIDE_LEFT = 3, MAG = 4, MAG_HC = 5 };   // MAG_HC: the high-capacity magazine's hold (its zone is MAG's)
+enum class Part : int { NONE = 0, GRIP = 1, SLIDE = 2, SLIDE_LEFT = 3, MAG = 4, MAG_HC = 5 };   // MAG_HC: the high-capacity magazine: its own zone (zones.json "mag-hc" over "mag") and hold
 const char* part_name(Part p);
 
 void pose();              // PrepareRendering post, before jointwriter::flush()
