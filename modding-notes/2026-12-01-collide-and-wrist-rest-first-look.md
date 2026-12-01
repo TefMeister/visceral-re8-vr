@@ -46,3 +46,14 @@ then the 10-second wrist-rest run.
 - `hand_ride.py` now prints, for a walk file of b196 or later, the gun's biggest move in the hand's frame from one
   picture to the next, and the same while the hand moves fast (a move that grows with hand speed = a picture behind).
 - The install named `reframework/autorun/visceral_re8_legs_probe.lua` as on no list: the RE8-099 probe, already known.
+
+## The first run on b196 (21:18, ~30 s, no gun; Tefa: "hands went through each other ... no friction")
+Nothing stops the hands yet (b196 only records); what the walk file says, `walk-20261201-211853.csv`:
+- the drawn hands moved in the same frame as the controllers, match 0.97 / 0.97 (better than the old files) `[measured, n=1]`
+- closest the drawn wrists came: 11.7 cm, while the real controllers were 11.3 cm apart at that moment; on average the
+  drawn wrists sit 4.0 cm further apart than the controllers `[measured, n=1]`
+- so Ethan's wrists sit about where the controllers are at their closest, and his hands (fingers reach well past the
+  wrist joint) already overlap when the controllers' bodies knock: why they pass through each other. With shapes, his
+  hands would meet a little BEFORE the real controllers do.
+- No wrist rest in this run (right hand never under 11.7 cm from the left forearm line): that check is still owed.
+Next: the first real wall, hands only (hand vs hand, hand vs the other forearm), with a see-through outline test mode. `MODEL: FABLE` (design).
