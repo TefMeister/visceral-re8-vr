@@ -233,10 +233,15 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         const float n = d / z.r;
         if (n <= best_n) { best_n = n; best = p; }
     };
-    Vec3 a{};
-    consider(Part::SLIDE, joint_at(g.slide, a), a);
-    consider(Part::SLIDE_LEFT, joint_at(g.slide, a), a);
-    consider(Part::MAG, joint_at(g.magazine, a), a);
+    // 2026-12-01 23:4x: each anchor read FIRST into its own variable. b199/b200 wrote consider(p, joint_at(j, a), a):
+    // the arguments are evaluated right to left here, so each zone was measured around the PREVIOUS anchor (the
+    // slide's around the world's origin, 99 m away: why the top of the slide never won; the magazine's around the slide).
+    Vec3 slide_at{}, mag_at{};
+    const bool have_slide = joint_at(g.slide, slide_at);
+    const bool have_mag = joint_at(g.magazine, mag_at);
+    consider(Part::SLIDE, have_slide, slide_at);
+    consider(Part::SLIDE_LEFT, have_slide, slide_at);
+    consider(Part::MAG, have_mag, mag_at);
     auto h = g_holds.find(key(kind.id, Part::GRIP));
     consider(Part::GRIP, h != g_holds.end(), h != g_holds.end() ? rp + rotate(rq, h->second.p) : Vec3{});
     return best;
@@ -255,7 +260,8 @@ void write_state(int gun, const std::vector<Seen>& seen) {
         std::snprintf(buf, sizeof buf, "%s{\"key\":\"%s\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
                       part_name(z.part), z.zone.r * 100.0f, z.hand_m < 0.0f ? -1.0f : z.hand_m * 100.0f);
         zones += buf;
-        only += std::string(only.empty() ? "" : ",") + "\"" + part_name(z.part) + "\"";
+        // the window's own row names (grip-zones-vr ZonesUi.cs): the slide / pump / bolt row is "part"
+        only += std::string(only.empty() ? "" : ",") + "\"" + (z.part == Part::SLIDE ? "part" : part_name(z.part)) + "\"";
     }
     const std::wstring path = paths::data(L"zones_state.json"), side = path + L".new";
     FILE* f = _wfopen(side.c_str(), L"wb");
@@ -278,6 +284,7 @@ const char* part_name(Part p) {
     case Part::SLIDE: return "slide";
     case Part::SLIDE_LEFT: return "slide-left";
     case Part::MAG: return "mag";
+    case Part::MAG_HC: return "mag-hc";
     default: return "nothing";
     }
 }
@@ -309,7 +316,10 @@ void pose() {
     write_state(gun_number(gun), seen);
     if (!lg) { undock("LG let go"); return; }
     if (lg_pressed && g_docked == Part::NONE) {
-        const Part p = near_part;
+        Part p = near_part;
+        // 2026-12-01 (Tefa: "hand on the high capacity mag too, i think it looks different than the normal one"): with the
+        // gun's custom magazine fitted the same zone takes the hand to its OWN hold
+        if (p == Part::MAG && g.custom_mag) p = Part::MAG_HC;
         if (p != Part::NONE) {
             const std::string k = key(gun, p);
             const char* how = "the kept hold";

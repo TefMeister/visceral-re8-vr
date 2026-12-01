@@ -61,6 +61,7 @@ const Kind* kind_of(const std::string& raw, std::string& id) {
 
 Now g_now;
 MO* g_go = nullptr;            // the gun's GameObject: what "the same gun" is checked by
+MO* g_core = nullptr;          // its app.WeaponGunCore (the custom magazine is asked of it)
 float g_looked = -1000.0f;
 
 MO* find_gun_object(MO* player_go) {
@@ -76,6 +77,7 @@ MO* find_gun_object(MO* player_go) {
     if (weapon == nullptr) return nullptr;
     MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
     if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
+    g_core = core;
     MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
     if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
     if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
@@ -99,7 +101,10 @@ void refresh() {
     g_looked = now_s();
     MO* go = find_gun_object(player.player);
     if (go == nullptr) { clear(); return; }
-    if (go == g_go && is_managed(g_now.transform)) return;
+    bool custom = false;
+    if (is_managed(g_core) && dyn_value(g_core, "get_customizeMagazine", &custom, sizeof custom) && custom != g_now.custom_mag && go == g_go)
+        LOGI("%s gun: the %s magazine is fitted now", TAG, custom ? "custom (high-capacity)" : "normal");
+    if (go == g_go && is_managed(g_now.transform)) { g_now.custom_mag = custom; return; }
     clear();
     g_go = go;
     g_now.transform = dyn_ptr(go, "get_Transform");
@@ -108,12 +113,13 @@ void refresh() {
     g_now.slide = jointwriter::joint_by_name(g_now.transform, L"Slide");
     g_now.magazine = jointwriter::joint_by_name(g_now.transform, L"Magazine");
     g_now.magazine2 = jointwriter::joint_by_name(g_now.transform, L"Magazine_second");
+    g_now.custom_mag = custom;
     static std::set<std::string> told;   // one line per gun per launch
     if (told.insert(g_now.id).second)
-        LOGI("%s gun: %s (%s)%s; joints: Slide %s, Magazine %s, Magazine_second %s", TAG,
+        LOGI("%s gun: %s (%s)%s; joints: Slide %s, Magazine %s, Magazine_second %s; magazine %s", TAG,
              g_now.kind != nullptr ? g_now.kind->name : "NOT IN THE TABLE", g_now.id.empty() ? "(no name)" : g_now.id.c_str(),
              g_now.transform != nullptr ? "" : " NO TRANSFORM", g_now.slide ? "found" : "none",
-             g_now.magazine ? "found" : "none", g_now.magazine2 ? "found" : "none");
+             g_now.magazine ? "found" : "none", g_now.magazine2 ? "found" : "none", custom ? "custom (high-capacity)" : "normal");
 }
 
 const Now& now() { return g_now; }

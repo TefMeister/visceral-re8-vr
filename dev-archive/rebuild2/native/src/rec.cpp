@@ -106,7 +106,7 @@ void open_walk() {
     // walkrec 4 (2026-12-01, RE8-105): the controls as the bridge hands them over (grips and triggers 0/1, the grip
     // axes 0..1 or -1, the four face buttons as one number: X 1, Y 2, A 4, B 8)
     std::fprintf(g_walk, ",lgrip,ltrig,rgrip,rtrig,lgrip_ax,rgrip_ax,buttons");
-    std::fprintf(g_walk, ",ldock");   // walkrec 5 (RE8-105 step 2): 0 free, 1 grip, 2 slide, 3 slide-left, 4 mag
+    std::fprintf(g_walk, ",ldock");   // walkrec 5 (RE8-105 step 2): 0 free, 1 grip, 2 slide, 3 slide-left, 4 mag, 5 the high-capacity mag
     std::fprintf(g_walk, "\n");
 }
 

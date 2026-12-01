@@ -36,6 +36,8 @@ struct Now {
     MO* magazine = nullptr;       // nullptr when the gun has none
     MO* magazine2 = nullptr;      // "Magazine_second": b178's reload carried it along with "Magazine"; what it is on
                                   // each gun is not written down (the LEMI's high-capacity magazine? not checked)
+    bool custom_mag = false;      // the gun's custom (high-capacity) magazine is fitted: app.WeaponGunCore.get_customizeMagazine
+                                  // (b178 magdisp.cpp); read at every look, so a change at the shop is seen
     unsigned generation = 0;      // +1 whenever the gun object changes (or goes away)
 };
 

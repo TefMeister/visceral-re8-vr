@@ -95,3 +95,35 @@ gives the hand back, nothing strange `[verified-live 2026-12-01, n=1]`.
   mag for the LEMI), each zone's size and the real hand's distance from its middle, and `spot` = the part held.
 - Not yet: the spheres in the game (made objects: the object pool, rule 4, its own step).
 - Built clean, installed, saved as `LEMI mechanics/v0.1.0-b200`. Unworn.
+
+## b200 worn (23:1x-23:28, Tefa, the Grip Zones window in Window View) and b201
+Tefa: *"5 has to have hand on the high capacity mag too, i think it looks different than the normal one 8 [screenshot]
+it doesn't, and the description is wrong ... 9 it always lands in the same spot ... 10 still left side ... i still only
+seem to have one, left, activation area for slide, need the right one as well again. 12 lands on the wrong spot, but if
+this is showing as mag1, that is good for now. 13 i would rather do that with the spheres present."*
+- **The real cause of "only the left slide zone"** (mine, in b199 and b200): `consider(p, joint_at(j, a), a)` passed
+  the anchor by value while `joint_at` filled it; MSVC evaluates the arguments right to left, so each zone was measured
+  around the PREVIOUS zone's anchor: the top-of-slide zone around the world's origin (zones_state.json: hand 9,901 cm),
+  the magazine's around the slide. The "drawn hand vs real hand" reason given for b199 was at most a part of it.
+- The window showed only the magazine: its slide row is named `part` (ZonesUi.cs); the `only` list said `slide`, and
+  the left-side row is only shown beside it.
+- **b201** (23:3x, Opus, game closed on Tefa's word): each anchor read first; `only` names `part`; the high-capacity
+  magazine (`app.WeaponGunCore.get_customizeMagazine`, b178 magdisp) takes the hand to its OWN hold `mag-hc` (learned
+  as the hand came the first time, like the normal one), logged at the gun line and when it changes. Grip Zones'
+  magazine row reads "LG docks under it; B drops it into the hand, or with a spare in hand pull it out" (grip-zones-vr
+  da372c0, rebuilt, self-test OK, installed). Unworn.
+
+## THE RELOAD, as Tefa wants it (2026-12-01 23:2x, for steps 3 and 4) -- "functional but not too realistic"
+*"still have the 2 mag system, it's cool and actually accurate to the flat game. so step 1 - have mag1 in the chamber
+and take another mag, mag2 from the pouch 2- bring hand to the mag1, while holding mag2 with LG and it docks under mag1
+that is still in the gun 3 - pressing B then releases mag 1, so it can be pulled out by the player and when it gets
+pulled out completely, we model a hand animation that after the game knows that mag1 is now out of the chamber, hand
+automatically inserts mag2, while still holding on to the mag1 that just got taken out of the gun. normally, if no
+second mag is in hand, then hand just docks under mag1 and B ejects it into Ethan's hand. when no hand is docked, it
+just falls on the ground or wherever it lands on and player has to grab a new one from the ammo pouch."*
+1. Mag 2 from the pouch (LG at the left hip spot, step 3).
+2. LG holding mag 2 near mag 1 (still in the gun): docks under mag 1.
+3. B releases mag 1; the hand pulls it out; fully out -> an automatic hand move seats mag 2, the hand still holding mag 1.
+4. No spare in hand: the hand docks under mag 1, B ejects it into Ethan's hand.
+5. No hand docked: B drops it; it falls where it lands; a new one comes from the pouch.
+Also wanted: the spheres in the game for tuning (Tefa: "i would rather do that with the spheres present").
