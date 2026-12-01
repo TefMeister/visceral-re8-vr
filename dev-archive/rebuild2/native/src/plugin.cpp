@@ -10,6 +10,7 @@
 //   switches     off.txt: every part can be switched off without a rebuild           rule 10
 //   bridge       praydog's flags and the VR state, in from Lua (one float array)     design item 3
 //   ready        the player and the one "the hands are the player's" flag            rules 7, 9
+//   gun          the gun in hand: its id, its kind, its slide and magazine joints     design item 4 (2026-12-01)
 //   jointwriter  the only code that writes a joint; once per joint, fixed order      rules 1, 2, 3
 // Features on it:
 //   fingers      an empty hand's fingers stay still (2026-11-26)
@@ -42,6 +43,7 @@
 #include "doorsounds.h"
 #include "fingers.h"
 #include "gamearms.h"
+#include "gun.h"
 #include "gate.h"
 #include "jointwriter.h"
 #include "leanfix.h"
@@ -62,6 +64,7 @@ constexpr const char* SERIES = "rebuild 2";
 void on_update() {
     bridge::frame();
     ready::refresh();
+    gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
     if (switches::off("frame")) return;
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here

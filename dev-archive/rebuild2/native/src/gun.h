@@ -1,0 +1,46 @@
+// gun.h -- rebuild 2 (2026-12-01, RE8-105 step 1; design item 4): the gun in Ethan's hand, found once per look and
+// read by every gun part. Read only: nothing here moves, makes or asks for anything.
+//
+// The chain is b178's player.cpp: the player's updater (the "FPS" one in Village; the plain and Chris's names are
+// asked too) -> get_playerGun -> get_equipWeaponObject -> the gun core's owner GameObject -> its Transform. Its
+// name is the weapon id ("ri3046" or "ri3046_Inventory"), turned into the table's form by the KINDS table below
+// (b178's weapons.cpp, the data only). Looked up again every LOOK_S while a weapon is out, so a swap is seen;
+// `generation` goes up whenever the gun object changes, and a part that keeps joints drops them then (rule 7).
+#pragma once
+#include "base.h"
+
+#include <string>
+
+namespace vr8::gun {
+
+enum class Reload { NONE, MAG, ROUND };   // NONE: melee or not handled (the game's own reload stays)
+enum class Shape { PISTOL, LONG };
+enum class Breech { NONE, CYLINDER, BREAK };
+
+struct Kind {
+    const char* id;          // "ri3046_Inventory"
+    const char* name;        // "LEMI"
+    Reload reload;
+    Shape shape;
+    bool rack;               // an empty gun needs a slide / bolt / charging-handle rack after a magazine
+    bool pump;
+    bool bolt;
+    Breech breech;
+};
+
+struct Now {
+    MO* transform = nullptr;      // the gun's via.Transform; nullptr = no gun in hand
+    std::string id;               // the table's form when known, else the raw name
+    const Kind* kind = nullptr;   // nullptr = a gun the table does not know (it is logged once)
+    MO* slide = nullptr;          // the gun's joints by Village's names (headset log 2026-10-18; gun survey 2026-10-24);
+    MO* magazine = nullptr;       // nullptr when the gun has none
+    MO* magazine2 = nullptr;      // "Magazine_second": b178's reload carried it along with "Magazine"; what it is on
+                                  // each gun is not written down (the LEMI's high-capacity magazine? not checked)
+    unsigned generation = 0;      // +1 whenever the gun object changes (or goes away)
+};
+
+void refresh();          // UpdateBehavior pre, after ready::refresh()
+const Now& now();
+bool is(const char* kind_id);   // the gun in hand is this one ("ri3046_Inventory")
+
+} // namespace vr8::gun

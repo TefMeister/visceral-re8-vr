@@ -1,0 +1,123 @@
+// gun.cpp -- see gun.h
+#include "gun.h"
+
+#include "bridge.h"
+#include "jointwriter.h"
+#include "ready.h"
+
+#include <cstring>
+#include <set>
+
+namespace vr8::gun {
+
+namespace {
+constexpr float LOOK_S = 0.25f;   // how often the gun is looked up again while a weapon is out (a swap)
+
+using R = Reload;
+using S = Shape;
+using B = Breech;
+// b178's weapons.cpp table (the ids and names are Andyalpa's; how each reloads is ours)
+const Kind KINDS[] = {
+    // id                  name                          reload  shape     rack   pump   bolt   breech
+    {"ri3040_Inventory", "M1911",                      R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3046_Inventory", "LEMI",                       R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3047_Inventory", "V61 Custom",                 R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3050_Inventory", "S.T.A.K.E",                  R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3115_Inventory", "Rocket Pistol",              R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3122_Inventory", "Samurai Edge - AW Model-01", R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3124_Inventory", "USM-AI",                     R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3135_Inventory", "LEMI - Shadows of Rose",     R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3081_Inventory", "LEMI - Mercenaries",         R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3082_Inventory", "M1911 - Mercenaries",        R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3083_Inventory", "V61 Custom - Mercenaries",   R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3130_Inventory", "USM-AI - Mercenaries",       R::MAG,   S::PISTOL, true,  false, false, B::NONE},
+    {"ri3042_Inventory", "F2 Rifle",                   R::MAG,   S::LONG,   true,  false, true,  B::NONE},
+    {"ri3087_Inventory", "F2 Rifle - Mercenaries",     R::MAG,   S::LONG,   true,  false, true,  B::NONE},
+    {"ri3049_Inventory", "WCX",                        R::MAG,   S::LONG,   true,  false, false, B::NONE},
+    {"ri3125_Inventory", "Dragoon",                    R::MAG,   S::LONG,   true,  false, false, B::NONE},
+    {"ri3129_Inventory", "Dragoon - Mercenaries",      R::MAG,   S::LONG,   true,  false, false, B::NONE},
+    {"ri3048_Inventory", "SYG-12",                     R::MAG,   S::LONG,   true,  false, false, B::NONE},
+    {"ri3086_Inventory", "SYG-12 - Mercenaries",       R::MAG,   S::LONG,   true,  false, false, B::NONE},
+    {"ri3021_Inventory", "W870 TAC",                   R::ROUND, S::LONG,   false, true,  false, B::NONE},
+    {"ri3085_Inventory", "W870 TAC - Mercenaries",     R::ROUND, S::LONG,   false, true,  false, B::NONE},
+    {"ri3036_Inventory", "M1897",                      R::ROUND, S::LONG,   false, true,  false, B::NONE},
+    {"ri3084_Inventory", "M1897 - Mercenaries",        R::ROUND, S::LONG,   false, true,  false, B::NONE},
+    {"ri3147_Inventory", "M1897 - Shadows of Rose",    R::ROUND, S::LONG,   false, true,  false, B::NONE},
+    {"ri3023_Inventory", "GM 79",                      R::ROUND, S::LONG,   false, false, false, B::BREAK},
+    {"ri3008_Inventory", "M1851 Wolfsbane",            R::ROUND, S::PISTOL, false, false, false, B::CYLINDER},
+    {"ri3116_Inventory", "Handcannon PZ",              R::ROUND, S::PISTOL, false, false, false, B::CYLINDER},
+    {"ri3022_Inventory", "Knife (melee)",              R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3044_Inventory", "Knife (melee, 2)",           R::NONE,  S::PISTOL, false, false, false, B::NONE},
+};
+
+const Kind* kind_of(const std::string& raw, std::string& id) {
+    const std::string inv = raw + "_Inventory";
+    for (const auto& k : KINDS) {
+        if (raw == k.id || inv == k.id) { id = k.id; return &k; }
+    }
+    id = raw;
+    return nullptr;
+}
+
+Now g_now;
+MO* g_go = nullptr;            // the gun's GameObject: what "the same gun" is checked by
+float g_looked = -1000.0f;
+
+MO* find_gun_object(MO* player_go) {
+    MO* updater = nullptr;
+    for (const char* type : {"app.PlayerUpdater", "app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001", "app.PlayerUpdaterPl2001FPS"})
+        if (updater == nullptr) updater = component(player_go, type);
+    static bool told_updater = false;
+    if (updater == nullptr) {
+        if (!told_updater) { told_updater = true; LOGW("%s gun: no player updater found, no gun is seen", TAG); }
+        return nullptr;
+    }
+    MO* weapon = dyn_ptr(dyn_ptr(updater, "get_playerGun"), "get_equipWeaponObject");
+    if (weapon == nullptr) return nullptr;
+    MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
+    if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
+    MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
+    if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
+    if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
+    return go;
+}
+
+void clear() {
+    if (g_now.transform != nullptr || g_go != nullptr) {
+        const unsigned next = g_now.generation + 1;
+        g_now = Now{};
+        g_now.generation = next;
+    }
+    g_go = nullptr;
+}
+} // namespace
+
+void refresh() {
+    const auto& player = ready::now();
+    if (player.player == nullptr || !bridge::flag(bridge::S_WEAPON)) { clear(); g_looked = -1000.0f; return; }
+    if (now_s() - g_looked < LOOK_S && is_managed(g_go) && is_managed(g_now.transform)) return;
+    g_looked = now_s();
+    MO* go = find_gun_object(player.player);
+    if (go == nullptr) { clear(); return; }
+    if (go == g_go && is_managed(g_now.transform)) return;
+    clear();
+    g_go = go;
+    g_now.transform = dyn_ptr(go, "get_Transform");
+    const std::string raw = read_string(dyn_ptr(go, "get_Name"));
+    g_now.kind = kind_of(raw, g_now.id);
+    g_now.slide = jointwriter::joint_by_name(g_now.transform, L"Slide");
+    g_now.magazine = jointwriter::joint_by_name(g_now.transform, L"Magazine");
+    g_now.magazine2 = jointwriter::joint_by_name(g_now.transform, L"Magazine_second");
+    static std::set<std::string> told;   // one line per gun per launch
+    if (told.insert(g_now.id).second)
+        LOGI("%s gun: %s (%s)%s; joints: Slide %s, Magazine %s, Magazine_second %s", TAG,
+             g_now.kind != nullptr ? g_now.kind->name : "NOT IN THE TABLE", g_now.id.empty() ? "(no name)" : g_now.id.c_str(),
+             g_now.transform != nullptr ? "" : " NO TRANSFORM", g_now.slide ? "found" : "none",
+             g_now.magazine ? "found" : "none", g_now.magazine2 ? "found" : "none");
+}
+
+const Now& now() { return g_now; }
+
+bool is(const char* kind_id) { return g_now.kind != nullptr && std::strcmp(g_now.kind->id, kind_id) == 0; }
+
+} // namespace vr8::gun

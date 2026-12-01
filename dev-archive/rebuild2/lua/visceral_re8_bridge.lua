@@ -26,7 +26,13 @@ local S_SCRIPTBODY_OFF = 32         -- 1 = the script half of the body (its plac
 local S_SPINE_SCRIPT = 33
 local carryblip_on = true           -- bodyplace.json "carryblip": 0 = a no-event flag counts as play even with Rose carried
 local spine_mode = -1.0             -- bodyplace.json "spine": 2 before the hand solve (script), 1 after it (plugin), 0 off
-local S_COUNT = 40
+-- 2026-12-01 (RE8-105 step 1): the guns' controls (native/src/bridge.h 40..58)
+local S_L_GRIP, S_L_TRIGGER, S_R_GRIP, S_R_TRIGGER = 40, 41, 42, 43
+local S_L_X, S_L_Y, S_R_A, S_R_B = 44, 45, 46, 47
+local S_L_GRIP_AXIS, S_R_GRIP_AXIS = 48, 49
+local S_LEFT_TURN, S_RIGHT_TURN = 50, 54
+local S_R_STICK_CLICK = 58
+local S_COUNT = 64
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
 -- off.txt when `scriptbody` is asked for: the loader's own placing and its own slide stand then.
@@ -94,6 +100,46 @@ re.on_pre_application_entry("UpdateHID", function()
             end
         end
     end)
+    -- the guns' controls (b178's bridge, the same calls): all 0 (the grip axes -1) when not active
+    for s = S_L_GRIP, S_R_B do w(s, 0.0) end
+    w(S_L_GRIP_AXIS, -1.0) w(S_R_GRIP_AXIS, -1.0) w(S_R_STICK_CLICK, 0.0)
+    if active then
+        pcall(function()
+            local lj, rj = vrmod:get_left_joystick(), vrmod:get_right_joystick()
+            local function on(action, joy)
+                if action == nil or joy == nil then return false end
+                local ok, v = pcall(function() return vrmod:is_action_active(action, joy) end)
+                return ok and v == true
+            end
+            local function axis(joy)
+                if joy == nil then return -1.0 end
+                local ok, v = pcall(function()
+                    if vrmod.get_action_grip_axis then return vrmod:get_action_grip_axis(joy) end
+                    if vrmod.get_grip_axis then return vrmod:get_grip_axis(joy) end
+                    return nil
+                end)
+                return (ok and tonumber(v)) or -1.0
+            end
+            local grip, trig = vrmod:get_action_grip(), vrmod:get_action_trigger()
+            local a, b = vrmod:get_action_a_button(), vrmod:get_action_b_button()
+            wb(S_L_GRIP, on(grip, lj)) wb(S_L_TRIGGER, on(trig, lj)) wb(S_R_GRIP, on(grip, rj)) wb(S_R_TRIGGER, on(trig, rj))
+            -- the loader's A / B action on the left controller is X / Y
+            wb(S_L_X, on(a, lj)) wb(S_L_Y, on(b, lj)) wb(S_R_A, on(a, rj)) wb(S_R_B, on(b, rj))
+            w(S_L_GRIP_AXIS, axis(lj)) w(S_R_GRIP_AXIS, axis(rj))
+            local click = vrmod.get_action_joystick_click and vrmod:get_action_joystick_click() or nil
+            wb(S_R_STICK_CLICK, on(click, rj))
+        end)
+        pcall(function()
+            local list = vrmod:get_controllers()
+            if list == nil then return end
+            for n, slot in ipairs({ S_LEFT_TURN, S_RIGHT_TURN }) do
+                if list[n] ~= nil then
+                    local q = vrmod:get_rotation(list[n]):to_quat()
+                    w(slot, q.x) w(slot + 1, q.y) w(slot + 2, q.z) w(slot + 3, q.w)
+                end
+            end
+        end)
+    end
     w(S_LEAN_APPLIED, 0.0)          -- body_place writes what it used, later this frame
     wb(S_SCRIPTBODY_OFF, SCRIPTBODY_OFF)
     wb(S_SPINE_SCRIPT, spine_mode ~= 1.0)

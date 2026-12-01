@@ -12,6 +12,7 @@ add_library(visceral_re8 SHARED
     src/switches.cpp
     src/bridge.cpp
     src/ready.cpp
+    src/gun.cpp
     src/jointwriter.cpp
     src/fingers.cpp
     src/carryarms.cpp

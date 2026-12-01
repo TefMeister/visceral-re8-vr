@@ -4,6 +4,7 @@
 
 #include "base.h"
 #include "bridge.h"
+#include "gun.h"
 #include "jointwriter.h"
 #include "leanfix.h"
 #include "paths.h"
@@ -69,49 +70,8 @@ Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c
 Call& transform_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& transform_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
 
-// 2026-12-01 (the collide / wrist-rest idea, mod-ideas re-village.md): the gun in hand, read at the same moment as
-// the hands, to see whether it rides the right hand exactly (its place in the hand's own frame should never move
-// while it is held). Read only. The chain is b178's player.cpp (PlayerUpdater -> playerGun -> equipWeaponObject ->
-// its owner GameObject -> Transform); looked up again every GUN_LOOK_S so a swap is seen, checked every picture.
-constexpr float GUN_LOOK_S = 0.25f;
-MO* g_gun_tf = nullptr;
-float g_gun_looked = -1000.0f;
-std::string g_gun_name;
-
-MO* find_gun_transform(MO* player_go) {
-    // b178's comp(): the type, then the same name + "FPS" (b196 asked only the first two below and found no gun in a
-    // 41,067-picture shotgun run, 2026-12-01 21:23: the player's updater is the "FPS" one)
-    MO* updater = nullptr;
-    for (const char* type : {"app.PlayerUpdater", "app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001", "app.PlayerUpdaterPl2001FPS"})
-        if (updater == nullptr) updater = component(player_go, type);
-    static bool told = false;
-    if (updater == nullptr && !told) { told = true; LOGW("%s recorders: no player updater found, the gun is not recorded", TAG); }
-    MO* weapon = dyn_ptr(dyn_ptr(updater, "get_playerGun"), "get_equipWeaponObject");
-    static bool told_weapon = false;
-    if (weapon == nullptr) {
-        if (!told_weapon && updater != nullptr) { told_weapon = true; LOGW("%s recorders: a weapon is out but the updater names none", TAG); }
-        return nullptr;
-    }
-    MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
-    if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
-    MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
-    if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
-    if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
-    if (go == nullptr) return nullptr;
-    const std::string name = read_string(dyn_ptr(go, "get_Name"));
-    if (name != g_gun_name) {
-        g_gun_name = name;
-        LOGI("%s recorders: the gun in hand is %s", TAG, name.empty() ? "(no name)" : name.c_str());
-    }
-    return dyn_ptr(go, "get_Transform");
-}
-
-void refresh_gun(const ready::Snapshot& player) {
-    if (!bridge::flag(bridge::S_WEAPON)) { g_gun_tf = nullptr; g_gun_looked = -1000.0f; return; }
-    if (now_s() - g_gun_looked < GUN_LOOK_S && is_managed(g_gun_tf)) return;
-    g_gun_looked = now_s();
-    g_gun_tf = find_gun_transform(player.player);
-}
+// 2026-12-01 (the collide / wrist-rest idea): the gun in hand is gun.h's (RE8-105 step 1 moved the lookup there),
+// read here at the same moment as the hands.
 
 Vec3 slot_vec(bridge::Slot first) { return {bridge::read_at(first, 0), bridge::read_at(first, 1), bridge::read_at(first, 2)}; }
 
@@ -128,7 +88,7 @@ void open_walk() {
     g_walk_lines = 0;
     g_walk_t0 = now_s();
     if (g_walk == nullptr) { LOGW("%s recorders: the walk file could not be made", TAG); return; }
-    std::fprintf(g_walk, "# visceral-re8 walkrec 3 off=[%s] scriptbody_off=%d\n", switches::all(),
+    std::fprintf(g_walk, "# visceral-re8 walkrec 4 off=[%s] scriptbody_off=%d\n", switches::all(),
                  bridge::flag(bridge::S_SCRIPTBODY_OFF) ? 1 : 0);
     std::fprintf(g_walk, "t_ms,dt_ms,flags,speed,head_off_deg,stick_x,stick_y,px,pz,pyaw_deg");
     for (int layer = 0; layer < MOTION_LAYERS; ++layer)
@@ -142,6 +102,9 @@ void open_walk() {
     // walkrec 3 (2026-12-01): the gun. gun_ok 1 = read this picture; wv = the gun in the head's space (like gL/gR);
     // wh / whq = the gun's place and turn in the RIGHT HAND's own frame (still while held = it rides the hand)
     std::fprintf(g_walk, ",gun_ok,wv_x,wv_y,wv_z,wh_x,wh_y,wh_z,whq_x,whq_y,whq_z,whq_w");
+    // walkrec 4 (2026-12-01, RE8-105): the controls as the bridge hands them over (grips and triggers 0/1, the grip
+    // axes 0..1 or -1, the four face buttons as one number: X 1, Y 2, A 4, B 8)
+    std::fprintf(g_walk, ",lgrip,ltrig,rgrip,rtrig,lgrip_ax,rgrip_ax,buttons");
     std::fprintf(g_walk, "\n");
 }
 
@@ -238,7 +201,6 @@ void pose() {
     }
     find(player);
     if (!g_on) turn_on();
-    refresh_gun(player);
 
     const auto& pace = ready::pace();
     MO* camera = ready::camera_transform();
@@ -331,9 +293,10 @@ void pose() {
         Vec3 wp{}, hp{}, wv{}, wh{};
         Quat wq{0, 0, 0, 1}, hq{0, 0, 0, 1}, whq{0, 0, 0, 1};
         MO* hand = g_joint[R_HAND];
-        const bool ok = is_managed(g_gun_tf) && have_camera && hand != nullptr &&
-                        transform_position().value(g_gun_tf, &wp, sizeof wp) &&
-                        transform_rotation().value(g_gun_tf, &wq, sizeof wq) &&
+        MO* gun_tf = gun::now().transform;
+        const bool ok = is_managed(gun_tf) && have_camera && hand != nullptr &&
+                        transform_position().value(gun_tf, &wp, sizeof wp) &&
+                        transform_rotation().value(gun_tf, &wq, sizeof wq) &&
                         joint_position().value(hand, &hp, sizeof hp) && joint_rotation().value(hand, &hq, sizeof hq);
         if (ok) {
             wv = rotate(conjugate(view), wp - eye);
@@ -342,6 +305,12 @@ void pose() {
         }
         std::fprintf(g_walk, ",%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f", ok ? 1 : 0, wv.x, wv.y, wv.z, wh.x,
                      wh.y, wh.z, whq.x, whq.y, whq.z, whq.w);
+    }
+    {
+        using namespace bridge;
+        const int buttons = (flag(S_L_X) ? 1 : 0) | (flag(S_L_Y) ? 2 : 0) | (flag(S_R_A) ? 4 : 0) | (flag(S_R_B) ? 8 : 0);
+        std::fprintf(g_walk, ",%d,%d,%d,%d,%.2f,%.2f,%d", flag(S_L_GRIP) ? 1 : 0, flag(S_L_TRIGGER) ? 1 : 0,
+                     flag(S_R_GRIP) ? 1 : 0, flag(S_R_TRIGGER) ? 1 : 0, read(S_L_GRIP_AXIS), read(S_R_GRIP_AXIS), buttons);
     }
     std::fprintf(g_walk, "\n");
     if (++g_walk_lines % WALK_FLUSH_LINES == 0) std::fflush(g_walk);

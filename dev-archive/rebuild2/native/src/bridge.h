@@ -39,7 +39,15 @@ enum Slot : int {
     S_SCRIPTBODY_OFF = 32, // 1 = the script half of the body is switched off (scriptbody-off.json)
     S_SPINE_SCRIPT = 33,   // 1 = the script turns the stomach back before the hand solve, or it is switched off:
                            // spinestill stands down (bodyplace.json "spine", RE8-101); 0 = spinestill does it
-    S_COUNT = 40,          // the array's length
+    // 2026-12-01 (RE8-105 step 1, the guns' controls; b178's bridge read them the same way): 1 = held this frame
+    S_L_GRIP = 40, S_L_TRIGGER = 41, S_R_GRIP = 42, S_R_TRIGGER = 43,
+    S_L_X = 44, S_L_Y = 45, S_R_A = 46, S_R_B = 47,
+    S_L_GRIP_AXIS = 48,    // 0..1, or -1 when the loader has no grip axis
+    S_R_GRIP_AXIS = 49,
+    S_LEFT_TURN = 50,      // 50..53 the left controller's turn (x y z w), the same space as S_LEFT_AT
+    S_RIGHT_TURN = 54,     // 54..57 the right one's
+    S_R_STICK_CLICK = 58,
+    S_COUNT = 64,          // the array's length (59..63 free)
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go
