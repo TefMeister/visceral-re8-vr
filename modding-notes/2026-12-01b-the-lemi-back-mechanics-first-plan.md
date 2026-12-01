@@ -127,3 +127,11 @@ just falls on the ground or wherever it lands on and player has to grab a new on
 4. No spare in hand: the hand docks under mag 1, B ejects it into Ethan's hand.
 5. No hand docked: B drops it; it falls where it lands; a new one comes from the pouch.
 Also wanted: the spheres in the game for tuning (Tefa: "i would rather do that with the spheres present").
+
+## THE RACK, as Tefa wants it (2026-12-01 23:4x, for step 5): LT sets the zero
+*"the way LT must work is, it is like an automatic zero for the motion controller position. because in VR hand travels
+around and with LG gripped, motion controller can end up way off from where the ingame hand is, so one reason to have LT
+required to rack a weapon, is for the game to register this controller position as the zero starting point for racking"*.
+So: LG docks the hand on the slide (it stays on the slide however far the controller wanders); the moment LT goes down,
+the controller's place right then is the zero; the slide follows only how far the controller moves from that zero,
+along the barrel; LT up ends the rack. Where the controller was before LT never matters.
