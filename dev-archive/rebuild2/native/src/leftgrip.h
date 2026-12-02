@@ -22,6 +22,9 @@ const char* part_name(Part p);
 
 void pose();              // PrepareRendering post, before jointwriter::flush()
 Part docked();            // the part the left hand holds now (NONE = free)
+// where the dock asked the left hand's IK target to be at this frame's pose() (false = not docked): what is drawn
+// while docked is THIS, not the controller (reload.h: a spare in a docked hand rides the docked hand)
+bool dock_target(Vec3& p, Quat& q);
 // 2026-12-02 (reload.h):
 Part hand_in();           // the zone the real left hand is in right now, held or not (NONE = none)
 void take_now();          // dock on that zone at the next pose() as if LG had just been pressed (LG must be held)

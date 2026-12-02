@@ -49,6 +49,9 @@ float g_checked = -1000.0f;
 MO* g_ik[2]{};                              // [0] right, [1] left
 unsigned g_ik_generation = ~0u;
 Part g_docked = Part::NONE;
+Vec3 g_target_p{};               // the docked hand's IK target as asked at the last pose()
+Quat g_target_q{0, 0, 0, 1};
+bool g_target_ok = false;
 Hold g_rel;                                 // the docked hold, in the right hand target's frame
 unsigned g_gun_generation = ~0u;
 bool g_lg_was = false;
@@ -336,6 +339,7 @@ const char* part_name(Part p) {
 }
 
 void pose() {
+    g_target_ok = false;
     const auto& player = ready::now();
     const auto& g = gun::now();
     const bool lg = bridge::flag(bridge::S_L_GRIP);
@@ -398,7 +402,17 @@ void pose() {
         }
     }
     if (g_docked == Part::NONE) return;
-    jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], rp + rotate(rq, g_rel.p), qnorm(qmul(rq, g_rel.q)));
+    g_target_p = rp + rotate(rq, g_rel.p);
+    g_target_q = qnorm(qmul(rq, g_rel.q));
+    g_target_ok = true;
+    jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], g_target_p, g_target_q);
+}
+
+// where the dock asked the hand's IK target to be at this pose() (false = not docked this frame)
+bool dock_target(Vec3& p, Quat& q) {
+    if (!g_target_ok || g_docked == Part::NONE) return false;
+    p = g_target_p; q = g_target_q;
+    return true;
 }
 
 Part docked() { return g_docked; }

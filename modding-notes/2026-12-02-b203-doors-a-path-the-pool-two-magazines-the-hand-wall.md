@@ -153,3 +153,38 @@ go through it, then needs a hand. 10 - 16, can you test these? i have to check t
   rounds are waiting (they are its rounds).
 - **Still only Tefa's to see:** how it looks and feels in the headset, the bullet counter on his wrist, the bolted
   door and the first village door, hand against hand.
+
+## Night, 23:37 to 00:10: Tefa wore b204 (a new game from the prologue); b205 built, NOT installed
+
+What Tefa said, by his numbers, and what the log of that run says. The game stayed up, so b205 is built only.
+
+- **The reload (8), `[reported]`:** "yes good start, the mag2 though - it follows my hand when i hold on to it, but
+  when my left hand docks on mag1, then the hand stays docked but the mag follows motion controller and it's
+  rotation". Cause `[inferred-static]`: reload::pose() read the hand joint before the flush, where it is still at the
+  controller; the dock's ask lands at the flush. b205: leftgrip hands out the dock's target of this frame
+  (`dock_target`), and while docked (not yet B) the palm goes by it. `[compile-verified]`
+- **The bullet counter (9), `[reported]`:** "something is going on with the ammo counter". Not looked at. Tefa asked
+  for the connector next time I drive; **rebuild 2 has no connector installed** (plugins/ holds only our DLL; the MCP
+  answered "pipe not connected"), so nothing was read live while he tested, only the log. Next drive: the
+  REFramework.NET connector into the game folder for a simulator run, then read what the counter reads against
+  `ammo::loaded()` after each reload line (old row RE8-013 is the same fault in b178).
+- **The first village door (11), `[verified-live 2026-12-02, n=1]` for the miss:** the log met
+  `Before_Dynamic/sm81_051_WoodDoor_00_Door_EventOpen4` (and, hidden on the same hinge,
+  `After_Dynamic/sm81_051_WoodDoor_00_DoorNoOpen_NoOpen`): "a shut door's parts: 2, of them 0 say their interact
+  starts a scene". So `EventStartInteract` is NOT the sign `[disproved]`. No hand touched it and no walk-in call was
+  skipped in the whole run. On 2026-11-26 (kept log b189) the same door went into its scene 16 ms after its walk-in
+  open was let through, following a refused hand. b205: a door whose name holds `EventOpen` is a scene door from the
+  start (also `Dynamic_Root/..._Door_EventOpen3`, met 2026-11-27). `[compile-verified]` Open question: why the
+  walk-in hook was not called at all tonight (on 11-26 it was, within a second of meeting the door); if b205 does
+  not open it, log the body's distance to the leaf and the hook's call count.
+- **The hand wall (12), `[reported]` + `[measured]`:** "it definitely reacts, Ethan's sleeve cloth visibly changes
+  angle - jumps not smoothly, but everything still goes through everything". The record (wall-20261202-233752.csv,
+  42,800 pictures): it pushed in 3,713, up to 5.1 cm, and while pushing the drawn wrist sat on the sums (ride
+  median 0.00, max 0.41 cm). So the shapes ride the hands; they are too THIN for what is seen (the coat sleeve) and
+  the push has no memory, which is the jump. Changed live at 00:03 (wall.txt is read every 2 s; log line confirms):
+  hand ball 4.5 -> 6.0 cm, forearm tube 4.0 -> 6.5 cm; the same in data/wall.txt. Not built: a push that eases in
+  and holds (design, Fable), the fingers, the body, the gun.
+- **New, not looked at (13, 14), `[reported]`:** "after patting rose, the camera also snaps when i get control back
+  to move Ethan, just like after the slide to village"; "when crouching under the barbed wire in the very first
+  walk, Ethan's coat can be seen".
+- **Idea (15)** filed in mod-ideas: the dark opening brighter, no flashlight, the flashlight found.

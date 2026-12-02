@@ -602,7 +602,13 @@ void pose() {
     Pose pulled{};
     const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
     if (have_pulled) { hand = pulled; ask_hand(pulled); }
-    Pose palm = have_hand || have_pulled ? mul(hand, hold()) : seat;   // the first place in the palm
+    // DOCKED, NOT YET B: the hand is drawn where the dock holds it, not at the controller (the dock's ask lands at the
+    // flush, after this is read), so what the palm carries goes by the dock's target (Tefa 2026-12-02 23:5x, b204:
+    // "when my left hand docks on mag1, then the hand stays docked but the mag follows motion controller")
+    Pose dock{};
+    const bool have_dock = !have_pulled && leftgrip::dock_target(dock.p, dock.q);
+    if (have_dock) hand = g_t2j_ok ? mul(dock, g_t2j) : dock;
+    Pose palm = have_hand || have_pulled || have_dock ? mul(hand, hold()) : seat;   // the first place in the palm
     bool gun_mag_in_palm = false;
     switch (g_st) {
     case St::SEATED:

@@ -306,6 +306,14 @@ void take(Leaf& d, MO* door, float away) {
     d.rest_deg = local_yaw_deg(d.hinge);
     const char* read_as = measure(d);
     const uint32_t st = state_of(door);
+    // THE NAME SAYS IT (seen in the running game 2026-12-02 23:56, b204: the first village door is
+    // "sm81_051_WoodDoor_00_Door_EventOpen4" and its parts' EventStartInteract flags were both false; on 2026-11-26
+    // the same door went into its scene 16 ms after its walk-in open was let through): a door named ..EventOpen..
+    // opens into a scene, so it opens by nearness from the start.
+    if (read_string(object_name().ptr(transform_object().ptr(d.transform))).find("EventOpen") != std::string::npos) {
+        d.scene_door = true;
+        say("a door named ..EventOpen..: it opens into a scene, so by nearness, not by a hand");
+    }
     if (g_named.insert(door).second && g_lines++ < MAX_LINES) {
         // every door is its own object with its own name: a door that needs its own rule is told apart by it
         std::string name = read_string(object_name().ptr(transform_object().ptr(d.transform)));
