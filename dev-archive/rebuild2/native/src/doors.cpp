@@ -113,6 +113,9 @@ struct Leaf {
     int a_way = 0;             // which of the A_WAYS is tried next
     int a_tries = 0;           // asks made in this approach (at most one of each way)
     float measured_at = -10.0f;
+    bool scene_door = false;   // its interact starts a scene (see scene_door()): it opens by nearness, shut or not
+    bool scene_told = false;
+    float scene_at = -10.0f;
     MO* solid[MAX_SOLID]{};    // the parts we switched off (each held by one add_ref, rule 7)
     int solid_n = 0;
 };
@@ -491,6 +494,51 @@ void push(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS]) {
     }
 }
 
+// the door's own app.InteractDoor parts (the two nearest its hinge that name it), looked up again every PARTS_EVERY_S
+void find_parts(Leaf& d, float now) {
+    if (now - d.parts_at <= PARTS_EVERY_S) return;
+    d.parts_at = now;
+    d.parts[0] = d.parts[1] = nullptr;
+    Vec3 hinge{};
+    MO* list = components("app.InteractDoor");
+    float best[2] = {INTERACT_PICK_M, INTERACT_PICK_M};
+    if (!joint_position().value(d.hinge, &hinge, sizeof hinge)) return;
+    for (int i = 0, n = count_of(list); i < n; ++i) {
+        MO* part = item_of(list, i);
+        Vec3 p{};
+        if (part == nullptr || !transform_position().value(transform_of(part), &p, sizeof p) || !finite(p)) continue;
+        const float m = level(p, hinge);
+        if (std::fabs(p.y - hinge.y) > 2.0f || !part_of(part, d.door)) continue;
+        if (m < best[0]) { best[1] = best[0]; d.parts[1] = d.parts[0]; best[0] = m; d.parts[0] = part; }
+        else if (m < best[1]) { best[1] = m; d.parts[1] = part; }
+    }
+}
+
+// A DOOR THAT OPENS INTO A SCENE (Tefa 2026-12-02: "doors that open into a cutscene must also open with proximity like
+// the very first door in the game, after walk to the village"). The one sign of it found in the game's type list
+// [inferred-static, NOT seen in the running game]: app.InteractBase.EventStartInteract on the door part's Interact.
+// Such a door is a different door from the start: its own walk-in open is let through when a hand or the body is near.
+// Every shut door's flag is logged once when it is met with its parts, so a run past the first village door says
+// whether the flag is the right sign; a scene door the flag misses still becomes different after one refused hand.
+bool scene_door(Leaf& d, float now) {
+    if (d.scene_door || now - d.scene_at < PARTS_EVERY_S) return d.scene_door;
+    d.scene_at = now;
+    find_parts(d, now);
+    int flags = 0, parts = 0;
+    for (MO* part : d.parts) {
+        if (part == nullptr) continue;
+        ++parts;
+        const auto* ev = (const bool*)field_data(field_obj(part, "Interact"), "EventStartInteract");
+        if (ev != nullptr && *ev) ++flags;
+    }
+    if (parts != 0 && !d.scene_told) {
+        d.scene_told = true;
+        say("a shut door's parts: %.0f, of them %.0f say their interact starts a scene", (float)parts, (float)flags);
+    }
+    if (flags != 0) { d.scene_door = true; say("a door that opens into a scene: it opens by nearness, not by a hand"); }
+    return d.scene_door;
+}
+
 // A different door: is a hand or the body near its leaf (where the leaf stands now)? Then its walk-in open is let
 // through this frame.
 void near_opens(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], float now) {
@@ -507,23 +555,7 @@ void near_opens(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], flo
     }
     if (!close) { d.near_told = false; d.near_since = -1.0f; d.a_tries = 0; return; }
     if (d.near_since < 0.0f) d.near_since = now;
-    if (now - d.parts_at > PARTS_EVERY_S) {
-        d.parts_at = now;
-        d.parts[0] = d.parts[1] = nullptr;
-        Vec3 hinge{};
-        MO* list = components("app.InteractDoor");
-        float best[2] = {INTERACT_PICK_M, INTERACT_PICK_M};
-        if (joint_position().value(d.hinge, &hinge, sizeof hinge))
-            for (int i = 0, n = count_of(list); i < n; ++i) {
-                MO* part = item_of(list, i);
-                Vec3 p{};
-                if (part == nullptr || !transform_position().value(transform_of(part), &p, sizeof p) || !finite(p)) continue;
-                const float m = level(p, hinge);
-                if (std::fabs(p.y - hinge.y) > 2.0f || !part_of(part, d.door)) continue;
-                if (m < best[0]) { best[1] = best[0]; d.parts[1] = d.parts[0]; best[0] = m; d.parts[0] = part; }
-                else if (m < best[1]) { best[1] = m; d.parts[1] = part; }
-            }
-    }
+    find_parts(d, now);
     for (MO* part : d.parts)
         if (part != nullptr && g_allow_n < ALLOWED) g_allow_next[g_allow_n++] = part;
     if (!d.near_told) {
@@ -559,7 +591,7 @@ void step(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], bool hand
                 g_refused.insert(d.door);
                 say("the game did not open the door it was asked to: a different door from now on (it opens by nearness)");
             }
-            if (g_refused.count(d.door) != 0) d.different = true;
+            if (g_refused.count(d.door) != 0 || (st == ST_CLOSED && scene_door(d, now))) d.different = true;
             else if (d.different) {
                 // 2026-12-02 (Tefa: "when these doors close, they can work with hand again"): a door that was
                 // different only because it stood a crack open or swung by itself is an ordinary door once shut;

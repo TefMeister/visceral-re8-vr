@@ -70,6 +70,7 @@ Vec3 g_fall_v{};
 Vec3 g_well_c{};                 // the well's middle in the world, this frame
 float g_well_r = 0.0f;
 bool g_well_ok = false;
+float g_well_dist = -1.0f;       // the magazine in the hand to the well's middle (-1 = none in the hand)
 bool g_pull_ok = false;
 Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
@@ -401,6 +402,7 @@ bool well(Vec3& centre_world, float& radius_m) {
     radius_m = g_well_r;
     return true;
 }
+float well_dist() { return managed() ? g_well_dist : -1.0f; }
 int state_code() { return (managed() ? (int)g_st : 0) + (g_extra == Extra::SPARE ? 10 : g_extra == Extra::OLD ? 20 : 0); }
 
 void frame() {
@@ -461,6 +463,7 @@ void frame() {
     const float d_seat = dist(in_hand.p, seat.p);                    // how far a released magazine has been pulled
     const float d_well = dist(in_hand.p, g_well_c);                  // how far a magazine in the hand is from the well's middle
     const bool in_well = d_well < g_well_r;
+    g_well_dist = (g_st == St::IN_HAND || g_st == St::PULLED || (g_st == St::NOMAG && g_extra == Extra::OLD)) && have_hand ? d_well : -1.0f;
     const bool can_grab = lg_pressed && g_in_pouch && docked == leftgrip::Part::NONE;
 
     switch (g_st) {

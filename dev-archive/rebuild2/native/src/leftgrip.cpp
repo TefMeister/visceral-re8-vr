@@ -305,7 +305,7 @@ void write_state(int gun, const std::vector<Seen>& seen) {
     if (gun != 0 && reload::well(well_c, well_r)) {
         char buf[160];
         std::snprintf(buf, sizeof buf, "%s{\"key\":\"well\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
-                      well_r * 100.0f, real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
+                      well_r * 100.0f, reload::well_dist() >= 0.0f ? reload::well_dist() * 100.0f : real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
         zones += buf;
         only += std::string(only.empty() ? "" : ",") + "\"well\"";
     }

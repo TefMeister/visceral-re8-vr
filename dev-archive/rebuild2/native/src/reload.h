@@ -42,6 +42,9 @@ void frame();          // UpdateBehavior pre, after the request gate: the button
 void pose();           // PrepareRendering post, before jointwriter::flush(): the magazine, the spare, the hand
 bool mag_seated();     // the magazine of the gun in hand sits in the gun (also true for a gun this file leaves alone)
 bool well(Vec3& centre_world, float& radius_m);   // where a magazine goes in, for the Grip Zones window and its sphere
+// while a magazine is in the left hand: how far IT is from the well's middle, metres (what the well goes by; the hand
+// itself is a hand's width away from the magazine it holds); -1 = no magazine in the hand
+float well_dist();
 int state_code();      // for the walk file: 0 seated, 1 released, 2 in the hand, 3 falling, 4 out, 5 going in; +10 a spare, +20 the old one in the palm
 
 } // namespace vr8::reload

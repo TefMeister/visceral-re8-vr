@@ -111,3 +111,45 @@ Tefa's five lines of 2026-12-01 are quoted in `reload.h`, each with what was bui
 - Whether a joint scale of 0.001 hides the magazine on the nightly, and whether the gun's own motion puts the
   magazine back by itself after our writes stop (the rest pose is written for 3 frames on seating either way).
 - Whether pushing the gun hand's IK target carries the gun with it in the same frame.
+
+## The same evening: Tefa's answers, b204, and two robot runs on the simulator (17:35-17:55)
+
+Tefa: *"2 doors that open into a cutscene must also open with proximity like the very first door in the game, after
+walk to the village 8 swinging door already works like this, opens with proximity when swinging, when it closes afer i
+go through it, then needs a hand. 10 - 16, can you test these? i have to check the 16 and 17 out myself"*.
+
+- **Doors that open into a scene** (b204, `doors.cpp` `scene_door()`): a shut door whose own part's `Interact` has
+  `EventStartInteract` set is a different door from the start (its walk-in open let through near a hand or the body).
+  The flag is the only sign of "starts a scene" in the type list `[inferred-static]`; whether the first village door
+  has it is NOT known. Each shut door logs once `a shut door's parts: N, of them M say their interact starts a scene`,
+  so one walk past that door says. A scene door the flag misses still turns different after one refused hand.
+  `doors.cpp` is now 772 lines: the split of RE8-095 is due before anything more goes in.
+- **Rebuild 2 runs on the OpenXR Simulator with VR Bench** `[verified-live 2026-12-02, n=2 launches]`, with the
+  settings as they are (no rendering-technique change), about 50 pictures a second. New tools in
+  `dev-archive/rebuild2/tools/sim/`: `robot_boot.sh` (launch and drive into the newest save, never taking the window
+  to the front), `puppet.py` (one keeper process for both pretend controllers, a command file, smooth glides, taps),
+  `rb.py` (the simulator's picture; the game's own zone distances; `seek` walks the left controller to a zone).
+- **What the two runs showed** (logs kept: `re8-2026-12-02-1735-b203-robot-run-1.txt`,
+  `re8-2026-12-02-1750-b204-robot-run-2-reload-all-steps.txt`), all `[verified-live 2026-12-02, simulator, robot hands]`:
+  - the pool: `the second magazine of the LEMI is ready` 3 s into play, no crash (n=2); the settings that differed
+    from the gun's and were copied: DrawDepthOcclusion, IgnoreDepth, LodMode;
+  - the left hand joint sits exactly on its IK target (0.000 m, no turn);
+  - the wall: the left hand held out of the right forearm, pushes up to 4.1 cm, the mover giving way (0.63 cm against
+    0.11 cm at 0.48 against 0.05 m/s); the ride 0.00 cm in the record's rows, at most 0.95 cm in one 30 s stretch
+    (not explained; an arm at full stretch is the first guess `[hypothesis]`). Hand against hand was NOT run (the save
+    always has the LEMI out);
+  - the reload, Tefa's lines: the spare at the pouch (n=3), docking under the magazine with it without a fresh press
+    (n=3), B and the pull, the spare going in by itself with the old one in the palm (n=3), the old one let go;
+    no spare: B, pulled out, away, back at the well: in with its own rounds (n=1); nobody docked: B, it falls, a
+    fresh one from the pouch, in at the well (n=1). The rounds added up every time (4 = 1 + 3; fresh 1 + 9 of 10
+    carried; the dropped ones' rounds counted into the next fresh one).
+  - pictures (four, brightened): the magazines are drawn and ride the hand, but sit about a hand's width off the
+    palm: the hold is the docked hand's (learned "as it came" on 2026-12-01, 14.6 cm joint to joint). It closes
+    when the dock pose is tuned in Hand Poser (step 7); nothing in the mechanics depends on it.
+- **Found by run 1 and fixed in b204:** the first gun of a run changed no `generation` (gun.cpp counted only when a
+  gun had been there), so reload.cpp kept an empty gun name; the well's distance in `zones_state.json` is the
+  MAGAZINE's while one is in the hand (the well goes by the magazine, a hand's width from the controller).
+- **By design, said to Tefa:** with no rounds carried, a "fresh" magazine can still be taken while dropped magazines'
+  rounds are waiting (they are its rounds).
+- **Still only Tefa's to see:** how it looks and feels in the headset, the bullet counter on his wrist, the bolted
+  door and the first village door, hand against hand.

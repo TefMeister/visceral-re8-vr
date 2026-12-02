@@ -106,6 +106,9 @@ void refresh() {
         LOGI("%s gun: the %s magazine is fitted now", TAG, custom ? "custom (high-capacity)" : "normal");
     if (go == g_go && is_managed(g_now.transform)) { g_now.custom_mag = custom; return; }
     clear();
+    // 2026-12-02 (robot run 1): the FIRST gun of a run changed no generation (clear() counts only when a gun was there),
+    // so reload.cpp never saw "a new gun" and kept an empty gun name (its log lines, its kept hold's key)
+    ++g_now.generation;
     g_go = go;
     g_now.object = go;
     g_now.core = is_managed(g_core) ? g_core : nullptr;
