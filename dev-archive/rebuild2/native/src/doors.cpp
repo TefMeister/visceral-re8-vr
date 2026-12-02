@@ -68,6 +68,19 @@ constexpr float NEAR_BODY_CM = 60.0f;
 constexpr float PARTS_EVERY_S = 1.0f;
 constexpr int ALLOWED = 4;                 // InteractDoor parts whose walk-in open is let through at once
 constexpr int PUSHERS = 3;                 // left hand, right hand, the body
+// THE A BUTTON'S PATH FOR A DOOR STANDING A CRACK OPEN (2026-12-02, Tefa: "doors that are already half open, don't
+// want to work with hand push. with these just have these open normally by just opening by Ethan being close
+// enough, but if possible to open at the distance just like the swinging door ... then when these doors close, they
+// can work with hand again"). The bolted village door opened only with A (RE8-093): its walk-in let through did
+// nothing, and StartInteractDoor on its own part did nothing. What A calls was read off the exe (tdb-read, no game
+// running) [inferred-static]: the interact system ends in app.InteractBase.SuccessInteract(user) on the part's
+// `Interact`; app.InteractDoor.SetForceInteract(user) is the second candidate. Near such a door (the same nearness
+// as the swinging door) and with the walk-in given A_WAIT_S to act, way 0 is asked once through the gate; if the
+// door still stands a crack open A_ANSWER_S later, way 1; the log says which one the door answered.
+constexpr float A_WAIT_S = 0.4f;
+constexpr float A_ANSWER_S = 1.0f;
+constexpr int A_WAYS = 2;
+constexpr float MEASURE_EVERY_S = 0.5f;    // a leaf met while it was not drawn is measured again once it is
 
 struct Leaf {
     MO* door = nullptr;        // app.DoorBehavior
@@ -95,6 +108,11 @@ struct Leaf {
     MO* parts[2]{};            // its app.InteractDoor parts (the walk-in open is theirs); looked up while it is near
     float parts_at = -10.0f;
     float moved_at = -1.0f;
+    float near_since = -1.0f;  // a different door: since when a hand or the body has been near (-1 = not near)
+    float a_at = -1.0f;        // when A's path was asked for it (-1 = no ask waiting for its answer)
+    int a_way = 0;             // which of the A_WAYS is tried next
+    int a_tries = 0;           // asks made in this approach (at most one of each way)
+    float measured_at = -10.0f;
     MO* solid[MAX_SOLID]{};    // the parts we switched off (each held by one add_ref, rule 7)
     int solid_n = 0;
 };
@@ -115,6 +133,7 @@ MO* g_allow_next[ALLOWED]{};               // main thread: this frame's list, pu
 int g_allow_n = 0;
 float g_near_hand_m = NEAR_HAND_CM * 0.01f, g_near_body_m = NEAR_BODY_CM * 0.01f;
 unsigned g_walk_told = 0;
+int g_a_way_good = -1;                     // the way a crack-open door answered this run (tried first from then on)
 
 void say(const char* fmt, float a = 0, float b = 0, float c = 0) {
     if (g_lines++ >= MAX_LINES) return;
@@ -250,19 +269,16 @@ void drop(Leaf& d, bool door_still_there) {
 
 bool drawn(const Leaf& d);   // below, with the several-doors-in-one-spot note
 
-// ---- finding the near leaves ------------------------------------------------------------------------------------
-void take(Leaf& d, MO* door, float away) {
-    d = Leaf{};
-    d.door = door;
-    d.transform = transform_of(door);
-    d.hinge = jointwriter::joint_by_name(d.transform, L"_00");
-    if (d.transform == nullptr || d.hinge == nullptr) { say("a door with no joint _00: left alone"); d = Leaf{}; return; }
-    d.rest_deg = local_yaw_deg(d.hinge);
-    // which side of the hinge the leaf lies on, and how wide it is: from the door's own bottom centre. Whether
-    // the game gives that in the world or in the door's frame is not known, so both are tried (the log says).
+// which side of the hinge the leaf lies on, and how wide it is: from the door's own bottom centre. Whether the game
+// gives that in the world or in the door's frame is not known, so both are tried (the log says).
+// 2026-12-02: its own step, asked again later for a leaf that gave nothing usable. The two hidden doors of the
+// bolted door's spot were met "NOT drawn ... bottom centre not usable" (log of 2026-11-26 19:00); once the game
+// shows one of them, a leaf with no side never reads a hand's push as a push (Tefa, of that door after it shut:
+// "makes a sound like the door has been activated for opening, but hand doesn't do anything") [hypothesis].
+const char* measure(Leaf& d) {
     Vec3 centre{}, hinge{}, local{};
     const char* read_as = "not given: both sides count, 1 m wide";
-    if (dyn_value(door, "get_doorBottomCenter", &centre, sizeof centre) && finite(centre) &&
+    if (dyn_value(d.door, "get_doorBottomCenter", &centre, sizeof centre) && finite(centre) &&
         joint_position().value(d.hinge, &hinge, sizeof hinge)) {
         bool have = false;
         if (length(centre - hinge) < LEAF_MAX_M) { have = to_leaf_frame(d, centre, local); read_as = "a world point"; }
@@ -274,6 +290,18 @@ void take(Leaf& d, MO* door, float away) {
             read_as = "not usable: both sides count, 1 m wide";
         }
     }
+    return read_as;
+}
+
+// ---- finding the near leaves ------------------------------------------------------------------------------------
+void take(Leaf& d, MO* door, float away) {
+    d = Leaf{};
+    d.door = door;
+    d.transform = transform_of(door);
+    d.hinge = jointwriter::joint_by_name(d.transform, L"_00");
+    if (d.transform == nullptr || d.hinge == nullptr) { say("a door with no joint _00: left alone"); d = Leaf{}; return; }
+    d.rest_deg = local_yaw_deg(d.hinge);
+    const char* read_as = measure(d);
     const uint32_t st = state_of(door);
     if (g_named.insert(door).second && g_lines++ < MAX_LINES) {
         // every door is its own object with its own name: a door that needs its own rule is told apart by it
@@ -375,6 +403,42 @@ void open_request(MO* door, Vec3 hinge) {
                  : "a hand on a door: the game was asked to open it (the NEAREST part, %.2f m from Ethan: none says it is this door's)", best_m);
 }
 
+// A's path for a door standing a crack open (see A_WAIT_S). Of the door's own parts: the one whose button prompt
+// the game is showing right now, else the one nearest Ethan.
+void press_a(MO* door, MO* part0, MO* part1, int way) {
+    const auto& player = ready::now();
+    Vec3 at{};
+    if (player.player == nullptr || !is_managed(door) || state_of(door) != ST_LITTLE_OPENED ||
+        !transform_position().value(player.transform, &at, sizeof at)) return;
+    MO* best = nullptr;
+    float best_m = 1e9f;
+    bool best_shown = false;
+    for (MO* part : {part0, part1}) {
+        if (!is_managed(part) || !part_of(part, door)) continue;
+        bool shown = false;
+        if (!dyn_value(part, "IsNowInteractTextOrButtonDisp", &shown, sizeof shown)) shown = false;
+        Vec3 p{};
+        const float m = transform_position().value(transform_of(part), &p, sizeof p) && finite(p) ? level(p, at) : 1e8f;
+        if (best == nullptr || (shown && !best_shown) || (shown == best_shown && m < best_m)) { best = part; best_m = m; best_shown = shown; }
+    }
+    if (best == nullptr) { say("a crack-open door: none of its own InteractDoor parts is there to ask"); return; }
+    MO* interact = field_obj(best, "Interact");
+    const auto* enable = (const bool*)field_data(interact, "Enable");
+    const float on = enable == nullptr ? -1.0f : (*enable ? 1.0f : 0.0f);
+    if (way == 0) {
+        static Call success("app.InteractBase", "SuccessInteract", 1);
+        if (interact == nullptr || on == 0.0f) { say("a crack-open door: way 0 not asked (its Interact: enabled %.0f, -1 = not read)", on); return; }
+        success.ptr(interact, {player.player});
+        say("a crack-open door: asked A's path, way 0 (SuccessInteract; the part %.2f m from Ethan, its prompt shown %.0f, enabled %.0f)",
+            best_m, best_shown ? 1.0f : 0.0f, on);
+    } else {
+        static Call force("app.InteractDoor", "SetForceInteract", 1);
+        force.ptr(best, {player.player});
+        say("a crack-open door: asked A's path, way 1 (SetForceInteract; the part %.2f m from Ethan, its prompt shown %.0f, enabled %.0f)",
+            best_m, best_shown ? 1.0f : 0.0f, on);
+    }
+}
+
 void touch(Leaf& d, const Vec3 hands[2], const bool hand_ok[2], float now, uint32_t /*st*/) {
     for (int i = 0; i < 2; ++i) {
         Vec3 local{};
@@ -441,7 +505,8 @@ void near_opens(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], flo
         const float off = std::fabs(local.x * std::sin(t) + local.z * std::cos(t));
         close = along >= -reach && along <= d.width + reach && off <= reach && (i < 2 || std::fabs(local.y) < 2.5f);
     }
-    if (!close) { d.near_told = false; return; }
+    if (!close) { d.near_told = false; d.near_since = -1.0f; d.a_tries = 0; return; }
+    if (d.near_since < 0.0f) d.near_since = now;
     if (now - d.parts_at > PARTS_EVERY_S) {
         d.parts_at = now;
         d.parts[0] = d.parts[1] = nullptr;
@@ -471,7 +536,18 @@ void near_opens(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], flo
 void step(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], bool hands_free, float now) {
     if (!is_managed(d.door)) { drop(d, false); return; }
     const uint32_t st = state_of(d.door);
+    if (d.a_at >= 0.0f && (st != ST_LITTLE_OPENED || !drawn(d))) {
+        say("a crack-open door ANSWERED A's path, way %.0f (%.2f s after the ask)", (float)d.a_way, now - d.a_at);
+        g_a_way_good = d.a_way;
+        d.a_at = -1.0f;
+    }
     if (!d.ours && !drawn(d)) { std::fill(d.prev_ok, d.prev_ok + PUSHERS, false); return; }   // one of several in this spot, not shown
+    if (!d.ours && d.side == 0.0f && now - d.measured_at > MEASURE_EVERY_S) {   // met while hidden: measured now that it shows
+        d.measured_at = now;
+        const char* read_as = measure(d);
+        if (d.side != 0.0f && g_lines++ < MAX_LINES)
+            LOGI("%s doors: a leaf met without a side is measured now: %.2f m wide, side %+.0f (bottom centre %s)", TAG, d.width, d.side, read_as);
+    }
     if (!d.ours) {
         if (is_shut(st)) {
             if (!d.seen_shut || d.games_own) d.rest_deg = local_yaw_deg(d.hinge);
@@ -484,6 +560,14 @@ void step(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], bool hand
                 say("the game did not open the door it was asked to: a different door from now on (it opens by nearness)");
             }
             if (g_refused.count(d.door) != 0) d.different = true;
+            else if (d.different) {
+                // 2026-12-02 (Tefa: "when these doors close, they can work with hand again"): a door that was
+                // different only because it stood a crack open or swung by itself is an ordinary door once shut;
+                // if the game then refuses the hand's ask, it is different again (the lines above)
+                d.different = false;
+                d.near_since = -1.0f;
+                say("a different door is shut now: a hand opens it again");
+            }
             if (d.different) { if (st == ST_CLOSED && !is_locked(d.door)) near_opens(d, points, ok, now); return; }
             if (st == ST_CLOSED && hands_free) touch(d, points, ok, now, st);
             return;
@@ -492,10 +576,26 @@ void step(Leaf& d, const Vec3 points[PUSHERS], const bool ok[PUSHERS], bool hand
         if ((!d.seen_shut && st == ST_LITTLE_OPENED) || st == ST_CURVE) {
             d.different = true;
             near_opens(d, points, ok, now);
-            // The bolted door standing a crack open (2026-11-26 19:03, its own parts let through: nothing; Tefa:
-            // "maybe it's meant to open with pressing A?"): a hand ON such a leaf also asks the game's own door
-            // start, A's path, now on the door's own part (b184 asked the wrong door of the three in that spot).
-            if (st == ST_LITTLE_OPENED && hands_free) touch(d, points, ok, now, st);
+            // The bolted door standing a crack open (2026-11-26 19:03, its own parts let through: nothing; b188, a
+            // hand on it asking StartInteractDoor on its own part: nothing; Tefa: "still needs A"). 2026-12-02: near
+            // it, A's own path is asked (see A_WAIT_S); the hand's StartInteractDoor ask on such a leaf is gone.
+            if (st == ST_LITTLE_OPENED && hands_free && d.near_since >= 0.0f) {
+                if (d.a_at >= 0.0f && now - d.a_at > A_ANSWER_S) {
+                    say("a crack-open door did NOT answer A's path, way %.0f", (float)d.a_way);
+                    d.a_at = -1.0f;
+                    d.a_way = (d.a_way + 1) % A_WAYS;
+                }
+                if (d.a_at < 0.0f && d.a_tries < A_WAYS && now - d.near_since > A_WAIT_S) {
+                    if (d.a_tries == 0 && g_a_way_good >= 0) d.a_way = g_a_way_good;
+                    ++d.a_tries;
+                    d.a_at = now;
+                    MO* door = d.door;
+                    MO* p0 = d.parts[0];
+                    MO* p1 = d.parts[1];
+                    const int way = d.a_way;
+                    gate::ask(gate::Kind::DoorOpen, [door, p0, p1, way]() { press_a(door, p0, p1, way); });
+                }
+            }
             return;
         }
         if (d.different && is_open(st)) d.games_own = true;           // it opened its own way: the game's leaf
