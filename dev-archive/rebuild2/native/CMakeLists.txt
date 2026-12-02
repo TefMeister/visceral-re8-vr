@@ -17,6 +17,9 @@ add_library(visceral_re8 SHARED
     src/json_mini.cpp
     src/nodock.cpp
     src/jointwriter.cpp
+    src/pool.cpp
+    src/ammo.cpp
+    src/reload.cpp
     src/fingers.cpp
     src/carryarms.cpp
     src/gamearms.cpp

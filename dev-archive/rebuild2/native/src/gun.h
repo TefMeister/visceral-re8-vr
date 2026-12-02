@@ -30,6 +30,8 @@ struct Kind {
 
 struct Now {
     MO* transform = nullptr;      // the gun's via.Transform; nullptr = no gun in hand
+    MO* object = nullptr;         // its via.GameObject (2026-12-02: the pool's second magazine is a copy of its mesh)
+    MO* core = nullptr;           // its app.WeaponGunCore (the rounds, the magazine's mesh parts); nullptr = not found
     std::string id;               // the table's form when known, else the raw name
     const Kind* kind = nullptr;   // nullptr = a gun the table does not know (it is logged once)
     MO* slide = nullptr;          // the gun's joints by Village's names (headset log 2026-10-18; gun survey 2026-10-24);

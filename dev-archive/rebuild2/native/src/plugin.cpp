@@ -51,6 +51,8 @@
 #include "leanfix.h"
 #include "leftgrip.h"
 #include "nodock.h"
+#include "pool.h"
+#include "reload.h"
 #include "leanrec.h"
 #include "ready.h"
 #include "rec.h"
@@ -72,11 +74,14 @@ void on_update() {
     if (switches::off("frame")) return;
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
+    if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
     if (!switches::off("doorsounds")) doorsounds::frame();
     if (!switches::off("doors")) doors::frame();
     if (!switches::off("bodyturn")) bodyturn::frame();
     // 2026-12-01 (RE8-105 step 2): praydog's dock off while a gun is in hand, so the grip zones place the left hand
     if (!switches::off("nodock") && !switches::off("leftgrip")) { nodock::install(); nodock::frame(); }
+    // 2026-12-02 (RE8-105 steps 3 and 4): the magazine by hand, two magazines (needs the left hand on the gun)
+    if (!switches::off("reload") && !switches::off("leftgrip")) reload::frame();
 }
 
 void measure() {                                   // after the joints are written: the body as it is drawn
@@ -94,6 +99,8 @@ void on_prepare_rendering() {
     if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
     if (!switches::off("doors")) doors::pose();
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
+    if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
+    if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     jointwriter::flush();
     measure();

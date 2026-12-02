@@ -22,6 +22,13 @@ const char* part_name(Part p);
 
 void pose();              // PrepareRendering post, before jointwriter::flush()
 Part docked();            // the part the left hand holds now (NONE = free)
+// 2026-12-02 (reload.h):
+Part hand_in();           // the zone the real left hand is in right now, held or not (NONE = none)
+void take_now();          // dock on that zone at the next pose() as if LG had just been pressed (LG must be held)
+void release(const char* why);   // let go now; a fresh LG press takes hold again
+bool real_left_hand(Vec3& world);                    // the left controller in the game world
+bool room_to_world(const Vec3& room, Vec3& world);   // a point of the bridge's room space in the game world
+bool spheres_on();        // the tuning spheres are wanted: zones.json "_visual" "show": true, or a file spheres.txt in the data folder
 MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
 MO* ik_right();
 

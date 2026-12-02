@@ -107,6 +107,8 @@ void refresh() {
     if (go == g_go && is_managed(g_now.transform)) { g_now.custom_mag = custom; return; }
     clear();
     g_go = go;
+    g_now.object = go;
+    g_now.core = is_managed(g_core) ? g_core : nullptr;
     g_now.transform = dyn_ptr(go, "get_Transform");
     const std::string raw = read_string(dyn_ptr(go, "get_Name"));
     g_now.kind = kind_of(raw, g_now.id);

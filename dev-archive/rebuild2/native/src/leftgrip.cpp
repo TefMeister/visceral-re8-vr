@@ -7,7 +7,9 @@
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "paths.h"
+#include "pool.h"
 #include "ready.h"
+#include "reload.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -50,6 +52,9 @@ Part g_docked = Part::NONE;
 Hold g_rel;                                 // the docked hold, in the right hand target's frame
 unsigned g_gun_generation = ~0u;
 bool g_lg_was = false;
+Part g_hand_in = Part::NONE;                // the zone the real hand is in now (reload.h asks)
+bool g_take_now = false;
+bool g_spheres_file = false;                // spheres.txt is in the data folder
 
 Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
@@ -87,6 +92,8 @@ void read_files() {
     const float now = now_s();
     if (now - g_checked < FILE_CHECK_S) return;
     g_checked = now;
+    std::error_code e0;
+    g_spheres_file = std::filesystem::exists(paths::data(L"spheres.txt"), e0);
     std::error_code e1, e2;
     const auto main = paths::data(L"gripdata.txt"), learned = paths::data(L"gripdata-learned.txt");
     const auto t1 = std::filesystem::last_write_time(main, e1), t2 = std::filesystem::last_write_time(learned, e2);
@@ -173,7 +180,7 @@ Zone zone_of(const gun::Kind& kind, Part p) {
 
 // the REAL left hand (the controller) in the game world, as b178 measured every grab (2026-11-04, Tefa: "real hand
 // please"; the drawn hand sits about 7 cm from it, measured 2026-12-01): the camera is the headset placed in the world
-bool real_left_hand(Vec3& out) {
+bool room_point(const Vec3& room, Vec3& out) {
     static Call cam_pos("via.Transform", "get_Position", 0), cam_rot("via.Transform", "get_Rotation", 0);
     MO* cam = ready::camera_transform();
     Vec3 cp{};
@@ -182,10 +189,13 @@ bool real_left_hand(Vec3& out) {
     const Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
     const Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1),
                            bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    out = cp + rotate(qmul(qnorm(cq), conjugate(hq)), room - hmd);
+    return std::isfinite(out.x);
+}
+bool real_left(Vec3& out) {
     const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
     if (bridge::flag(bridge::S_LEFT_ASLEEP)) return false;
-    out = cp + rotate(qmul(qnorm(cq), conjugate(hq)), lc - hmd);
-    return std::isfinite(out.x);
+    return room_point(lc, out);
 }
 
 MO* array_element(MO* arr, int i) {
@@ -220,7 +230,7 @@ bool target_pose(MO* ik, Vec3& p, Quat& q) {
 
 bool joint_at(MO* joint, Vec3& p) { return joint != nullptr && joint_position().value(joint, &p, sizeof p) && std::isfinite(p.x); }
 
-struct Seen { Part part; Zone zone; float hand_m; };   // a zone of the gun in hand, for the window
+struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; };   // a zone of the gun in hand, for the window and the spheres
 
 // the nearest zone the point is in, measured in each zone's own radii (b178 whichpart); NONE when it is in none.
 // `seen` gets every zone of this gun with the hand's distance from its middle (-1 = not known).
@@ -236,8 +246,9 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         const Zone z = zone_of(kind, p);
         if (!z.on) return;
         if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
-        const float d = hand != nullptr ? dist(anchor + rotate(gq, z.off), *hand) : -1.0f;
-        seen.push_back({p, z, d});
+        const Vec3 centre = anchor + rotate(gq, z.off);
+        const float d = hand != nullptr ? dist(centre, *hand) : -1.0f;
+        seen.push_back({p, z, d, centre, true});
         if (hand == nullptr || !z.fitted) return;
         const float n = d / z.r;
         if (n <= best_n) { best_n = n; best = p; }
@@ -320,12 +331,26 @@ void pose() {
     if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
     const std::string gun = g.kind->id;
     Vec3 real{};
-    const bool have_real = real_left_hand(real);
+    const bool have_real = real_left(real);
     std::vector<Seen> seen;
-    const Part near_part = nearest(*g.kind, have_real ? &real : nullptr, rp, rq, seen);
+    Part near_part = nearest(*g.kind, have_real ? &real : nullptr, rp, rq, seen);
+    // 2026-12-02 (reload.h): a magazine that is not in the gun cannot be held there
+    const bool mag_there = reload::mag_seated();
+    if (!mag_there && (near_part == Part::MAG || near_part == Part::MAG_HC)) near_part = Part::NONE;
+    if (!mag_there && (g_docked == Part::MAG || g_docked == Part::MAG_HC)) undock("the magazine is not in the gun");
+    g_hand_in = near_part;
     write_state(gun_number(gun), seen);
+    // THE SPHERES (Tefa 2026-12-01: "spheres please for Grip zone and holster zones"): each live zone of this gun as a
+    // sphere riding the gun, from the pool (rule 4), while spheres_on()
+    if (spheres_on()) {
+        int n = 0;
+        for (const auto& z : seen)
+            if (z.placed && z.zone.fitted && n < pool::ZONE_COUNT) pool::ball(pool::ZONE_FIRST + n++, z.centre, z.zone.r);
+    }
+    const bool take = g_take_now && lg;
+    g_take_now = false;
     if (!lg) { undock("LG let go"); return; }
-    if (lg_pressed && g_docked == Part::NONE) {
+    if ((lg_pressed || take) && g_docked == Part::NONE) {
         // 2026-12-01 (Tefa: "hand on the high capacity mag too"; then "i would rather just have Grip zones have the
         // different gun parts listed"): the high-capacity magazine is its own zone and hold, live only while fitted
         const Part p = near_part;
@@ -349,6 +374,17 @@ void pose() {
 }
 
 Part docked() { return g_docked; }
+Part hand_in() { return g_hand_in; }
+void take_now() { g_take_now = true; }
+void release(const char* why) { undock(why); }
+bool real_left_hand(Vec3& world) { return real_left(world); }
+bool room_to_world(const Vec3& room, Vec3& world) { return room_point(room, world); }
+bool spheres_on() {
+    if (g_spheres_file) return true;
+    const json::Value* v = g_zone_file.get("_visual");
+    const json::Value* show = v != nullptr ? v->get("show") : nullptr;
+    return show != nullptr && show->kind == json::Value::BOOL && show->b;
+}
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }
 

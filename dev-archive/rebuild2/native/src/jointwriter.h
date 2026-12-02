@@ -9,6 +9,10 @@
 //
 // No part calls a joint setter itself. tools/build.sh fails the build when a source file other than this one
 // names a via.Joint setter, or when any names BeginRendering.
+//
+// 2026-12-02 (the reload, the object pool, the hand wall): three more kinds of ask, the same rules. A joint's
+// place (world or local, with its turn), a joint's scale (a magazine that is out of the gun is drawn at no size),
+// and the place, turn and size of one of OUR OWN objects (a pool object's transform: never a game object's).
 #pragma once
 #include "base.h"
 
@@ -16,13 +20,17 @@ namespace vr8::jointwriter {
 
 // The order joints are written in: a part lower in this list wins a joint over a part above it ONLY by being the
 // one that asked; two asks for one joint in a frame are a fault, and the FIRST in this order is the one written.
+// For a hand IK the same: the first in this order places the hand this frame (the others are refused, counted).
 enum class Owner : int {
     FingersRest = 0,     // fingers.cpp: an empty hand's fingers held still
     CarryArms,           // carryarms.cpp: the game's own arms held steady while Rose is carried
     SleepHands,          // sleephands.cpp: an arm held where it was while its controller is asleep
     SpineStill,          // spinestill.cpp: the lower spine's turn toward the view taken out again
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
+    Reload,              // reload.cpp: the magazine's joints; the left hand while it seats a magazine (2026-12-02)
     LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
+    Wall,                // wall.cpp: a hand held out of the other hand and the other forearm (2026-12-02, RE8-104)
+    Pool,                // pool.cpp: the pool's own objects (spheres, the second magazine) (2026-12-02)
     Count,
 };
 const char* owner_name(Owner owner);
@@ -30,6 +38,14 @@ const char* owner_name(Owner owner);
 void ask_local_rotation(Owner owner, MO* joint, const Quat& rotation);
 bool read_local_rotation(MO* joint, Quat& out);
 MO* joint_by_name(MO* transform, const wchar_t* name);
+
+// a joint's place and turn, in the world or in its parent's space; a joint's own scale (asked beside a place by the
+// same owner: its own "one per joint")
+void ask_joint_world(Owner owner, MO* joint, const Vec3& position, const Quat& rotation);
+void ask_joint_local(Owner owner, MO* joint, const Vec3& position, const Quat& rotation);
+void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale);
+// one of our OWN objects (pool.h): its transform's place, turn and size in the world
+void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);
 
 // 2026-12-01 (RE8-105 step 2): a hand IK's TARGET moved and the IK solved again, after praydog's last solve (his
 // update_hand_ik, PrepareRendering pre). One ask per IK per frame (rule 3 for the arm); applied in flush() BEFORE the

@@ -1,0 +1,54 @@
+// pool.h -- rebuild 2 (2026-12-02, design item 6): THE OBJECT POOL. RULE 4 lives here.
+//
+// Nothing is made or deleted while a part is at work. Everything the mod shows that the game does not have (the
+// zone spheres, the hand wall's outline spheres, the second magazine) is made HERE and only here:
+//   - on the main thread, at ONE fixed point of the frame (UpdateBehavior pre, plugin.cpp, after the request gate);
+//   - only while the player is there, the hands are the player's (no load, no cutscene) and the player has been the
+//     same object for STEADY_S;
+//   - at most one making step per frame, and only for a thing a part has asked for at least once (a run with every
+//     test mode off makes no sphere at all);
+//   - once: an object is then only shown, hidden and moved. The pool NEVER destroys one. The game does, when its
+//     scene goes; the pool then lets go of its holds (one add_ref, one release each, rule 7) and forgets them, and
+//     makes them again in the new scene when a part asks.
+// A part asks every frame for what it wants shown ("this sphere here, this big"); what nobody asked for this frame
+// is hidden. The places are written through the joint writer (the only code that names a transform setter), at
+// PrepareRendering post, after the hands are final: a sphere on a hand sits on the hand as drawn.
+//
+// What it rests on (b178's Lua, read 2026-12-02; the knowledge, no code copied in whole):
+//   - visceral_re8_zones.lua: the sphere is Village's test ball (sm00_111_testball) with the squares material
+//     (vfx_default_axis); resources go to the game's setters inside HOLDERS, never bare; the model loads in the
+//     background, so setMesh is tried again until getMesh answers; the material is set ONCE per object (a second
+//     set_Material crashed the game, 2026-10-30); the size is the ball's known half size, never measured from the
+//     mesh (get_ModelLocalAABB on a fresh sphere crashed, 2026-10-30).
+//   - visceral_re8_mag2.lua: the second magazine is a copy of the gun's own mesh with only its magazine part shown,
+//     its Body joint 100 m under the floor and its Magazine joint written where the magazine is; the gun's own
+//     plain drawing settings are copied onto it once (without them the hand showed through it, 2026-11-14).
+// [compile-verified 2026-12-02; never run: every step logs once, so the first run says how far each object got]
+#pragma once
+#include "base.h"
+
+namespace vr8::pool {
+
+// the spheres, by who uses them (fixed slots: a part never takes another part's)
+enum Ball : int {
+    ZONE_FIRST = 0, ZONE_COUNT = 6,      // leftgrip.cpp: the grip zones riding the gun
+    POUCH = 6,                           // reload.cpp: the ammo pouch spot at the left hip
+    WELL = 7,                            // reload.cpp: where a magazine goes in
+    WALL_FIRST = 8, WALL_COUNT = 16,     // wall.cpp: the hand wall's shapes as rows of spheres
+    BALLS = 24,
+};
+
+void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
+void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
+
+// asked every frame the sphere should show: its middle in the world and its radius in metres
+void ball(int index, const Vec3& centre, float radius_m);
+
+// THE SECOND MAGAZINE of the gun in hand. want_mag_copy(): called every frame a part may need it soon (the copy is
+// made once per gun, in the background of play); mag_copy(): asked every frame it should show, the magazine's place
+// and turn in the world and how many rounds it holds (0 = the empty look).
+void want_mag_copy();
+bool mag_copy_ready();
+void mag_copy(const Vec3& position, const Quat& rotation, int rounds);
+
+} // namespace vr8::pool

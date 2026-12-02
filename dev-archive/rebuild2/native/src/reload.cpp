@@ -1,0 +1,645 @@
+// reload.cpp -- see reload.h
+#define _CRT_SECURE_NO_WARNINGS   // the learned-hold file uses a plain C file call (as leftgrip.cpp does)
+#include "reload.h"
+
+#include "ammo.h"
+#include "base.h"
+#include "bridge.h"
+#include "gate.h"
+#include "gun.h"
+#include "jointwriter.h"
+#include "leftgrip.h"
+#include "paths.h"
+#include "pool.h"
+#include "ready.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+
+namespace vr8::reload {
+
+namespace {
+// ---- the named numbers -----------------------------------------------------------------------------------------
+constexpr float WELL_CM = 7.0f;            // a magazine in the hand this near its seat goes in (reload.txt, 1st number)
+constexpr float PULL_OUT_CM = 8.0f;        // a released magazine pulled this far from its seat is out (2nd number)
+constexpr float POUCH_CM[4] = {-20.0f, -62.0f, 2.0f, 15.0f};   // the pouch from the headset: right, up, forward; its size
+                                           // (b178's left hip spot, RE2's numbers; reload.txt, 3rd to 6th number)
+constexpr float POUCH_LEAVE_K = 1.45f;     // inside until this many sizes away (no flicker at the edge)
+constexpr float ARM_EXTRA_M = 0.03f;       // a magazine that came out must get this far past the pull-out before the well takes it again
+constexpr float INSERT_S = 0.25f;          // a magazine's way up into the gun
+constexpr float DWELL_S = 0.20f;           // after the spare went in by itself the hand stays under it this long
+constexpr float FALL_S = 0.8f;             // a dropped magazine is drawn falling this long, then it is gone
+constexpr float GRAVITY = 9.8f;
+constexpr float GONE_SCALE = 0.001f;       // a magazine that is out of the gun and not in a hand: drawn at no size
+constexpr int RESTORE_FRAMES = 3;          // a seated magazine's own pose is written this many frames, then left to the game
+constexpr float FILE_EVERY_S = 2.0f;
+constexpr float SPARE_OFF_M[3] = {0.03f, 0.0f, 0.0f};   // the second place in the palm, in the magazine's own axes (b178 mag2.json)
+// a magazine in the left hand before this gun's own hold is known: b178's MAG_HOLD (offset m; yaw, pitch, roll deg)
+constexpr float DEFAULT_HOLD[6] = {0.104f, -0.039f, 0.053f, 100.5f, -11.5f, 131.5f};
+constexpr int MAX_LINES = 600;
+
+enum class St { SEATED, PULLED, IN_HAND, FALLING, NOMAG, INSERT };
+enum class Extra { NONE, SPARE, OLD };
+struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
+
+St g_st = St::SEATED;
+Extra g_extra = Extra::NONE;
+float g_t0 = 0.0f;
+bool g_same = false;             // the magazine out of the gun is the one that was in it (it keeps its own rounds)
+bool g_armed = false;            // it has been far enough from the well to go in again
+bool g_auto = false;             // the magazine going in is carried by the hand by itself (the two-magazine swap)
+float g_dwell_until = -1.0f;
+int g_mag_rounds = 0;            // the rounds in the magazine that is out (when it is the gun's own)
+int g_extra_rounds = 0;          // the old magazine's in the palm
+int g_kept = 0;                  // rounds of dropped magazines, counted into the next fresh one
+Pose g_fall_from, g_insert_from; // FALLING: world; INSERT: in the gun's space
+Vec3 g_fall_v{};
+// THE PULL IS MEASURED FROM WHERE THE CONTROLLER WAS AT B (Tefa's rack rule of 2026-12-01, the same reason: "with LG
+// gripped, motion controller can end up way off from where the ingame hand is"): the docked hand stays where it was
+// drawn and moves only by how far the controller has moved since B, in the gun's own space. Without this the hand
+// would jump to the controller at B and the magazine would count as pulled out at once.
+bool g_pull_ok = false;
+Pose g_pull_hand0;               // the docked hand at B, in the gun's space
+Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
+Pose g_extra_fall;               // the old magazine let go: falls for FALL_S
+float g_extra_fall_t0 = -1.0f;
+int g_extra_fall_rounds = 0;
+
+unsigned g_gun_generation = ~0u, g_player_generation = ~0u;
+std::string g_gun_id;
+MO* g_lhand = nullptr;
+bool g_rest_ok = false;
+Pose g_rest_local, g_rest2_local, g_seat, g_j2_rel;   // the magazine's own local pose; the second joint's; the seat in the gun's space
+bool g_have_j2 = false;
+int g_restore = 0;
+bool g_hold_ok = false;
+Pose g_hold;                     // the magazine in the left hand joint's frame
+std::map<std::string, Pose> g_saved_holds;
+bool g_holds_read = false;
+std::map<std::string, int> g_left_out;   // a gun put away with its magazine out: its id -> 1
+bool g_lg_was = false, g_b_was = false, g_in_pouch = false;
+float g_well_m = WELL_CM * 0.01f, g_pull_m = PULL_OUT_CM * 0.01f, g_pouch[4] = {POUCH_CM[0] * 0.01f, POUCH_CM[1] * 0.01f, POUCH_CM[2] * 0.01f, POUCH_CM[3] * 0.01f};
+float g_file_at = -FILE_EVERY_S;
+int g_lines = 0;
+bool g_hook_tried = false;
+std::atomic<bool> g_block{false};          // read by the hook: the game's own reload is skipped
+std::atomic<unsigned> g_blocked_n{0};
+unsigned g_blocked_told = 0;
+thread_local bool t_blocked = false;
+
+void say(const char* fmt, float a = 0, float b = 0, float c = 0) {
+    if (g_lines++ >= MAX_LINES) return;
+    char line[260];
+    std::snprintf(line, sizeof line, fmt, a, b, c);
+    LOGI("%s reload: %s", TAG, line);
+}
+const char* st_name(St s) {
+    switch (s) {
+    case St::SEATED: return "seated";
+    case St::PULLED: return "released, on the hand";
+    case St::IN_HAND: return "in the left hand";
+    case St::FALLING: return "falling";
+    case St::NOMAG: return "out";
+    case St::INSERT: return "going in";
+    }
+    return "?";
+}
+void set_state(St s, const char* why) {
+    if (g_lines++ < MAX_LINES) LOGI("%s reload: %s magazine: %s -> %s (%s)", TAG, g_gun_id.c_str(), st_name(g_st), st_name(s), why);
+    g_st = s;
+    g_t0 = now_s();
+}
+
+// ---- small maths -----------------------------------------------------------------------------------------------
+Quat qmul(Quat a, Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+Quat qnorm(Quat q) {
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : Quat{0, 0, 0, 1};
+}
+float dist(Vec3 a, Vec3 b) { return length(a - b); }
+Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
+Pose mul(const Pose& a, const Pose& b) { return {a.p + rotate(a.q, b.p), qnorm(qmul(a.q, b.q))}; }   // b seen from a's parent
+Pose inverse(const Pose& a) { const Quat i = conjugate(a.q); return {scaled(rotate(i, a.p), -1.0f), i}; }
+Pose rel(const Pose& parent, const Pose& child) { return mul(inverse(parent), child); }                // child in parent's frame
+Pose mix(const Pose& a, const Pose& b, float k) {
+    Quat bq = b.q;
+    if (a.q.x * bq.x + a.q.y * bq.y + a.q.z * bq.z + a.q.w * bq.w < 0.0f) bq = {-bq.x, -bq.y, -bq.z, -bq.w};
+    return {a.p + scaled(b.p - a.p, k),
+            qnorm({a.q.x + (bq.x - a.q.x) * k, a.q.y + (bq.y - a.q.y) * k, a.q.z + (bq.z - a.q.z) * k, a.q.w + (bq.w - a.q.w) * k})};
+}
+Quat from_ypr(float yaw, float pitch, float roll) {   // about Z, then Y, then X, degrees (b178 reload_pose.cpp)
+    const float d = 3.14159265f / 360.0f;
+    const Quat qz{0, 0, std::sin(yaw * d), std::cos(yaw * d)}, qy{0, std::sin(pitch * d), 0, std::cos(pitch * d)}, qx{std::sin(roll * d), 0, 0, std::cos(roll * d)};
+    return qnorm(qmul(qmul(qz, qy), qx));
+}
+bool finite(const Pose& a) { return std::isfinite(a.p.x) && std::isfinite(a.p.y) && std::isfinite(a.p.z) && std::isfinite(a.q.w) && std::isfinite(a.q.x); }
+
+// ---- the game, read --------------------------------------------------------------------------------------------
+Call& joint_position() { static Call c("via.Joint", "get_Position", 0); return c; }
+Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
+Call& joint_local_position() { static Call c("via.Joint", "get_LocalPosition", 0); return c; }
+Call& joint_local_rotation() { static Call c("via.Joint", "get_LocalRotation", 0); return c; }
+Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
+Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
+
+bool joint_world(MO* j, Pose& out) {
+    if (j == nullptr || !joint_position().value(j, &out.p, sizeof out.p) || !joint_rotation().value(j, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return finite(out);
+}
+bool joint_local(MO* j, Pose& out) {
+    if (j == nullptr || !joint_local_position().value(j, &out.p, sizeof out.p) || !joint_local_rotation().value(j, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return finite(out);
+}
+bool gun_world(Pose& out) {
+    MO* tf = gun::now().transform;
+    if (tf == nullptr || !tf_position().value(tf, &out.p, sizeof out.p) || !tf_rotation().value(tf, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return finite(out);
+}
+bool hand_world(Pose& out) { return joint_world(g_lhand, out); }
+// WHERE THE HAND JOINT ENDS UP AGAINST THE IK'S TARGET: the hand is placed by moving the left hand IK's target, but this
+// file thinks in the hand JOINT (the magazine's hold is measured against it). The two as they stood after last frame's
+// last solve are read at the start of each frame and their difference kept, so "the joint here" can be asked for.
+// Until it has been read once the two are taken as the same [hypothesis: b178 took the target as the wrist].
+bool g_t2j_ok = false;
+Pose g_t2j;                      // the hand joint in the target's frame
+void measure_target(const Pose& hand) {
+    MO* target = field_obj(leftgrip::ik_left(), "Target");
+    Pose t{};
+    if (target == nullptr || !tf_position().value(target, &t.p, sizeof t.p) || !tf_rotation().value(target, &t.q, sizeof t.q)) return;
+    t.q = qnorm(t.q);
+    const Pose d = rel(t, hand);
+    if (!finite(d) || length(d.p) > 0.15f) return;
+    if (!g_t2j_ok && g_lines++ < MAX_LINES)
+        LOGI("%s reload: the left hand joint sits %.3f %.3f %.3f from its IK target (turn %.3f %.3f %.3f %.3f)", TAG, d.p.x, d.p.y, d.p.z, d.q.x, d.q.y, d.q.z, d.q.w);
+    g_t2j = d;
+    g_t2j_ok = true;
+}
+void ask_hand(const Pose& joint_pose) {
+    const Pose t = g_t2j_ok ? mul(joint_pose, inverse(g_t2j)) : joint_pose;
+    jointwriter::ask_hand_target(jointwriter::Owner::Reload, leftgrip::ik_left(), t.p, t.q);
+}
+// the hand while a released magazine rides it: the docked hand moved by the controller's travel since B
+bool pulled_hand(const Pose& gun_pose, Pose& out) {
+    Vec3 c{};
+    if (!g_pull_ok || !leftgrip::real_left_hand(c)) return false;
+    const Vec3 moved = rotate(conjugate(gun_pose.q), c - gun_pose.p) - g_pull_c0;
+    out = mul(gun_pose, Pose{g_pull_hand0.p + moved, g_pull_hand0.q});
+    return finite(out);
+}
+
+bool managed() {
+    const auto& g = gun::now();
+    return g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.magazine != nullptr && g.transform != nullptr &&
+           ready::now().hands_are_players && bridge::live();
+}
+
+// ---- files -----------------------------------------------------------------------------------------------------
+void read_file(float now) {
+    if (now - g_file_at < FILE_EVERY_S) return;
+    g_file_at = now;
+    float v[6] = {WELL_CM, PULL_OUT_CM, POUCH_CM[0], POUCH_CM[1], POUCH_CM[2], POUCH_CM[3]};
+    std::ifstream f(paths::data(L"reload.txt"));
+    for (float& x : v) { float r = 0.0f; if (f >> r && std::isfinite(r)) x = r; else break; }
+    const float well = std::clamp(v[0], 2.0f, 30.0f) * 0.01f, pull = std::clamp(v[1], 2.0f, 30.0f) * 0.01f;
+    const float pouch[4] = {std::clamp(v[2], -60.0f, 60.0f) * 0.01f, std::clamp(v[3], -120.0f, 0.0f) * 0.01f,
+                            std::clamp(v[4], -60.0f, 60.0f) * 0.01f, std::clamp(v[5], 5.0f, 40.0f) * 0.01f};
+    if (well != g_well_m || pull != g_pull_m || std::memcmp(pouch, g_pouch, sizeof pouch) != 0)
+        say("the well takes a magazine within %.0f cm, a released one is out at %.0f cm, the pouch is %.0f cm big now", well * 100.0f, pull * 100.0f, pouch[3] * 100.0f);
+    g_well_m = well;
+    g_pull_m = pull;
+    std::memcpy(g_pouch, pouch, sizeof pouch);
+}
+
+// the hand's hold of this gun's magazine, kept from the first time the hand sat docked under it ("maghold <gun> ...")
+void read_holds() {
+    if (g_holds_read) return;
+    g_holds_read = true;
+    std::ifstream f(paths::data(L"reload-learned.txt"));
+    std::string line;
+    while (std::getline(f, line)) {
+        std::istringstream in(line);
+        std::string what, gun;
+        Pose h;
+        if (in >> what >> gun >> h.p.x >> h.p.y >> h.p.z >> h.q.x >> h.q.y >> h.q.z >> h.q.w && what == "maghold") { h.q = qnorm(h.q); g_saved_holds[gun] = h; }
+    }
+}
+void save_hold(const std::string& gun, const Pose& h) {
+    g_saved_holds[gun] = h;
+    FILE* f = _wfopen(paths::data(L"reload-learned.txt").c_str(), L"a");
+    if (f == nullptr) return;
+    std::fprintf(f, "maghold %s %.5f %.5f %.5f %.6f %.6f %.6f %.6f\n", gun.c_str(), h.p.x, h.p.y, h.p.z, h.q.x, h.q.y, h.q.z, h.q.w);
+    std::fclose(f);
+}
+
+// ---- the game's own reload request, skipped for our guns (rule 8: one flag read, one count) ---------------------
+int pre_reload_request(int, void**, REFrameworkTypeDefinitionHandle*, unsigned long long) {
+    t_blocked = g_block.load(std::memory_order_relaxed);
+    if (!t_blocked) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
+    g_blocked_n.fetch_add(1, std::memory_order_relaxed);
+    return REFRAMEWORK_HOOK_SKIP_ORIGINAL;
+}
+void post_reload_request(void** ret, REFrameworkTypeDefinitionHandle, unsigned long long) {
+    if (t_blocked && ret != nullptr) *ret = nullptr;
+    t_blocked = false;
+}
+void place_hook() {
+    if (g_hook_tried) return;
+    g_hook_tried = true;
+    auto* tdb = API::get()->tdb();
+    int n = 0;
+    for (const char* t : {"app.PlayerGun", "app.PlayerGunFPS", "app.PlayerGunPl2001", "app.PlayerGunPl2001FPS", "app.WeaponGunCore"}) {
+        auto* td = tdb->find_type(t);
+        if (td == nullptr) continue;
+        for (const char* name : {"tryReload", "requestReload"}) {
+            auto* m = td->find_method(name);
+            if (m == nullptr || m->get_declaring_type() != td) continue;
+            m->add_hook(pre_reload_request, post_reload_request, false);
+            ++n;
+            LOGI("%s reload: hooked %s.%s (the game's own reload, skipped for a gun reloaded by hand)", TAG, t, name);
+        }
+    }
+    if (n == 0) LOGW("%s reload: no tryReload / requestReload found: the game's own reload stays on", TAG);
+}
+
+// ---- the rounds (the writes go through the gate) ---------------------------------------------------------------
+void take_rounds_out() {
+    const int loaded = std::max(0, ammo::loaded());
+    const int chamber = loaded > 0 ? 1 : 0;          // a round stays in the chamber (b178 CHAMBER_ROUND)
+    g_mag_rounds = loaded - chamber;
+    gate::ask(gate::Kind::Reload, [chamber]() { ammo::set_loaded(chamber); ammo::tell_display(); });
+    say("the magazine leaves with %.0f round(s), %.0f stays in the chamber (carried %.0f)", (float)g_mag_rounds, (float)chamber, (float)ammo::carried());
+}
+void seat_rounds(bool fresh, int own_rounds) {
+    int give = own_rounds;
+    if (fresh) { give = g_kept; g_kept = 0; }
+    gate::ask(gate::Kind::Reload, [fresh, give]() {
+        const int chamber = std::max(0, ammo::loaded());
+        const int cap = ammo::capacity();
+        int in = give;
+        if (cap > 0 && chamber + in > cap) { g_kept += chamber + in - cap; in = cap - chamber; }
+        ammo::set_loaded(chamber + std::max(0, in));
+        const int took = fresh ? ammo::fill_from_carried() : 0;
+        ammo::tell_display();
+        LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)%s", TAG,
+             fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap,
+             chamber == 0 ? "; the gun was EMPTY: a rack will be due here once step 5 is built" : "");
+    });
+}
+
+Pose default_hold() { return {{DEFAULT_HOLD[0], DEFAULT_HOLD[1], DEFAULT_HOLD[2]}, from_ypr(DEFAULT_HOLD[3], DEFAULT_HOLD[4], DEFAULT_HOLD[5])}; }
+const Pose& hold() { static Pose d = default_hold(); return g_hold_ok ? g_hold : d; }
+Pose spare_off() { return {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}; }
+
+// the left controller in the pouch spot (room space, as the bridge hands it over)
+bool pouch_room(Vec3& spot) {
+    const Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
+    const Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1), bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    Vec3 f = rotate(hq, Vec3{0, 0, -1});
+    f.y = 0.0f;
+    const float len = std::sqrt(f.x * f.x + f.z * f.z);
+    f = len < 1e-4f ? Vec3{0, 0, -1} : scaled(f, 1.0f / len);
+    const Vec3 right{-f.z, 0, f.x};
+    spot = hmd + scaled(right, g_pouch[0]) + Vec3{0, g_pouch[1], 0} + scaled(f, g_pouch[2]);
+    return std::isfinite(spot.x);
+}
+void track_pouch() {
+    Vec3 spot{};
+    const Vec3 left{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
+    if (bridge::flag(bridge::S_LEFT_ASLEEP) || !pouch_room(spot)) { g_in_pouch = false; return; }
+    const float d = dist(left, spot);
+    if (!g_in_pouch && d < g_pouch[3]) g_in_pouch = true;
+    else if (g_in_pouch && d > g_pouch[3] * POUCH_LEAVE_K) g_in_pouch = false;
+}
+
+void drop_extra(const Pose& hand, bool have_hand) {
+    if (g_extra == Extra::NONE) return;
+    if (g_extra == Extra::SPARE) say("the spare is let go: back in the pouch");
+    else {
+        g_kept += g_extra_rounds;
+        say("the old magazine is let go: it falls (its %.0f round(s) are kept for the next fresh one, %.0f kept now)", (float)g_extra_rounds, (float)g_kept);
+        if (have_hand) { g_extra_fall = mul(hand, hold()); g_extra_fall_t0 = now_s(); g_extra_fall_rounds = g_extra_rounds; }
+    }
+    g_extra = Extra::NONE;
+    g_extra_rounds = 0;
+}
+
+void new_gun() {
+    const auto& g = gun::now();
+    // the gun that left: a magazine not in it is remembered as out; one in the hand counts as dropped
+    if (!g_gun_id.empty() && g_st != St::SEATED) {
+        if (g_st == St::PULLED || g_st == St::IN_HAND || g_st == St::FALLING) { if (g_same) g_kept += g_mag_rounds; }
+        if (g_st != St::INSERT) g_left_out[g_gun_id] = 1;
+        if (g_lines++ < MAX_LINES) LOGI("%s reload: the %s left the hand with its magazine %s", TAG, g_gun_id.c_str(), st_name(g_st));
+    }
+    g_gun_generation = g.generation;
+    g_gun_id = g.kind != nullptr ? g.kind->id : "";
+    g_st = St::SEATED;
+    g_extra = Extra::NONE;
+    g_extra_fall_t0 = -1.0f;
+    g_rest_ok = false;
+    g_restore = 0;
+    g_auto = false;
+    g_dwell_until = -1.0f;
+    g_mag_rounds = 0;
+    read_holds();
+    auto it = g_saved_holds.find(g_gun_id);
+    g_hold_ok = it != g_saved_holds.end();
+    if (g_hold_ok) g_hold = it->second;
+    if (!g_gun_id.empty() && g_left_out.count(g_gun_id) != 0) {
+        g_st = St::NOMAG;
+        if (g_lines++ < MAX_LINES) LOGI("%s reload: the %s comes back without a magazine in it (as it was put away)", TAG, g_gun_id.c_str());
+    }
+}
+
+// the magazine's own pose while it sits in the gun: asked once per gun, while seated and untouched
+void capture_rest(const Pose& gun_pose) {
+    const auto& g = gun::now();
+    Pose world{}, world2{};
+    if (!joint_local(g.magazine, g_rest_local) || !joint_world(g.magazine, world)) return;
+    g_seat = rel(gun_pose, world);
+    g_have_j2 = g.magazine2 != nullptr && joint_local(g.magazine2, g_rest2_local) && joint_world(g.magazine2, world2);
+    if (g_have_j2) g_j2_rel = rel(world, world2);
+    g_rest_ok = true;
+    if (g_lines++ < MAX_LINES)
+        LOGI("%s reload: the %s's magazine sits at %.3f %.3f %.3f in the gun's space%s; the hand's hold of it is %s", TAG, g_gun_id.c_str(),
+             g_seat.p.x, g_seat.p.y, g_seat.p.z, g_have_j2 ? " (the second magazine joint rides along)" : "", g_hold_ok ? "this gun's kept one" : "the stand-in until the hand has sat docked under it once");
+}
+} // namespace
+
+bool mag_seated() { return g_st == St::SEATED || !managed(); }
+int state_code() { return (managed() ? (int)g_st : 0) + (g_extra == Extra::SPARE ? 10 : g_extra == Extra::OLD ? 20 : 0); }
+
+void frame() {
+    place_hook();
+    const auto& player = ready::now();
+    const auto& g = gun::now();
+    const float now = now_s();
+    if (player.generation != g_player_generation) { g_player_generation = player.generation; g_lhand = nullptr; }
+    if (g.generation != g_gun_generation) new_gun();
+    const bool ours = managed();
+    g_block.store(g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.magazine != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE), std::memory_order_relaxed);
+    const unsigned blocked = g_blocked_n.load(std::memory_order_relaxed);
+    if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
+    g_blocked_told = blocked;
+    const bool lg = bridge::flag(bridge::S_L_GRIP), b = bridge::flag(bridge::S_R_B);
+    const bool lg_pressed = lg && !g_lg_was, b_pressed = b && !g_b_was;
+    g_lg_was = lg;
+    g_b_was = b;
+    if (!ours) return;
+    read_file(now);
+    pool::want_mag_copy();
+    if (g_lhand == nullptr) g_lhand = jointwriter::joint_by_name(player.transform, L"L_Hand");
+    Pose gun_pose{}, hand{};
+    if (!gun_world(gun_pose)) return;
+    const bool have_hand = hand_world(hand);
+    if (have_hand) measure_target(hand);
+    if (!g_rest_ok && g_st == St::SEATED) capture_rest(gun_pose);
+    if (!g_rest_ok) {
+        // a gun that came back without its magazine: its seat is not known until one has sat in it; the first seat
+        // then is taken at the magazine joint as the game holds it now
+        Pose world{};
+        if (g_st == St::NOMAG && joint_local(g.magazine, g_rest_local) && joint_world(g.magazine, world)) { g_seat = rel(gun_pose, world); g_rest_ok = true; g_have_j2 = false; }
+        else return;
+    }
+    track_pouch();
+    const Pose seat = mul(gun_pose, g_seat);
+    const leftgrip::Part docked = leftgrip::docked();
+    const bool on_mag = docked == leftgrip::Part::MAG || docked == leftgrip::Part::MAG_HC;
+
+    // the hand's hold of the magazine: measured while the hand sits docked under the seated magazine (the joints as
+    // they were DRAWN last frame are still standing at this point of the frame)
+    if (g_st == St::SEATED && on_mag && lg && have_hand) {
+        Pose mag{};
+        if (joint_world(g.magazine, mag)) {
+            const Pose h = rel(hand, mag);
+            if (finite(h) && length(h.p) < 0.25f) {
+                const bool first = !g_hold_ok;
+                g_hold = h;
+                g_hold_ok = true;
+                if (first) { save_hold(g_gun_id, h); say("the hand's hold of this gun's magazine is kept now (%.3f %.3f %.3f from the hand joint)", h.p.x, h.p.y, h.p.z); }
+            }
+        }
+    }
+    Pose pulled{};
+    const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
+    const Pose in_hand = have_pulled ? mul(pulled, hold()) : have_hand ? mul(hand, hold()) : seat;   // where a magazine in the hand is
+    const float d_well = dist(in_hand.p, seat.p);
+    const bool can_grab = lg_pressed && g_in_pouch && docked == leftgrip::Part::NONE;
+
+    switch (g_st) {
+    case St::SEATED:
+        if (b_pressed && now >= g_dwell_until) {
+            take_rounds_out();
+            g_same = true;
+            g_armed = false;
+            if (on_mag && lg) {
+                Vec3 c{};
+                g_pull_ok = have_hand && leftgrip::real_left_hand(c);
+                if (g_pull_ok) { g_pull_hand0 = rel(gun_pose, hand); g_pull_c0 = rotate(conjugate(gun_pose.q), c - gun_pose.p); }
+                else say("B with the hand docked, but the hand or the controller could not be read: the hand goes to the controller");
+                leftgrip::release("B: the magazine comes out onto the hand");
+                set_state(St::PULLED, g_extra == Extra::SPARE ? "B with the hand docked and a spare in it" : "B with the hand docked under it");
+            } else {
+                g_fall_from = seat;
+                g_fall_v = Vec3{0, 0, 0};
+                g_kept += g_mag_rounds;
+                g_mag_rounds = 0;
+                set_state(St::FALLING, "B with no hand under it: it drops");
+            }
+            break;
+        }
+        if (can_grab && g_extra == Extra::NONE) {
+            const int carried = ammo::carried();
+            if (carried == 0 && g_kept == 0) say("LG at the pouch: no rounds carried, no spare");
+            else if (!pool::mag_copy_ready()) say("LG at the pouch: the second magazine is not made yet (the pool is still at it): try again in a moment");
+            else { g_extra = Extra::SPARE; g_extra_rounds = 0; say("LG at the pouch: a SPARE magazine in the left hand, the gun's still seated (carried %.0f)", (float)carried); }
+        }
+        // the hand with the spare comes to the gun's magazine: it docks under it without a fresh press
+        if (g_extra == Extra::SPARE && lg && docked == leftgrip::Part::NONE) {
+            const leftgrip::Part in = leftgrip::hand_in();
+            if (in == leftgrip::Part::MAG || in == leftgrip::Part::MAG_HC) leftgrip::take_now();
+        }
+        break;
+    case St::PULLED:
+        if (!lg) {
+            if (d_well < g_pull_m) {
+                seat_rounds(false, g_mag_rounds);
+                g_mag_rounds = 0;
+                g_restore = RESTORE_FRAMES;
+                set_state(St::SEATED, "let go before it was out: it is back in");
+            } else {
+                g_fall_from = in_hand;
+                g_fall_v = Vec3{0, 0, 0};
+                g_kept += g_mag_rounds;
+                g_mag_rounds = 0;
+                set_state(St::FALLING, "let go: it drops");
+            }
+        } else if (d_well > g_pull_m) {
+            if (g_extra == Extra::SPARE) {
+                // THE SWAP: the spare goes in by itself, the one that came out stays in the palm
+                g_insert_from = rel(gun_pose, mul(in_hand, spare_off()));
+                g_extra = Extra::OLD;
+                g_extra_rounds = g_mag_rounds;
+                g_mag_rounds = 0;
+                g_same = false;
+                g_auto = true;
+                set_state(St::INSERT, "pulled out with a spare in the hand: the spare goes in by itself, the old one stays in the palm");
+            } else {
+                set_state(St::IN_HAND, "pulled out");
+            }
+        }
+        break;
+    case St::IN_HAND:
+        if (!g_armed && d_well > g_pull_m + ARM_EXTRA_M) g_armed = true;
+        if (!lg) {
+            g_fall_from = in_hand;
+            g_fall_v = Vec3{0, 0, 0};
+            if (g_same) g_kept += g_mag_rounds;
+            g_mag_rounds = 0;
+            set_state(St::FALLING, "left grip let go: it drops");
+        } else if (g_armed && d_well < g_well_m) {
+            g_insert_from = rel(gun_pose, in_hand);
+            g_auto = false;
+            set_state(St::INSERT, "at the well: it goes in");
+        }
+        break;
+    case St::FALLING:
+        if (now - g_t0 > FALL_S) set_state(St::NOMAG, "it is gone");
+        [[fallthrough]];
+    case St::NOMAG:
+        if (can_grab) {
+            if (g_extra == Extra::OLD) break;                        // the old one is in that hand: it goes in at the well (below)
+            const int carried = ammo::carried();
+            if (carried == 0 && g_kept == 0) { say("LG at the pouch: no rounds carried, no magazine"); break; }
+            g_same = false;
+            g_armed = true;
+            g_mag_rounds = 0;
+            set_state(St::IN_HAND, "LG at the pouch: a fresh magazine in the left hand");
+        } else if (g_extra == Extra::OLD && lg && d_well < g_well_m) {
+            // the gun has none and the old one is in the palm: it goes back in with its own rounds
+            g_insert_from = rel(gun_pose, in_hand);
+            g_mag_rounds = g_extra_rounds;
+            g_extra = Extra::NONE;
+            g_extra_rounds = 0;
+            g_same = true;
+            g_auto = false;
+            set_state(St::INSERT, "the old magazine at the well of a gun with none: it goes in");
+        }
+        break;
+    case St::INSERT:
+        if (now - g_t0 >= INSERT_S) {
+            seat_rounds(!g_same, g_mag_rounds);
+            g_mag_rounds = 0;
+            g_restore = RESTORE_FRAMES;
+            g_left_out.erase(g_gun_id);
+            if (g_auto) g_dwell_until = now + DWELL_S;
+            g_auto = false;
+            set_state(St::SEATED, "it is home");
+        }
+        break;
+    }
+    if (g_extra != Extra::NONE && !lg && g_st != St::INSERT) drop_extra(hand, have_hand);
+}
+
+void pose() {
+    if (!managed() || !g_rest_ok) return;
+    using jointwriter::Owner;
+    const auto& g = gun::now();
+    const float now = now_s();
+    Pose gun_pose{}, hand{};
+    if (!gun_world(gun_pose)) return;
+    const bool have_hand = hand_world(hand);       // the hand as praydog's layer placed it this frame
+    const Pose seat = mul(gun_pose, g_seat);
+    auto write = [&](const Pose& m) {
+        jointwriter::ask_joint_world(Owner::Reload, g.magazine, m.p, m.q);
+        jointwriter::ask_joint_scale(Owner::Reload, g.magazine, Vec3{1, 1, 1});
+        if (g_have_j2) {
+            const Pose m2 = mul(m, g_j2_rel);
+            jointwriter::ask_joint_world(Owner::Reload, g.magazine2, m2.p, m2.q);
+            jointwriter::ask_joint_scale(Owner::Reload, g.magazine2, Vec3{1, 1, 1});
+        }
+    };
+    Pose pulled{};
+    const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
+    if (have_pulled) { hand = pulled; ask_hand(pulled); }
+    Pose palm = have_hand || have_pulled ? mul(hand, hold()) : seat;   // the first place in the palm
+    bool gun_mag_in_palm = false;
+    switch (g_st) {
+    case St::SEATED:
+        if (g_restore > 0) {
+            --g_restore;
+            jointwriter::ask_joint_local(Owner::Reload, g.magazine, g_rest_local.p, g_rest_local.q);
+            jointwriter::ask_joint_scale(Owner::Reload, g.magazine, Vec3{1, 1, 1});
+            if (g_have_j2) {
+                jointwriter::ask_joint_local(Owner::Reload, g.magazine2, g_rest2_local.p, g_rest2_local.q);
+                jointwriter::ask_joint_scale(Owner::Reload, g.magazine2, Vec3{1, 1, 1});
+            }
+        }
+        // after the spare went in by itself the hand stays under it for a moment
+        if (now < g_dwell_until) {
+            ask_hand(mul(seat, inverse(hold())));
+            palm = seat;
+        }
+        break;
+    case St::PULLED:
+    case St::IN_HAND:
+        if (have_hand || have_pulled) { write(palm); gun_mag_in_palm = true; }
+        break;
+    case St::FALLING: {
+        const float t = now - g_t0;
+        Pose m = g_fall_from;
+        m.p = m.p + scaled(g_fall_v, t) + Vec3{0, -0.5f * GRAVITY * t * t, 0};
+        write(m);
+        break;
+    }
+    case St::NOMAG:
+        jointwriter::ask_joint_scale(Owner::Reload, g.magazine, Vec3{GONE_SCALE, GONE_SCALE, GONE_SCALE});
+        if (g_have_j2) jointwriter::ask_joint_scale(Owner::Reload, g.magazine2, Vec3{GONE_SCALE, GONE_SCALE, GONE_SCALE});
+        break;
+    case St::INSERT: {
+        float k = std::clamp((now - g_t0) / INSERT_S, 0.0f, 1.0f);
+        k = k * k * (3.0f - 2.0f * k);
+        const Pose m = mix(mul(gun_pose, g_insert_from), seat, k);
+        write(m);
+        if (g_auto) {
+            // the hand carries it up: where the hand would be with this magazine in its second place
+            ask_hand(mul(mul(m, inverse(spare_off())), inverse(hold())));
+            palm = mul(m, inverse(spare_off()));
+        }
+        break;
+    }
+    }
+    // the other magazine in the palm (the pool's second magazine)
+    if (g_extra == Extra::SPARE) {
+        const Pose s = mul(palm, spare_off());
+        const int cap = ammo::capacity();
+        pool::mag_copy(s.p, s.q, cap > 0 ? cap : 1);
+    } else if (g_extra == Extra::OLD) {
+        const Pose s = gun_mag_in_palm ? mul(palm, spare_off()) : palm;
+        pool::mag_copy(s.p, s.q, g_extra_rounds);
+    } else if (g_extra_fall_t0 >= 0.0f) {
+        const float t = now - g_extra_fall_t0;
+        if (t > FALL_S) g_extra_fall_t0 = -1.0f;
+        else pool::mag_copy(g_extra_fall.p + Vec3{0, -0.5f * GRAVITY * t * t, 0}, g_extra_fall.q, g_extra_fall_rounds);
+    }
+    // the tuning spheres: the pouch and the well
+    if (leftgrip::spheres_on()) {
+        Vec3 spot{}, world{};
+        if (pouch_room(spot) && leftgrip::room_to_world(spot, world)) pool::ball(pool::POUCH, world, g_pouch[3]);
+        pool::ball(pool::WELL, seat.p, g_well_m);
+    }
+}
+
+} // namespace vr8::reload

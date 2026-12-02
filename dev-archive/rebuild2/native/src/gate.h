@@ -20,6 +20,7 @@ enum class Kind : int {
     DoorOpen = 0,     // doors.cpp: the game's own "open this door" for a door a hand is on
     DoorSolid,        // doors.cpp: an open leaf's solid parts off, and on again when the game shuts it
     DoorSound,        // doors.cpp: the hinge creak while a hand or the body moves a leaf we draw
+    Reload,           // reload.cpp: the gun's rounds set, the game's own reload() top-up, the ammo counter told (2026-12-02)
     Count,
 };
 

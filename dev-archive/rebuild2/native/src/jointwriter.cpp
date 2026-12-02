@@ -2,8 +2,8 @@
 #include "jointwriter.h"
 
 #include <algorithm>
+#include <map>
 #include <set>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -12,10 +12,14 @@ namespace vr8::jointwriter {
 namespace {
 constexpr float REPORT_EVERY_S = 60.0f;      // one line a minute: how many joints were written, how many refused
 
+enum class What : int { LocalRotation, JointWorld, JointLocal, JointScale, Transform };
 struct Ask {
     Owner owner;
-    MO* joint;
+    What what;
+    MO* target;
+    Vec3 position;
     Quat rotation;
+    Vec3 scale;
 };
 std::vector<Ask> g_asks;
 struct HandAsk {
@@ -31,9 +35,30 @@ float g_last_report = 0.0f;
 Call& set_local_rotation() { static Call c("via.Joint", "set_LocalRotation", 1); return c; }
 Call& get_local_rotation() { static Call c("via.Joint", "get_LocalRotation", 0); return c; }
 Call& get_joint_by_name() { static Call c("via.Transform", "getJointByName", 1); return c; }
+Call& joint_set_position() { static Call c("via.Joint", "set_Position", 1); return c; }
+Call& joint_set_rotation() { static Call c("via.Joint", "set_Rotation", 1); return c; }
+Call& joint_set_local_position() { static Call c("via.Joint", "set_LocalPosition", 1); return c; }
+Call& joint_set_local_scale() { static Call c("via.Joint", "set_LocalScale", 1); return c; }
 Call& target_set_position() { static Call c("via.Transform", "set_Position", 1); return c; }
 Call& target_set_rotation() { static Call c("via.Transform", "set_Rotation", 1); return c; }
+Call& transform_set_local_scale() { static Call c("via.Transform", "set_LocalScale", 1); return c; }
 Call& ik_calc() { static Call c("app.AnimIK2Bone", "calc", 0); return c; }
+
+bool finite3(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+bool finite4(const Quat& q) { return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w); }
+
+bool write(const Ask& ask) {
+    switch (ask.what) {
+    case What::LocalRotation: return set_local_rotation().set_value(ask.target, &ask.rotation);
+    case What::JointWorld: return joint_set_position().set_value(ask.target, &ask.position) && joint_set_rotation().set_value(ask.target, &ask.rotation);
+    case What::JointLocal: return joint_set_local_position().set_value(ask.target, &ask.position) && set_local_rotation().set_value(ask.target, &ask.rotation);
+    case What::JointScale: return joint_set_local_scale().set_value(ask.target, &ask.scale);
+    case What::Transform:
+        return target_set_position().set_value(ask.target, &ask.position) && target_set_rotation().set_value(ask.target, &ask.rotation) &&
+               transform_set_local_scale().set_value(ask.target, &ask.scale);
+    }
+    return false;
+}
 } // namespace
 
 const char* owner_name(Owner owner) {
@@ -43,14 +68,37 @@ const char* owner_name(Owner owner) {
     case Owner::SleepHands: return "sleep-hands";
     case Owner::SpineStill: return "spine-still";
     case Owner::DoorLeaf: return "door-leaf";
+    case Owner::Reload: return "reload";
     case Owner::LeftGrip: return "left-grip";
+    case Owner::Wall: return "wall";
+    case Owner::Pool: return "pool";
     default: return "?";
     }
 }
 
 void ask_local_rotation(Owner owner, MO* joint, const Quat& rotation) {
-    if (joint == nullptr) return;
-    g_asks.push_back({owner, joint, rotation});
+    if (joint == nullptr || !finite4(rotation)) return;
+    g_asks.push_back({owner, What::LocalRotation, joint, {}, rotation, {}});
+}
+
+void ask_joint_world(Owner owner, MO* joint, const Vec3& position, const Quat& rotation) {
+    if (joint == nullptr || !finite3(position) || !finite4(rotation)) return;
+    g_asks.push_back({owner, What::JointWorld, joint, position, rotation, {}});
+}
+
+void ask_joint_local(Owner owner, MO* joint, const Vec3& position, const Quat& rotation) {
+    if (joint == nullptr || !finite3(position) || !finite4(rotation)) return;
+    g_asks.push_back({owner, What::JointLocal, joint, position, rotation, {}});
+}
+
+void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale) {
+    if (joint == nullptr || !finite3(scale)) return;
+    g_asks.push_back({owner, What::JointScale, joint, {}, {0, 0, 0, 1}, scale});
+}
+
+void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale) {
+    if (transform == nullptr || !finite3(position) || !finite4(rotation) || !finite3(scale)) return;
+    g_asks.push_back({owner, What::Transform, transform, position, rotation, scale});
 }
 
 bool read_local_rotation(MO* joint, Quat& out) {
@@ -89,10 +137,11 @@ void flush() {
     }
     std::stable_sort(g_asks.begin(), g_asks.end(),
                      [](const Ask& a, const Ask& b) { return (int)a.owner < (int)b.owner; });
-    std::unordered_map<MO*, Owner> taken;
+    // one writer per joint: its turn / place is one thing, its scale another (the same owner asks both for a magazine)
+    std::map<std::pair<MO*, bool>, Owner> taken;
     static std::set<std::pair<int, int>> told;   // (first owner, refused owner): one log line per pair, ever
     for (const auto& ask : g_asks) {
-        auto [it, fresh] = taken.emplace(ask.joint, ask.owner);
+        auto [it, fresh] = taken.emplace(std::make_pair(ask.target, ask.what == What::JointScale), ask.owner);
         if (!fresh) {
             ++g_refused;
             if (told.insert({(int)it->second, (int)ask.owner}).second)
@@ -100,7 +149,7 @@ void flush() {
                      owner_name(ask.owner), owner_name(it->second));
             continue;
         }
-        if (set_local_rotation().set_value(ask.joint, &ask.rotation)) ++g_written;
+        if (write(ask)) ++g_written;
     }
     g_asks.clear();
 
