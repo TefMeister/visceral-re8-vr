@@ -27,16 +27,21 @@
 //   leanfix      the body at a stop: measures the neck against the eyes as drawn; moves the body only when
 //                bodyplace.json says "lean": 1 (2026-11-26, RE8-092)
 //   rec          THE RECORDERS: Camera Jitter BeG0nE, Ghost Hand BeG0nE, the walk file (2026-11-26, RE8-091)
-// Not built yet (each comes with the first feature that needs it): the object pool (rule 4), the arm-solver
-// hook (rule 8), the recorders (Ghost Hand, the performance recorder).
+//   pool         THE OBJECT POOL: the only code that makes an object; made once, then only moved (2026-12-02)   rule 4
+//   ammo         the rounds of the gun in hand, Village's own model (2026-12-02)
+//   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
+//   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
+// Not built yet (each comes with the first feature that needs it): the arm-solver hook (rule 8), the performance
+// recorder.
 //
 // WHERE THINGS RUN, and nowhere else:
 //   UpdateBehavior, pre        read the bridge, refresh the player, the request gate, the parts' frame steps
 //   PrepareRendering, post     parts ask for joints, then the joint writer writes them
 //   LockScene, post            gamearms: the body's draw flag (after the loader's own hiding)
-// Nothing of ours runs at BeginRendering (rule 1). FOUR game functions are hooked: bodyturn.cpp's (the body's
-// direction), doors.cpp's (the walk-in open) and doorsounds.cpp's two (the door's sound call); the last three
-// only read a flag or their own argument and count (rule 8).
+// Nothing of ours runs at BeginRendering (rule 1). Game functions hooked: bodyturn.cpp's (the body's direction),
+// doors.cpp's (the walk-in open), doorsounds.cpp's two (the door's sound call), nodock.cpp's (praydog's dock) and
+// reload.cpp's (the game's own reload request); all but the first only read a flag or their own argument and
+// count (rule 8).
 #include "base.h"
 #include "bodyturn.h"
 #include "bridge.h"
@@ -59,6 +64,7 @@
 #include "sleephands.h"
 #include "spinestill.h"
 #include "switches.h"
+#include "wall.h"
 
 using namespace vr8;
 
@@ -100,9 +106,11 @@ void on_prepare_rendering() {
     if (!switches::off("doors")) doors::pose();
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
+    if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     jointwriter::flush();
+    if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them
     measure();
 }
 

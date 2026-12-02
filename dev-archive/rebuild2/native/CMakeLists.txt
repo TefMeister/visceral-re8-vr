@@ -20,6 +20,7 @@ add_library(visceral_re8 SHARED
     src/pool.cpp
     src/ammo.cpp
     src/reload.cpp
+    src/wall.cpp
     src/fingers.cpp
     src/carryarms.cpp
     src/gamearms.cpp
@@ -46,6 +47,13 @@ target_include_directories(mathtest PRIVATE include src)
 target_compile_definitions(mathtest PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)
     target_compile_options(mathtest PRIVATE /utf-8 /wd4267 /wd4189)
+endif()
+
+# the hand wall's SHIPPED sums (src/wallmath.h) against cases worked out by hand, no game (2026-12-02)
+add_executable(walltest EXCLUDE_FROM_ALL tests/walltest.cpp)
+target_include_directories(walltest PRIVATE src)
+if(MSVC)
+    target_compile_options(walltest PRIVATE /utf-8 /W4)
 endif()
 
 # the lean fix's SHIPPED sums (src/leanmath.h) run over the recorded lean lines of a kept log, no game

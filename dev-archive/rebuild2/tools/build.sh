@@ -35,6 +35,8 @@ for e in reframework_plugin_required_version reframework_plugin_initialize; do
 done
 # the maths check: the shipped base.cpp against sums built another way (native/tests/mathtest.cpp)
 cmake --build "$BUILD" --config Release --target mathtest >/dev/null 2>&1 && "$BUILD/Release/mathtest.exe" || { echo "MATHS CHECK FAILED"; exit 1; }
+# the hand wall's sums (RE8-104): the shipped src/wallmath.h against cases worked out by hand (native/tests/walltest.cpp)
+cmake --build "$BUILD" --config Release --target walltest >/dev/null 2>&1 && "$BUILD/Release/walltest.exe" || { echo "WALL TEST FAILED"; exit 1; }
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC
 if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/easetest.lua" | tail -1 || { echo "EASE TEST FAILED"; exit 1; }; else echo "ease test: skipped, no lua on this PC"; fi
 [ "${1:-}" = "--install" ] || exit 0

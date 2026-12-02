@@ -55,6 +55,8 @@ bool g_lg_was = false;
 Part g_hand_in = Part::NONE;                // the zone the real hand is in now (reload.h asks)
 bool g_take_now = false;
 bool g_spheres_file = false;                // spheres.txt is in the data folder
+std::string g_open_key;                     // the row open in the Grip Zones window (zones_open.json), "" = none
+std::filesystem::file_time_type g_open_time{};
 
 Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
@@ -123,6 +125,19 @@ void read_zones() {
     const float now = now_s();
     if (now - g_zone_checked < ZONES_CHECK_S) return;
     g_zone_checked = now;
+    {   // the row open in the Grip Zones window: its sphere shows
+        std::error_code eo;
+        const auto open_path = paths::data(L"zones_open.json");
+        const auto to = std::filesystem::last_write_time(open_path, eo);
+        json::Value o;
+        if (!eo && to != g_open_time && json::load_file(open_path, o) && o.kind == json::Value::OBJ) {
+            g_open_time = to;
+            const json::Value* k = o.get("key");
+            const std::string key = k != nullptr && k->kind == json::Value::STR ? k->s : std::string();
+            if (key != g_open_key) LOGI("%s leftgrip: the row open in the Grip Zones window: %s", TAG, key.empty() ? "none" : key.c_str());
+            g_open_key = key;
+        }
+    }
     std::error_code ec;
     const auto path = paths::data(L"zones.json");
     const auto t = std::filesystem::last_write_time(path, ec);
@@ -284,6 +299,16 @@ void write_state(int gun, const std::vector<Seen>& seen) {
         // the window's own row names (grip-zones-vr ZonesUi.cs): the slide / pump / bolt row is "part"
         only += std::string(only.empty() ? "" : ",") + "\"" + (z.part == Part::SLIDE ? "part" : part_name(z.part)) + "\"";
     }
+    // the well (reload.h): where a magazine goes in; its row in the window, the hand's distance from its middle
+    Vec3 well_c{}, hand{};
+    float well_r = 0.0f;
+    if (gun != 0 && reload::well(well_c, well_r)) {
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "%s{\"key\":\"well\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
+                      well_r * 100.0f, real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
+        zones += buf;
+        only += std::string(only.empty() ? "" : ",") + "\"well\"";
+    }
     const std::wstring path = paths::data(L"zones_state.json"), side = path + L".new";
     FILE* f = _wfopen(side.c_str(), L"wb");
     if (f == nullptr) return;
@@ -342,10 +367,13 @@ void pose() {
     write_state(gun_number(gun), seen);
     // THE SPHERES (Tefa 2026-12-01: "spheres please for Grip zone and holster zones"): each live zone of this gun as a
     // sphere riding the gun, from the pool (rule 4), while spheres_on()
-    if (spheres_on()) {
+    {
         int n = 0;
-        for (const auto& z : seen)
-            if (z.placed && z.zone.fitted && n < pool::ZONE_COUNT) pool::ball(pool::ZONE_FIRST + n++, z.centre, z.zone.r);
+        for (const auto& z : seen) {
+            if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
+            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) pool::ball(pool::ZONE_FIRST + n, z.centre, z.zone.r);
+            ++n;                                  // a zone keeps its own sphere whichever rows are open
+        }
     }
     const bool take = g_take_now && lg;
     g_take_now = false;
@@ -377,8 +405,25 @@ Part docked() { return g_docked; }
 Part hand_in() { return g_hand_in; }
 void take_now() { g_take_now = true; }
 void release(const char* why) { undock(why); }
+void find_hand_iks() { find_iks(ready::now()); }
 bool real_left_hand(Vec3& world) { return real_left(world); }
 bool room_to_world(const Vec3& room, Vec3& world) { return room_point(room, world); }
+bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
+    const auto& g = gun::now();
+    if (g.kind == nullptr) return false;
+    char num[16];
+    std::snprintf(num, sizeof num, "%d", gun_number(g.kind->id));
+    bool any = false;
+    for (const char* layer : {"default", (const char*)num}) {
+        const json::Value* zv = g_zone_file.get(layer);
+        zv = zv != nullptr ? zv->get(key) : nullptr;
+        if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
+        auto num_of = [&](const char* n, float& out) { if (const auto* x = zv->get(n); x != nullptr && x->kind == json::Value::NUM) { out = (float)x->n; any = true; } };
+        num_of("x", offset.x); num_of("y", offset.y); num_of("z", offset.z); num_of("r", radius_m);
+    }
+    return any && radius_m > 0.0f;
+}
+bool sphere_wanted(const char* window_key) { return spheres_on() || (!g_open_key.empty() && g_open_key == window_key); }
 bool spheres_on() {
     if (g_spheres_file) return true;
     const json::Value* v = g_zone_file.get("_visual");

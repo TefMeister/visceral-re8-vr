@@ -467,3 +467,18 @@ Full write-up: `modding-notes/2026-11-29c-the-slide-start-two-jumps-the-hold-and
   9 cm); a hold of 0.35 s and then an ease does (11 cm) `[verified-numerically 2026-11-29, tools/easetest.lua]`.
 - Built in b194, UNWORN: `visceral_re8_ease.lua` + the bridge's `event_ease` (reads and writes `CenterOffset` from the
   script `[compile-verified only]`), the camera glide through a scene's first 0.3 s.
+
+## What the A button calls on a door, the made-object rules, the hand wall's shapes (2026-12-02, no game running)
+
+- A door's interact, read off the exe with `tdb-read.py` `[inferred-static]`: `app.InteractDoor` has `Interact`
+  (`app.InteractBasic`), `Door`, `StartInteractDoor(user)`, `SetForceInteract(user)`, `IsNowInteractTextOrButtonDisp()`;
+  the interact system ends in `app.InteractBase.SuccessInteract(via.GameObject)`, which fires `OnSuccessInteract`.
+  `app.DoorBehavior.RequestStartInteractDoor` takes seven arguments (one a delegate). Whether `SuccessInteract` opens
+  the bolted village door is NOT known (b203 asks it; the log says).
+- `via.GameObject` has `get_Valid()`: the object pool asks it once a second to learn that a scene took its objects.
+  `via.render.Mesh`: `setMesh` / `getMesh` take and give `MeshResourceHolder`s, `set_Material` a
+  `MeshMaterialResourceHolder`; the plugin API makes a holder with `sdk()->resource->create_holder`.
+- The hand wall's shapes and why: `dev-archive/rebuild2/native/src/wallmath.h`. Over the recordings of 2026-12-01
+  `[measured, n=3 files]`: free hands overlap by up to 3.1 cm in 30 s of crossing them; docking the left hand on the
+  LEMI never brings a hand ball into the other forearm's tube (smallest gaps 2.9 and 1.0 cm).
+- Full write-up: `modding-notes/2026-12-02-b203-doors-a-path-the-pool-two-magazines-the-hand-wall.md`.

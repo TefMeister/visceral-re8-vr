@@ -26,9 +26,16 @@ Part docked();            // the part the left hand holds now (NONE = free)
 Part hand_in();           // the zone the real left hand is in right now, held or not (NONE = none)
 void take_now();          // dock on that zone at the next pose() as if LG had just been pressed (LG must be held)
 void release(const char* why);   // let go now; a fresh LG press takes hold again
+void find_hand_iks();     // looks the two hand IKs up now (wall.h needs them with no gun in the hand)
 bool real_left_hand(Vec3& world);                    // the left controller in the game world
 bool room_to_world(const Vec3& room, Vec3& world);   // a point of the bridge's room space in the game world
-bool spheres_on();        // the tuning spheres are wanted: zones.json "_visual" "show": true, or a file spheres.txt in the data folder
+bool spheres_on();        // ALL the tuning spheres are wanted: zones.json "_visual" "show": true, or a file spheres.txt in the data folder
+// one sphere is wanted: all are, or its row is the one open in the Grip Zones window (zones_open.json "key"; Tefa
+// 2026-10-30: "only the dropped down menu shows the spheres"). The window's row names: "part" (the slide), "slide-left",
+// "mag", "mag-hc", "grip", "well".
+bool sphere_wanted(const char* window_key);
+// a zone's numbers from zones.json for the gun in hand (its own over "default"): false when the file names none
+bool zone_numbers(const char* key, Vec3& offset, float& radius_m);
 MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
 MO* ik_right();
 

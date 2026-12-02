@@ -18,3 +18,8 @@ data/gripdata.txt reframework/data/visceral_re8/gripdata.txt
 # the grip zones (2026-12-01 23:xx): the Grip Zones window writes this one in the game folder, so it is only put in when
 # none is there. Seeded with Tefa's tuned b178 zones.json.
 data/zones.json reframework/data/visceral_re8/zones.json keep
+# 2026-12-02 (RE8-104, RE8-105): live tuning files, read again every 2 s in play; written over at each install (tuning that
+# should stay goes into the source copy). wall.txt: on, hand cm, forearm cm, palm cm, show. reload.txt: well cm (only when
+# zones.json names no well), pull-out cm, the pouch right / up / forward cm and its size cm.
+data/wall.txt reframework/data/visceral_re8/wall.txt
+data/reload.txt reframework/data/visceral_re8/reload.txt

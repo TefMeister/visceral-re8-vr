@@ -26,12 +26,15 @@ namespace vr8::reload {
 
 namespace {
 // ---- the named numbers -----------------------------------------------------------------------------------------
-constexpr float WELL_CM = 7.0f;            // a magazine in the hand this near its seat goes in (reload.txt, 1st number)
+constexpr float WELL_CM = 7.0f;            // a magazine in the hand this near its seat goes in (reload.txt, 1st number), used only
+                                           // when zones.json names no "well" for the gun. With one (Tefa's tuned b178 numbers: the
+                                           // LEMI's is 9 cm big, 12.5 cm under the seat: the bottom of the grip) the well is that
+                                           // zone, moved and sized in the Grip Zones window.
 constexpr float PULL_OUT_CM = 8.0f;        // a released magazine pulled this far from its seat is out (2nd number)
 constexpr float POUCH_CM[4] = {-20.0f, -62.0f, 2.0f, 15.0f};   // the pouch from the headset: right, up, forward; its size
                                            // (b178's left hip spot, RE2's numbers; reload.txt, 3rd to 6th number)
 constexpr float POUCH_LEAVE_K = 1.45f;     // inside until this many sizes away (no flicker at the edge)
-constexpr float ARM_EXTRA_M = 0.03f;       // a magazine that came out must get this far past the pull-out before the well takes it again
+constexpr float ARM_EXTRA_M = 0.03f;       // a magazine that came out must leave the well by this much before the well takes it again
 constexpr float INSERT_S = 0.25f;          // a magazine's way up into the gun
 constexpr float DWELL_S = 0.20f;           // after the spare went in by itself the hand stays under it this long
 constexpr float FALL_S = 0.8f;             // a dropped magazine is drawn falling this long, then it is gone
@@ -64,6 +67,9 @@ Vec3 g_fall_v{};
 // gripped, motion controller can end up way off from where the ingame hand is"): the docked hand stays where it was
 // drawn and moves only by how far the controller has moved since B, in the gun's own space. Without this the hand
 // would jump to the controller at B and the magazine would count as pulled out at once.
+Vec3 g_well_c{};                 // the well's middle in the world, this frame
+float g_well_r = 0.0f;
+bool g_well_ok = false;
 bool g_pull_ok = false;
 Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
@@ -298,6 +304,16 @@ void seat_rounds(bool fresh, int own_rounds) {
     });
 }
 
+// the well: zones.json's "well" for this gun (an offset in the gun's own axes from the magazine's seat, and a size),
+// else reload.txt's size around the seat itself
+void place_well(const Pose& gun_pose, const Pose& seat) {
+    Vec3 off{0, 0, 0};
+    float r = 0.0f;
+    if (leftgrip::zone_numbers("well", off, r)) { g_well_c = seat.p + rotate(gun_pose.q, off); g_well_r = r; }
+    else { g_well_c = seat.p; g_well_r = g_well_m; }
+    g_well_ok = true;
+}
+
 Pose default_hold() { return {{DEFAULT_HOLD[0], DEFAULT_HOLD[1], DEFAULT_HOLD[2]}, from_ypr(DEFAULT_HOLD[3], DEFAULT_HOLD[4], DEFAULT_HOLD[5])}; }
 const Pose& hold() { static Pose d = default_hold(); return g_hold_ok ? g_hold : d; }
 Pose spare_off() { return {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}; }
@@ -379,6 +395,12 @@ void capture_rest(const Pose& gun_pose) {
 } // namespace
 
 bool mag_seated() { return g_st == St::SEATED || !managed(); }
+bool well(Vec3& centre_world, float& radius_m) {
+    if (!managed() || !g_well_ok) return false;
+    centre_world = g_well_c;
+    radius_m = g_well_r;
+    return true;
+}
 int state_code() { return (managed() ? (int)g_st : 0) + (g_extra == Extra::SPARE ? 10 : g_extra == Extra::OLD ? 20 : 0); }
 
 void frame() {
@@ -435,7 +457,10 @@ void frame() {
     Pose pulled{};
     const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
     const Pose in_hand = have_pulled ? mul(pulled, hold()) : have_hand ? mul(hand, hold()) : seat;   // where a magazine in the hand is
-    const float d_well = dist(in_hand.p, seat.p);
+    place_well(gun_pose, seat);
+    const float d_seat = dist(in_hand.p, seat.p);                    // how far a released magazine has been pulled
+    const float d_well = dist(in_hand.p, g_well_c);                  // how far a magazine in the hand is from the well's middle
+    const bool in_well = d_well < g_well_r;
     const bool can_grab = lg_pressed && g_in_pouch && docked == leftgrip::Part::NONE;
 
     switch (g_st) {
@@ -474,7 +499,7 @@ void frame() {
         break;
     case St::PULLED:
         if (!lg) {
-            if (d_well < g_pull_m) {
+            if (d_seat < g_pull_m) {
                 seat_rounds(false, g_mag_rounds);
                 g_mag_rounds = 0;
                 g_restore = RESTORE_FRAMES;
@@ -486,7 +511,7 @@ void frame() {
                 g_mag_rounds = 0;
                 set_state(St::FALLING, "let go: it drops");
             }
-        } else if (d_well > g_pull_m) {
+        } else if (d_seat > g_pull_m) {
             if (g_extra == Extra::SPARE) {
                 // THE SWAP: the spare goes in by itself, the one that came out stays in the palm
                 g_insert_from = rel(gun_pose, mul(in_hand, spare_off()));
@@ -502,14 +527,14 @@ void frame() {
         }
         break;
     case St::IN_HAND:
-        if (!g_armed && d_well > g_pull_m + ARM_EXTRA_M) g_armed = true;
+        if (!g_armed && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;
         if (!lg) {
             g_fall_from = in_hand;
             g_fall_v = Vec3{0, 0, 0};
             if (g_same) g_kept += g_mag_rounds;
             g_mag_rounds = 0;
             set_state(St::FALLING, "left grip let go: it drops");
-        } else if (g_armed && d_well < g_well_m) {
+        } else if (g_armed && in_well) {
             g_insert_from = rel(gun_pose, in_hand);
             g_auto = false;
             set_state(St::INSERT, "at the well: it goes in");
@@ -527,7 +552,7 @@ void frame() {
             g_armed = true;
             g_mag_rounds = 0;
             set_state(St::IN_HAND, "LG at the pouch: a fresh magazine in the left hand");
-        } else if (g_extra == Extra::OLD && lg && d_well < g_well_m) {
+        } else if (g_extra == Extra::OLD && lg && in_well) {
             // the gun has none and the old one is in the palm: it goes back in with its own rounds
             g_insert_from = rel(gun_pose, in_hand);
             g_mag_rounds = g_extra_rounds;
@@ -589,8 +614,8 @@ void pose() {
         }
         // after the spare went in by itself the hand stays under it for a moment
         if (now < g_dwell_until) {
-            ask_hand(mul(seat, inverse(hold())));
-            palm = seat;
+            palm = mul(seat, inverse(spare_off()));   // as at the end of its way in: the new one in the second place
+            ask_hand(mul(palm, inverse(hold())));
         }
         break;
     case St::PULLED:
@@ -635,11 +660,10 @@ void pose() {
         else pool::mag_copy(g_extra_fall.p + Vec3{0, -0.5f * GRAVITY * t * t, 0}, g_extra_fall.q, g_extra_fall_rounds);
     }
     // the tuning spheres: the pouch and the well
-    if (leftgrip::spheres_on()) {
-        Vec3 spot{}, world{};
-        if (pouch_room(spot) && leftgrip::room_to_world(spot, world)) pool::ball(pool::POUCH, world, g_pouch[3]);
-        pool::ball(pool::WELL, seat.p, g_well_m);
-    }
+    Vec3 spot{}, world{};
+    if (leftgrip::sphere_wanted("pouch") && pouch_room(spot) && leftgrip::room_to_world(spot, world)) pool::ball(pool::POUCH, world, g_pouch[3]);
+    place_well(gun_pose, seat);
+    if (leftgrip::sphere_wanted("well")) pool::ball(pool::WELL, g_well_c, g_well_r);
 }
 
 } // namespace vr8::reload
