@@ -86,7 +86,7 @@ Build **b206** (builds store: `Enhanced VR Presence/v0.1.0-b206`), installed. Ke
   "pressed", so the dock takes it for one moment before the take releases it ("LG took the mag ..." then "let go").
   Harmless; to be tidied when moves get their own start pose.
 
-## 4. The bare window (`dev-archive/enhanced-vr-presence/`, C#, the family's compiler and look)
+## 4. The bare window (its own private repo `TefMeister/enhanced-vr-presence` since 2026-12-05 late, Tefa's yes to the name; until then `dev-archive/enhanced-vr-presence/` here; C#, the family's compiler and look)
 
 - `build.bat` -> `dist\EnhancedVRPresence.exe`; `--selftest <folder>` (12 checks, a stand-in folder); `--quiet` opens
   without taking the keyboard. `kit\Json.cs` and `kit\Skin.cs` are copies from hand-poser-vr's kit. The five poser
