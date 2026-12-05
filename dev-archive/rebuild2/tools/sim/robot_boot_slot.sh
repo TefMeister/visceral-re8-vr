@@ -5,7 +5,7 @@
 # must not be running already (it starts a second copy otherwise: seen 2026-12-05).
 S="$(cd "$(dirname "$0")" && pwd)"; G="/c/Steam/steamapps/common/Resident Evil Village BIOHAZARD VILLAGE"; SLOT="${1:-1}"
 nap() { python -c "import time; time.sleep($1)"; }
-flick() { python "$S/puppet.py" set lstick=0,$1 >/dev/null; nap 0.05; python "$S/puppet.py" set lstick=0,0 >/dev/null; nap 2; }
+flick() { python "$S/puppet.py" set lstick=0,$1 >/dev/null; nap 0.03; python "$S/puppet.py" set lstick=0,0 >/dev/null; nap 2; }
 if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is already running"; exit 2; fi
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
 powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
