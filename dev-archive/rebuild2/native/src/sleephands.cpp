@@ -4,6 +4,7 @@
 #include "base.h"
 #include "bridge.h"
 #include "jointwriter.h"
+#include "puppet.h"
 #include "ready.h"
 
 namespace vr8::sleephands {
@@ -78,6 +79,7 @@ void pose() {
         const Side side = (Side)s;
         if (!find_joints(side, player.transform)) continue;
         auto& arm = g_arm[side];
+        if (side == LEFT && puppet::on()) { set_holding(side, false); continue; }   // 2026-12-05: the app's hand, asleep or not
         if (!bridge::flag(ASLEEP_SLOT[side])) {
             Quat now[ARM_JOINTS];
             bool ok = true;

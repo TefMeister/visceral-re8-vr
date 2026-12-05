@@ -3,3 +3,10 @@ dev-archive/native/tools/sim/keep.stop
 
 # drive.sh writes the running game's process number here (2026-11-08)
 dev-archive/native/tools/sim/pid.txt
+
+# the test bench of Enhanced VR Presence writes these while it runs (2026-12-05)
+dev-archive/rebuild2/tools/sim/evp_cmd.json
+dev-archive/rebuild2/tools/sim/evp_map.json
+dev-archive/rebuild2/tools/sim/puppet_cmd.json
+dev-archive/enhanced-vr-presence/build/
+dev-archive/enhanced-vr-presence/dist/

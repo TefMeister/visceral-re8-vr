@@ -31,6 +31,7 @@
 //   ammo         the rounds of the gun in hand, Village's own model (2026-12-02)
 //   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
+//   puppet       the left hand on a move's pose while the desktop app says so; the fly switch (2026-12-05, RE8-107)
 // Not built yet (each comes with the first feature that needs it): the arm-solver hook (rule 8), the performance
 // recorder.
 //
@@ -57,6 +58,7 @@
 #include "leftgrip.h"
 #include "nodock.h"
 #include "pool.h"
+#include "puppet.h"
 #include "reload.h"
 #include "leanrec.h"
 #include "ready.h"
@@ -78,6 +80,7 @@ void on_update() {
     ready::refresh();
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
     if (switches::off("frame")) return;
+    if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
     if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
@@ -104,6 +107,7 @@ void on_prepare_rendering() {
     if (!switches::off("sleephands")) sleephands::pose();
     if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
     if (!switches::off("doors")) doors::pose();
+    if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
@@ -111,6 +115,7 @@ void on_prepare_rendering() {
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     jointwriter::flush();
     if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them
+    if (!switches::off("puppet")) puppet::after_flush();   // the state file for the app
     measure();
 }
 

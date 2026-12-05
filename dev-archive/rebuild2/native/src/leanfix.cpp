@@ -1,5 +1,6 @@
 // leanfix.cpp -- see leanfix.h
 #include "leanfix.h"
+#include "puppet.h"
 
 #include "base.h"
 #include "bridge.h"
@@ -42,6 +43,9 @@ void pose() {
     const bool in_play = player.transform != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE) &&
                          bridge::flag(bridge::S_TURN_OK);
     if (player.transform == nullptr || !bridge::live()) { bridge::write(bridge::S_LEAN, 0.0f); return; }
+    // 2026-12-05 (puppet.h): THE FLY SWITCH. The camera is away, flying: the neck against it says nothing about a
+    // lean (first flight: 40 cm asked, the body dragged after the camera). What was asked is held, nothing is learned.
+    if (puppet::fly()) { bridge::write(bridge::S_LEAN, g_state.ask_m); return; }
     if (!g_looked) {
         g_looked = true;
         g_neck = jointwriter::joint_by_name(player.transform, L"Neck_0");

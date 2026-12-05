@@ -9,6 +9,7 @@
 #include "leftgrip.h"
 #include "paths.h"
 #include "pool.h"
+#include "puppet.h"
 #include "ready.h"
 #include "reload.h"
 #include "wallmath.h"
@@ -165,6 +166,7 @@ void pose() {
     else if (bridge::flag(bridge::S_LEFT_ASLEEP) || bridge::flag(bridge::S_RIGHT_ASLEEP)) g_stand_down = "asleep";
     else if (leftgrip::docked() != leftgrip::Part::NONE) g_stand_down = "docked";
     else if (!reload::mag_seated()) g_stand_down = "magazine";
+    else if (puppet::on()) g_stand_down = "puppet";   // 2026-12-05: the app places the left hand (puppet.h)
     Vec3 push[2] = {v(g_out.push[0]), v(g_out.push[1])};
     if (g_stand_down[0] != 0) push[0] = push[1] = Vec3{0, 0, 0};
     for (int i = 0; i < 2; ++i) {

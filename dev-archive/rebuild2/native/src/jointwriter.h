@@ -29,6 +29,7 @@ enum class Owner : int {
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
     Reload,              // reload.cpp: the magazine's joints; the left hand while it seats a magazine (2026-12-02)
     LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
+    Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
     Wall,                // wall.cpp: a hand held out of the other hand and the other forearm (2026-12-02, RE8-104)
     Pool,                // pool.cpp: the pool's own objects (spheres, the second magazine) (2026-12-02)
     Count,

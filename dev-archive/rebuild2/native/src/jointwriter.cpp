@@ -70,6 +70,7 @@ const char* owner_name(Owner owner) {
     case Owner::DoorLeaf: return "door-leaf";
     case Owner::Reload: return "reload";
     case Owner::LeftGrip: return "left-grip";
+    case Owner::Puppet: return "puppet";
     case Owner::Wall: return "wall";
     case Owner::Pool: return "pool";
     default: return "?";

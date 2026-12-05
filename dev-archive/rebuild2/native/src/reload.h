@@ -45,6 +45,15 @@ bool well(Vec3& centre_world, float& radius_m);   // where a magazine goes in, f
 // while a magazine is in the left hand: how far IT is from the well's middle, metres (what the well goes by; the hand
 // itself is a hand's width away from the magazine it holds); -1 = no magazine in the hand
 float well_dist();
+// 2026-12-05 (puppet.h, RE8-107): a move on the app's slider.
+//   mag_hand_target: where the left hand IK's target must be for the hand to hold this gun's magazine `off` metres from
+//                    its seat (the gun's own axes), by the hand's own hold of it; false = no such gun in hand
+//   puppet_take:     the seated magazine is in the puppet hand now (the same state as after a pull-out); while it is,
+//                    the well's own last bit is off: the slider is the way in
+//   puppet_seat:     it is seated again with its own rounds (also called when the puppet hand goes away)
+bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q);
+void puppet_take();
+void puppet_seat(const char* why);
 int state_code();      // for the walk file: 0 seated, 1 released, 2 in the hand, 3 falling, 4 out, 5 going in; +10 a spare, +20 the old one in the palm
 
 } // namespace vr8::reload

@@ -76,6 +76,12 @@ re.on_frame(function()
     if pos == nil then return end
     local using = safe(function() return vrmod:is_using_controllers() end)
 
+    -- 2026-12-05 (RE8-107, native/src/puppet.h): THE FLY SWITCH. The desktop app flies the simulator's head as a
+    -- camera: a flying head is no recenter and no "headset worn", so nothing is set while it flies (first seen the
+    -- same day: a 50 cm flight was taken for a system recenter and the view snapped back).
+    local vb = rawget(_G, "__visceral_re8_bridge")
+    if vb ~= nil and vb.fly ~= nil and safe(vb.fly) == true then prev_pos = pos last_pos = pos since = nil return end
+
     if prev_pos ~= nil then
         local jump = (pos - prev_pos):length()
         if jump > JUMP_M then set_now(string.format("the headset jumped %.2f m in one frame", jump)) end

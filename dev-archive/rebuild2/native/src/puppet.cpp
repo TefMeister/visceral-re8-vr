@@ -1,0 +1,336 @@
+// puppet.cpp -- see puppet.h
+#define _CRT_SECURE_NO_WARNINGS   // the state and learned files use plain C file calls (as leftgrip.cpp does)
+#include "puppet.h"
+
+#include "bridge.h"
+#include "gun.h"
+#include "json_mini.h"
+#include "jointwriter.h"
+#include "leftgrip.h"
+#include "paths.h"
+#include "ready.h"
+#include "reload.h"
+#include "switches.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include <windows.h>
+
+namespace vr8::puppet {
+
+namespace {
+// ---- the named numbers ------------------------------------------------------------------------------------------
+constexpr float LOOK_S = 0.05f;            // how often evp.json is looked at
+constexpr float STALE_S = 2.0f;            // the app has not rewritten it for this long: it is gone, everything off
+constexpr float TRACKS_S = 0.33f;          // tracks.json: read again within a third of a second of a change
+constexpr float STATE_S = 0.25f;           // evp_state.json, four times a second
+constexpr float C2T_MAX_M = 0.30f;         // a controller further than this from its hand's target is not believed
+constexpr float C2T_SAVE_M = 0.005f;       // the kept offset is written again when it moved by this much
+constexpr int DEFAULT_STEPS = 60;
+
+struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
+struct Said {                              // evp.json as last read
+    bool puppet = false, fly = false, lg = false, have_pose = false;
+    std::string move, cmd;
+    float step = 0.0f;
+    int cmd_seq = -1;
+    Pose pose;
+};
+struct Track { int steps = DEFAULT_STEPS; Vec3 start{}, end{}; bool ok = false; };
+
+Said g_said;
+bool g_fresh = false;                      // the file is younger than STALE_S
+std::filesystem::file_time_type g_said_time{}, g_tracks_time{};
+float g_looked = -1000.0f, g_tracks_looked = -1000.0f, g_state_at = -1000.0f;
+json::Value g_tracks;
+int g_done_seq = -1;
+bool g_seq_known = false;
+bool g_on = false, g_fly = false;
+Pose g_asked;                              // the target asked for at this frame's pose()
+bool g_asked_ok = false;
+Vec3 g_c2t{0, 0, 0};                       // the controller in its hand target's frame (measured while puppet is off)
+bool g_c2t_ok = false, g_c2t_read = false;
+Vec3 g_c2t_saved{1000, 0, 0};
+MO* g_hand[4]{};                           // L_Hand, R_Hand, L_Shoulder, Neck_0
+unsigned g_player_generation = ~0u;
+bool g_no_track_told = false;
+
+Quat qmul(Quat a, Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+Quat qnorm(Quat q) {
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : Quat{0, 0, 0, 1};
+}
+Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
+Pose mul(const Pose& a, const Pose& b) { return {a.p + rotate(a.q, b.p), qnorm(qmul(a.q, b.q))}; }
+Pose inverse(const Pose& a) { const Quat i = conjugate(a.q); return {scaled(rotate(i, a.p), -1.0f), i}; }
+Pose rel(const Pose& parent, const Pose& child) { return mul(inverse(parent), child); }
+bool finite(const Pose& a) { return std::isfinite(a.p.x) && std::isfinite(a.p.y) && std::isfinite(a.p.z) && std::isfinite(a.q.w) && std::isfinite(a.q.x); }
+
+Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
+Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
+Call& joint_position() { static Call c("via.Joint", "get_Position", 0); return c; }
+Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
+
+bool tf_world(MO* tf, Pose& out) {
+    if (tf == nullptr || !tf_position().value(tf, &out.p, sizeof out.p) || !tf_rotation().value(tf, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return finite(out);
+}
+bool joint_world(MO* j, Pose& out) {
+    if (j == nullptr || !joint_position().value(j, &out.p, sizeof out.p) || !joint_rotation().value(j, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return finite(out);
+}
+bool gun_world(Pose& out) { return tf_world(gun::now().transform, out); }
+
+float num(const json::Value* v, float dflt) { return v != nullptr && v->kind == json::Value::NUM && std::isfinite(v->n) ? (float)v->n : dflt; }
+bool truth(const json::Value* v) { return v != nullptr && ((v->kind == json::Value::BOOL && v->b) || (v->kind == json::Value::NUM && v->n > 0.5)); }
+std::string text(const json::Value* v) { return v != nullptr && v->kind == json::Value::STR ? v->s : std::string(); }
+bool floats(const json::Value* v, float* out, size_t n) {
+    if (v == nullptr || v->kind != json::Value::ARR || v->arr.size() < n) return false;
+    for (size_t i = 0; i < n; ++i) {
+        if (v->arr[i].kind != json::Value::NUM || !std::isfinite(v->arr[i].n)) return false;
+        out[i] = (float)v->arr[i].n;
+    }
+    return true;
+}
+
+// evp.json: read when it changed; its AGE decides whether the app is there at all
+void read_said(float now) {
+    if (now - g_looked < LOOK_S) return;
+    g_looked = now;
+    std::error_code ec;
+    const auto path = paths::data(L"evp.json");
+    const auto t = std::filesystem::last_write_time(path, ec);
+    if (ec) { g_fresh = false; return; }
+    const float age = std::chrono::duration<float>(std::filesystem::file_time_type::clock::now() - t).count();
+    g_fresh = age < STALE_S && age > -60.0f;
+    if (t == g_said_time) return;
+    json::Value v;
+    if (!json::load_file(path, v) || v.kind != json::Value::OBJ) return;   // caught mid-write: the next look gets it
+    g_said_time = t;
+    Said s;
+    s.puppet = truth(v.get("puppet"));
+    s.fly = truth(v.get("fly"));
+    s.lg = truth(v.get("lg"));
+    s.move = text(v.get("move"));
+    s.cmd = text(v.get("cmd"));
+    s.step = num(v.get("step"), 0.0f);
+    s.cmd_seq = (int)num(v.get("cmd_seq"), -1.0f);
+    float f[7];
+    if (floats(v.get("pose"), f, 7)) { s.pose = {{f[0], f[1], f[2]}, qnorm({f[3], f[4], f[5], f[6]})}; s.have_pose = true; }
+    g_said = s;
+}
+
+int gun_number() {
+    const auto& g = gun::now();
+    if (g.kind == nullptr) return 0;
+    const std::string id = g.kind->id;
+    return id.size() > 2 && id[0] == 'r' && id[1] == 'i' ? std::atoi(id.c_str() + 2) : 0;
+}
+
+// tracks.json: { "3046": { "mag-insert": { "steps": 60, "start": [x, y, z], "end": [x, y, z] } } }: where the
+// carried part is on the move's first and last frame, metres from its seat in the gun's own axes. Written by the app.
+Track track_of(const std::string& move) {
+    const float now = now_s();
+    if (now - g_tracks_looked >= TRACKS_S) {
+        g_tracks_looked = now;
+        std::error_code ec;
+        const auto path = paths::data(L"tracks.json");
+        const auto t = std::filesystem::last_write_time(path, ec);
+        json::Value v;
+        if (!ec && t != g_tracks_time && json::load_file(path, v) && v.kind == json::Value::OBJ) {
+            g_tracks_time = t;
+            g_tracks = std::move(v);
+            g_no_track_told = false;
+            LOGI("%s puppet: tracks.json read (%zu gun(s))", TAG, g_tracks.obj.size());
+        }
+    }
+    Track tr;
+    char n[16];
+    std::snprintf(n, sizeof n, "%d", gun_number());
+    const json::Value* gun = g_tracks.get(n);
+    const json::Value* m = gun != nullptr ? gun->get(move) : nullptr;
+    if (m == nullptr || m->kind != json::Value::OBJ) return tr;
+    float a[3], b[3];
+    if (!floats(m->get("start"), a, 3) || !floats(m->get("end"), b, 3)) return tr;
+    tr.steps = std::clamp((int)num(m->get("steps"), (float)DEFAULT_STEPS), 1, 600);
+    tr.start = {a[0], a[1], a[2]};
+    tr.end = {b[0], b[1], b[2]};
+    tr.ok = true;
+    return tr;
+}
+
+// the left hand IK's target in the world for what the app says now
+bool target_now(Pose& out) {
+    if (!g_on) return false;
+    Pose gun{};
+    if (!gun_world(gun)) return false;
+    if (g_said.have_pose) { out = mul(gun, g_said.pose); return finite(out); }
+    if (g_said.move.empty()) return false;
+    const Track tr = track_of(g_said.move);
+    if (!tr.ok) {
+        if (!g_no_track_told) { g_no_track_told = true; LOGW("%s puppet: tracks.json has no move \"%s\" for gun %d: the hand stays the controller's", TAG, g_said.move.c_str(), gun_number()); }
+        return false;
+    }
+    const float k = std::clamp(g_said.step / (float)tr.steps, 0.0f, 1.0f);
+    const Vec3 off = tr.start + scaled(tr.end - tr.start, k);
+    return reload::mag_hand_target(off, out.p, out.q) && finite(out);
+}
+
+// the controller against its own hand's target, kept from when puppet is off: a puppet hand's "controller" is the
+// target moved by this (the zones go by the controller, 7 cm from the drawn hand, measured 2026-12-01)
+void read_c2t() {
+    if (g_c2t_read) return;
+    g_c2t_read = true;
+    std::ifstream f(paths::data(L"puppet-learned.txt"));
+    std::string what;
+    Vec3 v{};
+    if (f >> what >> v.x >> v.y >> v.z && what == "c2t" && std::isfinite(v.x) && length(v) < C2T_MAX_M) { g_c2t = v; g_c2t_ok = true; g_c2t_saved = v; }
+}
+void measure_c2t() {
+    if (bridge::flag(bridge::S_LEFT_ASLEEP) || !ready::now().hands_are_players) return;
+    Pose t{};
+    Vec3 c{};
+    if (!leftgrip::ik_target_left(t.p, t.q) || !leftgrip::controller_left(c)) return;
+    const Vec3 v = rotate(conjugate(t.q), c - t.p);
+    if (!std::isfinite(v.x) || length(v) > C2T_MAX_M) return;
+    if (!g_c2t_ok) LOGI("%s puppet: the left controller sits %.3f %.3f %.3f from its hand's target (in the target's own axes)", TAG, v.x, v.y, v.z);
+    g_c2t = v;
+    g_c2t_ok = true;
+    if (length(v - g_c2t_saved) > C2T_SAVE_M) {
+        g_c2t_saved = v;
+        FILE* f = _wfopen(paths::data(L"puppet-learned.txt").c_str(), L"w");
+        if (f != nullptr) { std::fprintf(f, "c2t %.5f %.5f %.5f\n", v.x, v.y, v.z); std::fclose(f); }
+    }
+}
+
+void write_state() {
+    const float now = now_s();
+    if (now - g_state_at < STATE_S) return;
+    g_state_at = now;
+    const auto& player = ready::now();
+    if (player.generation != g_player_generation) { g_player_generation = player.generation; g_hand[0] = g_hand[1] = g_hand[2] = g_hand[3] = nullptr; }
+    if (player.transform != nullptr) {
+        if (g_hand[0] == nullptr) g_hand[0] = jointwriter::joint_by_name(player.transform, L"L_Hand");
+        if (g_hand[1] == nullptr) g_hand[1] = jointwriter::joint_by_name(player.transform, L"R_Hand");
+        if (g_hand[2] == nullptr) g_hand[2] = jointwriter::joint_by_name(player.transform, L"L_Shoulder");
+        if (g_hand[3] == nullptr) g_hand[3] = jointwriter::joint_by_name(player.transform, L"Neck_0");
+    }
+    std::string out;
+    char buf[320];
+    auto add_pose = [&](const char* key, bool ok, const Pose& p) {
+        if (ok) std::snprintf(buf, sizeof buf, ",\"%s\":[%.5f,%.5f,%.5f,%.6f,%.6f,%.6f,%.6f]", key, p.p.x, p.p.y, p.p.z, p.q.x, p.q.y, p.q.z, p.q.w);
+        else std::snprintf(buf, sizeof buf, ",\"%s\":null", key);
+        out += buf;
+    };
+    const Track tr = g_said.move.empty() ? Track{} : track_of(g_said.move);
+    std::snprintf(buf, sizeof buf, "{\"gun\":%d,\"puppet\":%s,\"fly\":%s,\"app\":%s,\"hands\":%s,\"move\":\"%s\",\"step\":%.2f,\"steps\":%d,\"mag\":%d,\"dock\":%d,\"lg\":%s",
+                  gun_number(), g_on ? "true" : "false", g_fly ? "true" : "false", g_fresh ? "true" : "false",
+                  player.hands_are_players ? "true" : "false", g_on ? g_said.move.c_str() : "", g_said.step, tr.ok ? tr.steps : 0,
+                  reload::state_code(), (int)leftgrip::docked(), leftgrip::grip_held() ? "true" : "false");
+    out += buf;
+    Pose gun{}, lh{}, rh{}, body{}, cam{}, mag{}, lt{};
+    const bool have_gun = gun_world(gun);
+    const bool have_lt = leftgrip::ik_target_left(lt.p, lt.q);     // as it stands after the joint writer: what was drawn
+    add_pose("gun_w", have_gun, gun);
+    add_pose("lhand_w", joint_world(g_hand[0], lh), lh);
+    add_pose("rhand_w", joint_world(g_hand[1], rh), rh);
+    add_pose("mag_w", joint_world(gun::now().magazine, mag), mag);
+    Pose sh{}, neck{};
+    add_pose("lshoulder_w", joint_world(g_hand[2], sh), sh);
+    add_pose("neck_w", joint_world(g_hand[3], neck), neck);
+    std::snprintf(buf, sizeof buf, ",\"hmd_room\":[%.4f,%.4f,%.4f,%.6f,%.6f,%.6f,%.6f]", bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1),
+                  bridge::read_at(bridge::S_HMD_AT, 2), bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1),
+                  bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3));
+    out += buf;
+    add_pose("body_w", tf_world(player.transform, body), body);
+    add_pose("cam_w", tf_world(ready::camera_transform(), cam), cam);
+    add_pose("ltarget_w", have_lt, lt);
+    add_pose("ltarget_gun", have_gun && have_lt, have_gun && have_lt ? rel(gun, lt) : Pose{});
+    std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
+    out += buf;
+    const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
+    FILE* f = _wfopen(side.c_str(), L"wb");
+    if (f == nullptr) return;
+    std::fwrite(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    MoveFileExW(side.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+} // namespace
+
+bool on() { return g_on; }
+bool lg() { return g_on && g_said.lg; }
+bool fly() { return g_fly; }
+
+bool left_target(Vec3& p, Quat& q) {
+    Pose t{};
+    if (!target_now(t)) return false;
+    p = t.p;
+    q = t.q;
+    return true;
+}
+
+bool left_controller(Vec3& world) {
+    Pose t{};
+    if (!target_now(t)) return false;
+    world = t.p + rotate(t.q, g_c2t);
+    return std::isfinite(world.x);
+}
+
+void frame() {
+    const float now = now_s();
+    read_c2t();
+    read_said(now);
+    const auto& g = gun::now();
+    const bool was = g_on;
+    // on: the app is there and says so, a gun the reload knows is in hand, the hands are the player's, and there is
+    // a pose to put the hand on
+    g_on = g_fresh && g_said.puppet && g.transform != nullptr && g.kind != nullptr && ready::now().hands_are_players &&
+           (g_said.have_pose || !g_said.move.empty());
+    g_fly = g_fresh && g_said.fly;
+    bridge::write(bridge::S_FLY, g_fly ? 1.0f : 0.0f);
+    if (g_on != was) {
+        if (g_on) LOGI("%s puppet: ON: the left hand is the app's (%s%s)", TAG, g_said.have_pose ? "a given pose" : "the move ", g_said.have_pose ? "" : g_said.move.c_str());
+        else {
+            LOGI("%s puppet: off: the left hand is the controller's again (%s)", TAG, !g_fresh ? "the app is gone" : !g_said.puppet ? "the app said so" : "no gun, or the hands are not the player's");
+            reload::puppet_seat("the puppet hand is gone");
+        }
+    }
+    static bool fly_was = false;
+    if (g_fly != fly_was) { fly_was = g_fly; LOGI("%s puppet: the fly switch is %s", TAG, g_fly ? "ON: the head does not move the body" : "off"); }
+    // the app's commands: once per new number, never one left in a file from before this look
+    if (!g_fresh) { g_seq_known = false; return; }
+    if (!g_seq_known) { g_seq_known = true; g_done_seq = g_said.cmd_seq; }   // the app just appeared: what its file already holds is old
+    if (g_said.cmd_seq != g_done_seq && !g_said.cmd.empty()) {
+        g_done_seq = g_said.cmd_seq;
+        if (!g_on) LOGI("%s puppet: the app asked \"%s\" but puppet is not on: nothing done", TAG, g_said.cmd.c_str());
+        else if (g_said.cmd == "take") reload::puppet_take();
+        else if (g_said.cmd == "letgo") reload::puppet_seat("the app let go");
+    }
+}
+
+void pose() {
+    g_asked_ok = false;
+    if (!g_on) { measure_c2t(); return; }
+    Pose t{};
+    if (!target_now(t)) return;
+    g_asked = t;
+    g_asked_ok = true;
+    leftgrip::find_hand_iks();
+    jointwriter::ask_hand_target(jointwriter::Owner::Puppet, leftgrip::ik_left(), t.p, t.q);
+}
+
+void after_flush() { write_state(); }
+
+} // namespace vr8::puppet

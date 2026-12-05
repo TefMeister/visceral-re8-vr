@@ -54,6 +54,17 @@ arr:add_ref()
 local function w(slot, v) arr:write_float(ARRAY_DATA_AT + slot * 4, v or 0.0) end
 local function wb(slot, b) w(slot, b and 1.0 or 0.0) end
 
+-- THE FLY SWITCH (2026-12-05, RE8-107 step 1; native/src/puppet.h). The desktop app flies the simulator's head as a
+-- camera; while the plugin's slot says so the head must not move the body. Three places below hold what they had
+-- when it went on: the room step (nothing walks after the head), the body's place (it sits under the head as it
+-- was) and the head's direction for the body turn. The hands need nothing: they live in the room.
+local S_FLY = 59
+local fly_cam, fly_rot, fly_hmd_yaw = nil, nil, nil
+local function fly()
+    local v = arr:read_float(ARRAY_DATA_AT + S_FLY * 4)
+    return v ~= nil and v > 0.5
+end
+
 math.randomseed(os.time())
 local sentinel = math.random(100000, 9999999)   -- a whole number a float holds exactly
 for i = 0, S_COUNT - 1 do w(i, 0.0) end
@@ -300,6 +311,12 @@ local function body_place()
     if player_tf == nil or camera == nil then place_at = nil return end
     local cam_tf = camera:call("get_GameObject"):call("get_Transform")
     local cam, rot, base = cam_tf:call("get_Position"), cam_tf:call("get_Rotation"), player_tf:call("get_Position")
+    -- the fly switch: the head as it was when the switch went on (the camera is away, flying)
+    if fly() then
+        if fly_cam ~= nil then cam, rot = fly_cam, fly_rot end
+    else
+        fly_cam, fly_rot = cam, rot
+    end
     local now = os.clock()
     local dt = place_t and math.min(0.1, math.max(0.0005, now - place_t)) or 0.011
     place_t = now
@@ -838,8 +855,16 @@ function B.camera_step(player_camera)
     local c = solver and (solver:get_field("CurrentController") or solver:get_field("<CurrentController>k__BackingField"))
     if c == nil then wb(S_TURN_OK, false) return end
     local head = yaw_of(c:get_field("<Rotation>k__BackingField"))
+    local hmd_yaw = yaw_of(vrmod:get_rotation(0):to_quat())
+    local base_yaw = head - hmd_yaw
+    -- the fly switch: the body turn is told the head still looks where it looked when the switch went on
+    if fly() then
+        if fly_hmd_yaw ~= nil then head = base_yaw + fly_hmd_yaw end
+    else
+        fly_hmd_yaw = hmd_yaw
+    end
     w(S_HEAD_YAW, head)
-    w(S_BASE_YAW, head - yaw_of(vrmod:get_rotation(0):to_quat()))
+    w(S_BASE_YAW, base_yaw)
     turn_stamp = (turn_stamp + 1) % 1000000
     w(S_TURN_STAMP, turn_stamp)
     wb(S_TURN_OK, true)
@@ -889,8 +914,12 @@ local step_last = nil
 local step_count = 0
 local step_neck = nil               -- the "eyes to neck" arrow when the head was last at the origin
 
+function B.fly() return fly() end
+
 function B.room_step()
     wb(S_STEP_ON, step_on)
+    -- the fly switch: nothing walks or slides after the head (true = the loader's own slide is left out too)
+    if fly() then step_on = false step_last = nil return true end
     if SCRIPTBODY_OFF or PLACE.steps < 0.5 then step_on = false step_last = nil return false end
     local origin, hmd = vrmod:get_standing_origin(), vrmod:get_position(0)
     -- The NECK's way off, not the eyes' (worn 14:08: Tefa: "there is still a dead zone after which the body smoothly

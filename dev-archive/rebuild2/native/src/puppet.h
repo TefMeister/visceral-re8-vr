@@ -1,0 +1,52 @@
+// puppet.h -- rebuild 2 (2026-12-05, RE8-107 step 1: Enhanced VR Presence, the proof): PUPPET MODE and THE FLY SWITCH.
+//
+// Tefa, 2026-12-05: "button press puts the player hands on the very first frame of the animation - for example the
+// very bottom of the mag insert where every next frame pushes it further into the chamber. and the slider ends with
+// the animation's last frame and i can move through the animation frame by frame or by moving the slider".
+// Design: modding-notes/2026-12-05-enhanced-vr-presence-design.md, section 3; plan: 2026-12-05b.
+//
+// PUPPET MODE: the LEFT hand is placed by a move's pose instead of by its controller, ON ONLY WHILE THE APP SAYS SO.
+// The app (Enhanced VR Presence, a desktop window) rewrites evp.json in the data folder twice a second; a file older
+// than STALE_S means the app is gone, and the hand is the controller's again without anybody doing anything.
+//
+// WHERE THE HAND ENTERS: the parts that used to read the left controller themselves ask here first:
+//   leftgrip.cpp   the hand's place for the zones (real_left), the hand's target as it came (lp, lq), the left grip
+//   reload.cpp     the left grip, the hand that carries a magazine, the pull's controller (through leftgrip)
+// and with puppet off every one of them gets the controller exactly as before. So the dock, the zones, the magazine
+// and (later) collision run the same code on a puppet hand as on a worn one; only the hand's source differs.
+// The hand itself is drawn by one more ask to the joint writer (Owner::Puppet), after the dock's and the reload's:
+// a docked hand is the dock's, a pulled magazine's hand the reload's, as with a controller.
+//
+// WHAT THE APP CAN SAY (evp.json):
+//   "puppet": true        the left hand is the app's
+//   "lg": true            the left grip is held
+//   "pose": [x y z qx qy qz qw]   the hand's IK target in the gun's own space (the proof: a pose a robot hand had), or
+//   "move": "mag-insert", "step": 0..steps    a track of tracks.json (per gun number): the carried magazine's place
+//                         from "start" to "end", metres from its seat in the gun's own axes, in even steps; the hand
+//                         is where it holds that magazine (reload.h works that out from its own hold)
+//   "cmd": "take" | "letgo", "cmd_seq": n    run once per new n: the magazine into the puppet hand / seated again
+//   "fly": true           THE FLY SWITCH: the head does not move the body (the app flies the simulator's head as a
+//                         camera). It goes to the scripts through the bridge (S_FLY); they hold the room step, the
+//                         body's place, lean, crouch and turn where they were.
+// WHAT THE MOD SAYS BACK (evp_state.json, four times a second): the gun, the magazine's state, the dock, where the
+// left hand's target is in the gun's space, and the places of both hands, the gun, the magazine, the body and the
+// camera in the world: what the fly test and the puppet = real proof read.
+//
+// Switch "puppet" in off.txt (the whole part: no puppet, no fly switch, no state file).
+// [compile-verified 2026-12-05]
+#pragma once
+#include "base.h"
+
+namespace vr8::puppet {
+
+void frame();          // UpdateBehavior pre, after gun::refresh(): the app's file, the commands, the fly switch
+void pose();           // PrepareRendering post, BEFORE the hand parts: measures the controller (off) or asks for the hand (on)
+void after_flush();    // after the joint writer: the state file
+
+bool on();             // the left hand is the app's this frame
+bool lg();             // the app's left grip (meant only while on())
+bool left_target(Vec3& p, Quat& q);     // the left hand IK's target in the world, now (false = not on)
+bool left_controller(Vec3& world);      // where a controller holding that hand would be (false = not on)
+bool fly();            // the fly switch is on
+
+} // namespace vr8::puppet

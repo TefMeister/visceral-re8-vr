@@ -8,6 +8,7 @@
 #include "jointwriter.h"
 #include "paths.h"
 #include "pool.h"
+#include "puppet.h"
 #include "ready.h"
 #include "reload.h"
 
@@ -211,6 +212,7 @@ bool room_point(const Vec3& room, Vec3& out) {
     return std::isfinite(out.x);
 }
 bool real_left(Vec3& out) {
+    if (puppet::on()) return puppet::left_controller(out);   // 2026-12-05: the app's hand is the hand (puppet.h)
     const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
     if (bridge::flag(bridge::S_LEFT_ASLEEP)) return false;
     return room_point(lc, out);
@@ -342,7 +344,7 @@ void pose() {
     g_target_ok = false;
     const auto& player = ready::now();
     const auto& g = gun::now();
-    const bool lg = bridge::flag(bridge::S_L_GRIP);
+    const bool lg = grip_held();
     const bool lg_pressed = lg && !g_lg_was;
     g_lg_was = lg;
     if (!player.hands_are_players || g.transform == nullptr || g.kind == nullptr) {
@@ -358,6 +360,7 @@ void pose() {
     Vec3 rp{}, lp{};
     Quat rq{}, lq{};
     if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
+    puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
     const std::string gun = g.kind->id;
     Vec3 real{};
     const bool have_real = real_left(real);
@@ -421,6 +424,12 @@ void take_now() { g_take_now = true; }
 void release(const char* why) { undock(why); }
 void find_hand_iks() { find_iks(ready::now()); }
 bool real_left_hand(Vec3& world) { return real_left(world); }
+bool controller_left(Vec3& world) {
+    const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
+    return !bridge::flag(bridge::S_LEFT_ASLEEP) && room_point(lc, world);
+}
+bool ik_target_left(Vec3& p, Quat& q) { return g_ik[1] != nullptr && is_managed(g_ik[1]) && target_pose(g_ik[1], p, q); }
+bool grip_held() { return puppet::on() ? puppet::lg() : bridge::flag(bridge::S_L_GRIP); }
 bool room_to_world(const Vec3& room, Vec3& world) { return room_point(room, world); }
 bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
     const auto& g = gun::now();

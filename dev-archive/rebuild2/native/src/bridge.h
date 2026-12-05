@@ -47,7 +47,8 @@ enum Slot : int {
     S_LEFT_TURN = 50,      // 50..53 the left controller's turn (x y z w), the same space as S_LEFT_AT
     S_RIGHT_TURN = 54,     // 54..57 the right one's
     S_R_STICK_CLICK = 58,
-    S_COUNT = 64,          // the array's length (59..63 free)
+    S_FLY = 59,            // WRITTEN BY THE PLUGIN (puppet.h, 2026-12-05): 1 = the fly switch: the head does not move the body
+    S_COUNT = 64,          // the array's length (60..63 free)
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go

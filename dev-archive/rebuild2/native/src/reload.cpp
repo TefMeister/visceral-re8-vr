@@ -11,6 +11,7 @@
 #include "leftgrip.h"
 #include "paths.h"
 #include "pool.h"
+#include "puppet.h"
 #include "ready.h"
 
 #include <algorithm>
@@ -56,6 +57,7 @@ Extra g_extra = Extra::NONE;
 float g_t0 = 0.0f;
 bool g_same = false;             // the magazine out of the gun is the one that was in it (it keeps its own rounds)
 bool g_armed = false;            // it has been far enough from the well to go in again
+bool g_puppet = false;           // 2026-12-05: the magazine was put into the app's puppet hand (puppet.h)
 bool g_auto = false;             // the magazine going in is carried by the hand by itself (the two-magazine swap)
 float g_dwell_until = -1.0f;
 int g_mag_rounds = 0;            // the rounds in the magazine that is out (when it is the gun's own)
@@ -334,7 +336,7 @@ bool pouch_room(Vec3& spot) {
 void track_pouch() {
     Vec3 spot{};
     const Vec3 left{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
-    if (bridge::flag(bridge::S_LEFT_ASLEEP) || !pouch_room(spot)) { g_in_pouch = false; return; }
+    if (puppet::on() || bridge::flag(bridge::S_LEFT_ASLEEP) || !pouch_room(spot)) { g_in_pouch = false; return; }   // a puppet hand is never at the pouch (step 1)
     const float d = dist(left, spot);
     if (!g_in_pouch && d < g_pouch[3]) g_in_pouch = true;
     else if (g_in_pouch && d > g_pouch[3] * POUCH_LEAVE_K) g_in_pouch = false;
@@ -362,6 +364,7 @@ void new_gun() {
     }
     g_gun_generation = g.generation;
     g_gun_id = g.kind != nullptr ? g.kind->id : "";
+    g_puppet = false;
     g_st = St::SEATED;
     g_extra = Extra::NONE;
     g_extra_fall_t0 = -1.0f;
@@ -396,6 +399,37 @@ void capture_rest(const Pose& gun_pose) {
 } // namespace
 
 bool mag_seated() { return g_st == St::SEATED || !managed(); }
+
+bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q) {
+    Pose gun_pose{};
+    if (!managed() || !g_rest_ok || !gun_world(gun_pose)) return false;
+    Pose m = mul(gun_pose, g_seat);
+    m.p = m.p + rotate(gun_pose.q, off);
+    const Pose joint = mul(m, inverse(hold()));
+    const Pose t = g_t2j_ok ? mul(joint, inverse(g_t2j)) : joint;
+    p = t.p;
+    q = t.q;
+    return finite(t);
+}
+void puppet_take() {
+    if (!managed() || !g_rest_ok || g_st != St::SEATED) { say("the app's move: the magazine is not seated in a gun reloaded by hand: nothing taken"); return; }
+    take_rounds_out();
+    g_same = true;
+    g_armed = false;
+    g_pull_ok = false;
+    g_puppet = true;
+    leftgrip::release("the app's move takes the magazine");
+    set_state(St::IN_HAND, "the app's move: the magazine is in the puppet hand");
+}
+void puppet_seat(const char* why) {
+    if (!g_puppet) return;
+    g_puppet = false;
+    if (g_st != St::IN_HAND && g_st != St::PULLED) return;
+    seat_rounds(false, g_mag_rounds);
+    g_mag_rounds = 0;
+    g_restore = RESTORE_FRAMES;
+    set_state(St::SEATED, why);
+}
 bool well(Vec3& centre_world, float& radius_m) {
     if (!managed() || !g_well_ok) return false;
     centre_world = g_well_c;
@@ -417,7 +451,7 @@ void frame() {
     const unsigned blocked = g_blocked_n.load(std::memory_order_relaxed);
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
-    const bool lg = bridge::flag(bridge::S_L_GRIP), b = bridge::flag(bridge::S_R_B);
+    const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
     const bool lg_pressed = lg && !g_lg_was, b_pressed = b && !g_b_was;
     g_lg_was = lg;
     g_b_was = b;
@@ -530,7 +564,7 @@ void frame() {
         }
         break;
     case St::IN_HAND:
-        if (!g_armed && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;
+        if (!g_puppet && !g_armed && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;   // a move on the slider is its own way in
         if (!lg) {
             g_fall_from = in_hand;
             g_fall_v = Vec3{0, 0, 0};
@@ -588,7 +622,7 @@ void pose() {
     const float now = now_s();
     Pose gun_pose{}, hand{};
     if (!gun_world(gun_pose)) return;
-    const bool have_hand = hand_world(hand);       // the hand as praydog's layer placed it this frame
+    bool have_hand = hand_world(hand);             // the hand as praydog's layer placed it this frame
     const Pose seat = mul(gun_pose, g_seat);
     auto write = [&](const Pose& m) {
         jointwriter::ask_joint_world(Owner::Reload, g.magazine, m.p, m.q);
@@ -608,6 +642,9 @@ void pose() {
     Pose dock{};
     const bool have_dock = !have_pulled && leftgrip::dock_target(dock.p, dock.q);
     if (have_dock) hand = g_t2j_ok ? mul(dock, g_t2j) : dock;
+    // 2026-12-05 (puppet.h): the app's hand is drawn where the puppet's ask puts it at the flush, as a docked one is
+    Pose pup{};
+    if (!have_pulled && !have_dock && puppet::left_target(pup.p, pup.q)) { hand = g_t2j_ok ? mul(pup, g_t2j) : pup; have_hand = true; }
     Pose palm = have_hand || have_pulled || have_dock ? mul(hand, hold()) : seat;   // the first place in the palm
     bool gun_mag_in_palm = false;
     switch (g_st) {

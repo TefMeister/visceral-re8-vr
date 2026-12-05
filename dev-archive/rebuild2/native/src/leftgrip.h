@@ -39,6 +39,11 @@ bool spheres_on();        // ALL the tuning spheres are wanted: zones.json "_vis
 bool sphere_wanted(const char* window_key);
 // a zone's numbers from zones.json for the gun in hand (its own over "default"): false when the file names none
 bool zone_numbers(const char* key, Vec3& offset, float& radius_m);
+// 2026-12-05 (puppet.h): the hand's source. real_left_hand() and the grip below hand back the app's puppet hand while
+// puppet mode is on, the controller otherwise; controller_left() is always the controller itself.
+bool controller_left(Vec3& world);                   // the left controller in the game world, never the puppet
+bool ik_target_left(Vec3& p, Quat& q);               // the left hand IK's target as it stands right now
+bool grip_held();                                    // the left grip: the controller's, or the app's while puppet is on
 MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
 MO* ik_right();
 
