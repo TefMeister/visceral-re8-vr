@@ -109,3 +109,16 @@ Each part ends with its "worn check" row on the board (a monitor value must be t
 2. Tab order `Moves | Grip zones | Hand poses | Holsters | Timings | Collision`, and the pad removed now that the
    mouse works on the picture (D2): yes?
 3. Key frames first (2b, right after the shell), because it is the thing you hit tonight: yes, or grip zones first?
+
+## Tefa's answers (2026-12-06 01:3x)
+
+1. "yes" (the five apps stay; the tabs use the same files). 2. "yes" (the tab order; the pad removed). 3. "yes" (key
+frames first). **The plan is approved.**
+
+Also from him: "ethan moves with me when i fly around with wasd, but not always, I'm pretty sure i had the FLY camera
+ticked. will let you know when it happens again." The log has the fly switch ON for every flight after 00:04 and no
+"app is gone" line after 00:00, so the switch did not drop. `[inferred]` The likeliest cause: a click on the game's
+picture brought the game to the front, the game then took W A S D itself and walked Ethan (the camera follows him),
+while the app stopped reading the keys because it was no longer in front. "Not always" = only after such a click. The
+focus fix (commit `38e2864`, about 01:00) keeps the game from coming to the front while flying; Tefa has not flown
+since it. Not proven: if it happens with the app in front, it is something else.
