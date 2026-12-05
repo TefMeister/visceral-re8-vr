@@ -77,3 +77,23 @@ holding the LEMI (slot 1, "Village - Church"), the app from its own repo `enhanc
 - Which picture Tefa watches.
 - Whether the slider is smooth enough in his own run.
 - Nothing here was worn.
+
+## Later the same night (Opus): his last answers, step 2a built and reshaped
+
+- Tefa's answers to the second round: right-button look "really good!", the wheel "lovely", the speeds "really good", the
+  tune buttons "wow that is great!! and yes it does apart from - and + plus has to go right, minus left" (fixed: the
+  buttons say "left" / "right" now), the straight slide "yes", the picture he watches: "game's own".
+  `[reported by Tefa 2026-12-06, n=1 each]`
+- "i think that when a game is in focus, mouse buttons also still reach the game not just the app": fixed in the app
+  (commit `38e2864`): while FLY is on, left clicks on the game's picture are kept from it too, and the app takes the
+  front back if the game gets it. Untried by him. His "ethan moves with me when i fly around with wasd, but not always"
+  is likely the same fault (the game in front takes W A S D); the log shows the fly switch on for every flight.
+- Step 2a (commits `53de9ff`, `8c2df68`): the wide window with the tab row; then on his look at it ("it can be compacted
+  even more ... PUPPET to be changed to HOLD and no description ... a button that says HELP & INFO ... dark yellow bold
+  font ... on the left side of the mouse ... matrix and fallout 3 terminals themed"): 1504 x 339 px (was 469 tall), the
+  tab's name and the gun on the tab row, HOLD, HELP & INFO, green on black in Consolas, nothing moving. The pointer
+  text is untried: it needs a real mouse.
+- RE8-108, his "ethan's stomach area moves with the camera, in VR as well": the still stomach is off since b193 (the gun
+  wobble); "leave the stomach job for Fable later".
+- His tuned first frame is saved as build **b207** (tracks.json; `evp.json` is on the builds skip list now).
+- The session's log is kept: `~/visceral-kept-logs/re8-2026-12-06-0150-b206-evp-tefa-first-try.txt`.
