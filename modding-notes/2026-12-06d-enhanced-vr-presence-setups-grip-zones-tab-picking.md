@@ -111,3 +111,8 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   head (yaw only), except while the app's fly camera is on (then they keep where they were); `follow=0` = the old way.
   After: the right hand 0.39 m from the neck with the head moved 1.5 m and turned 60 degrees, no stretch line in the log.
   `[verified-live 2026-12-06, simulator, n=1]`
+- **Playing with FLY off** (Tefa: "when fly is off, i can just move Ethan, like playing the flat game ... use WASD keys and
+  mouse normally"): the app (`Play.cs`), while FLY is off and the game (or the simulator's preview) is the window in front,
+  turns W A S D into the robot's left stick (measured: one second of it walks Ethan 1.4 m) and mouse moves into the
+  simulator's head turning (yaw and pitch; the body and the robot's hands follow the head); those keys and moves are kept
+  from the game and the simulator. Alt+Tab gives the mouse back. The hooks need a real keyboard and mouse: untried.
