@@ -116,3 +116,13 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   turns W A S D into the robot's left stick (measured: one second of it walks Ethan 1.4 m) and mouse moves into the
   simulator's head turning (yaw and pitch; the body and the robot's hands follow the head); those keys and moves are kept
   from the game and the simulator. Alt+Tab gives the mouse back. Tefa tried it: "works perfectly" `[reported by Tefa 2026-12-06, n=1]`.
+- **Hotkeys** (Tefa: "f - fly on/off ... number hotkeys from 1 to 0 ... put 1 on the Lemi to be slide left side and 1 on
+  shotgun to be shell insert well ... i really don't need any in game gameplay input other than WASD movement and mouse
+  look"): F toggles FLY `[verified-live 2026-12-06, posted keys]`; the numbers are per gun (Documents\Enhanced VR
+  Presence\hotkeys.json), Ctrl + a number on the open zone sets it, the number alone opens it; with the game in front F
+  and the numbers go to the app, never the game.
+- **Asked, not built: FIRE on the timeline** (Tefa: "a FIRE animation button and slider for the shooting animation with all
+  guns, from the start of trigger pull to the end of the muzzle flash dissapearing - and the slide movement in between
+  where it applies, same for recoil kick, to make sure that hands ride the gun all the way through the recoil
+  animation"). This is the Timings tab: the game's own firing clip (and the muzzle flash, and the kick) frozen and stepped.
+  b178 froze and stepped clips through Animation & Timing's script; rebuild 2 has nothing of it yet. Board row RE8-110.
