@@ -54,6 +54,7 @@ float well_dist();
 bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q);
 void puppet_take();
 void puppet_seat(const char* why);
-int state_code();      // for the walk file: 0 seated, 1 released, 2 in the hand, 3 falling, 4 out, 5 going in; +10 a spare, +20 the old one in the palm
+int state_code();      // for the walk file: 0 seated, 1 released, 2 in the hand, 3 falling, 4 out, 5 going in, 6 on its path (pushed
+                       // by the hand), 7 finished by the game (2026-12-06); +10 a spare, +20 the old one in the palm
 
 } // namespace vr8::reload

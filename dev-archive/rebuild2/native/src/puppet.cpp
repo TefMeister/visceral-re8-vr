@@ -49,7 +49,7 @@ struct Said {                              // evp.json as last read
 // hand's side and run straight inside the well.
 constexpr int MAX_KEYS = 64;
 struct Key { float at = 0.0f; Vec3 pos{0, 0, 0}; };
-struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; };
+struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; float finish = -1.0f; };
 
 Said g_said;
 bool g_fresh = false;                      // the file is younger than STALE_S
@@ -175,6 +175,8 @@ bool read_track(const json::Value* m, Track& tr) {
         tr.keys.push_back({(float)tr.steps, {b[0], b[1], b[2]}});
     }
     tr.ok = tr.keys.size() >= 2;
+    const float fin = num(m->get("finish"), -1.0f);           // FINISH FROM HERE (2026-12-06): inside the move only
+    tr.finish = fin > 0.0f && fin < (float)tr.steps ? fin : -1.0f;
     return tr.ok;
 }
 
@@ -207,8 +209,9 @@ void log_tracks() {
                 std::snprintf(one, sizeof one, "%s%.0f (%.0f %.0f %.0f mm)", at.empty() ? "" : ", ", k.at, k.pos.x * 1000.0f, k.pos.y * 1000.0f, k.pos.z * 1000.0f);
                 at += one;
             }
-            LOGI("%s puppet: gun %s move \"%s\": %zu keys of %d steps: %s%s", TAG, gun.c_str(), name.c_str(), tr.keys.size(), tr.steps, at.c_str(),
-                 m.get("keys") != nullptr ? "" : " (read from start / end)");
+            LOGI("%s puppet: gun %s move \"%s\": %zu keys of %d steps: %s%s; %s", TAG, gun.c_str(), name.c_str(), tr.keys.size(), tr.steps, at.c_str(),
+                 m.get("keys") != nullptr ? "" : " (read from start / end)", tr.finish > 0.0f ? "the game finishes it from its finish mark" : "no finish mark");
+            if (tr.finish > 0.0f) LOGI("%s puppet: gun %s move \"%s\": finish mark at step %.0f", TAG, gun.c_str(), name.c_str(), tr.finish);
         }
     }
 }
@@ -351,6 +354,35 @@ void write_state() {
 } // namespace
 
 bool on() { return g_on; }
+
+TrackView track_view(const char* move) {
+    const Track tr = track_of(move);
+    TrackView v;
+    v.ok = tr.ok;
+    v.steps = tr.steps;
+    v.finish = tr.finish;
+    return v;
+}
+Vec3 track_point(const char* move, float step) {
+    const Track tr = track_of(move);
+    return tr.ok ? track_at(tr, std::clamp(step, 0.0f, (float)tr.steps)) : Vec3{0, 0, 0};
+}
+float track_nearest(const char* move, const Vec3& off, float& dist_m) {
+    const Track tr = track_of(move);
+    dist_m = 1e9f;
+    if (!tr.ok) return 0.0f;
+    float best = 0.0f;
+    for (size_t i = 1; i < tr.keys.size(); ++i) {   // each straight piece between two keys: the nearest point on it
+        const Vec3 a = tr.keys[i - 1].pos, ab = tr.keys[i].pos - a;
+        const float len2 = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;
+        const Vec3 ao = off - a;
+        float t = len2 > 1e-10f ? (ao.x * ab.x + ao.y * ab.y + ao.z * ab.z) / len2 : 0.0f;
+        t = std::clamp(t, 0.0f, 1.0f);
+        const float d = length(off - (a + scaled(ab, t)));
+        if (d < dist_m) { dist_m = d; best = tr.keys[i - 1].at + t * (tr.keys[i].at - tr.keys[i - 1].at); }
+    }
+    return best;
+}
 // on a zone, the grip is held only where the part has a kept hold: a held grip on a part with none would make the dock
 // LEARN the puppet's hand as that part's hold (leftgrip.cpp "the hand as it came, kept")
 bool lg() { return g_on && g_said.lg && (g_said.zone.empty() || leftgrip::has_hold(g_said.zone)); }

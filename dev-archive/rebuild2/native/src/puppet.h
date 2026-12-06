@@ -54,4 +54,12 @@ bool left_target(Vec3& p, Quat& q);     // the left hand IK's target in the worl
 bool left_controller(Vec3& world);      // where a controller holding that hand would be (false = not on)
 bool fly();            // the fly switch is on
 
+// 2026-12-06 (RE8-105, Tefa: "a key i can put on the slider, where after that point in the animation, it gets finished
+// automatically, even if the player lets go"): a move's track for PLAY, the gun in hand's, as tracks.json has it now.
+// "finish": the step from which the game finishes the move by itself (the app's FINISH FROM HERE); -1 = none.
+struct TrackView { int steps = 0; float finish = -1.0f; bool ok = false; };
+TrackView track_view(const char* move);
+Vec3 track_point(const char* move, float step);                  // the part's place at a step, metres from its seat (gun axes)
+float track_nearest(const char* move, const Vec3& off, float& dist_m);   // the step whose place is nearest `off`
+
 } // namespace vr8::puppet

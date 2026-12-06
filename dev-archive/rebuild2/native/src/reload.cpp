@@ -48,7 +48,7 @@ constexpr float SPARE_OFF_M[3] = {0.03f, 0.0f, 0.0f};   // the second place in t
 constexpr float DEFAULT_HOLD[6] = {0.104f, -0.039f, 0.053f, 100.5f, -11.5f, 131.5f};
 constexpr int MAX_LINES = 600;
 
-enum class St { SEATED, PULLED, IN_HAND, FALLING, NOMAG, INSERT };
+enum class St { SEATED, PULLED, IN_HAND, FALLING, NOMAG, INSERT, GUIDED, FINISH };
 enum class Extra { NONE, SPARE, OLD };
 struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 
@@ -73,6 +73,19 @@ Vec3 g_well_c{};                 // the well's middle in the world, this frame
 float g_well_r = 0.0f;
 bool g_well_ok = false;
 float g_well_dist = -1.0f;       // the magazine in the hand to the well's middle (-1 = none in the hand)
+// 2026-12-06 (Tefa: past the mark "the game takes over and the mag gets pushed in all the way automatically", the hand "held on
+// the magazine", then "moves swiftly but smoothly to the real controller"; let go before it: dropped). With a finish mark on
+// "mag-insert" a magazine at the well rides its tuned path as far as the CONTROLLER has travelled since (the drawn hand is held
+// on it), FINISH takes it home past the mark, then the hand glides back. Without a mark: the quick way in as before.
+constexpr const char* GUIDE_MOVE = "mag-insert";
+constexpr float GUIDE_EASE = 0.5f;          // per frame: the magazine follows the hand's push along the path
+constexpr float GUIDE_LEAVE_M = 0.04f;      // the hand this far off the path's start, pulled back: out of the well again
+constexpr float FINISH_SPS = 170.0f;        // the game's finishing, steps a second (a whole 60-step move in about 0.35 s)
+constexpr float RETURN_S = 0.25f;           // home: the hand glides back to the controller in this long
+float g_s = 0.0f, g_s0 = 0.0f;   // GUIDED / FINISH: the step on the path; where the finishing started
+Pose g_held{};                   // the hand as last held on the magazine (where the glide back starts)
+Vec3 g_guide_c0{}, g_guide_off0{};  // at the well: the controller and the magazine, gun space (the push = the controller's travel)
+float g_return_t0 = -1.0f;
 bool g_pull_ok = false;
 Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
@@ -116,6 +129,8 @@ const char* st_name(St s) {
     case St::FALLING: return "falling";
     case St::NOMAG: return "out";
     case St::INSERT: return "going in";
+    case St::GUIDED: return "on its path, pushed by the hand";
+    case St::FINISH: return "finished by the game";
     }
     return "?";
 }
@@ -439,6 +454,29 @@ bool well(Vec3& centre_world, float& radius_m) {
 float well_dist() { return managed() ? g_well_dist : -1.0f; }
 int state_code() { return (managed() ? (int)g_st : 0) + (g_extra == Extra::SPARE ? 10 : g_extra == Extra::OLD ? 20 : 0); }
 
+namespace {
+// the guided way in (2026-12-06): where a magazine is on the path, and the ways in and home
+Vec3 off_of(const Pose& gun_pose, const Pose& seat, const Pose& m) { return rotate(conjugate(gun_pose.q), m.p - seat.p); }
+Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p + rotate(gun_pose.q, puppet::track_point(GUIDE_MOVE, s)), seat.q}; }
+void home() { seat_rounds(!g_same, g_mag_rounds); g_mag_rounds = 0; g_restore = RESTORE_FRAMES; g_left_out.erase(g_gun_id); }
+// a magazine in the hand at the well: on its path when the track has a finish mark (not for the app's own move), else in
+void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const char* why) {
+    const auto v = puppet::track_view(GUIDE_MOVE);
+    if (!g_puppet && v.ok && v.finish > 0.0f) {
+        float d = 0.0f;
+        Vec3 c{};
+        g_s = puppet::track_nearest(GUIDE_MOVE, off_of(gun_pose, seat, in_hand), d);
+        g_guide_off0 = puppet::track_point(GUIDE_MOVE, g_s);   // the push starts where it sits on the path, not in the palm
+        g_guide_c0 = leftgrip::real_left_hand(c) ? rotate(conjugate(gun_pose.q), c - gun_pose.p) : Vec3{0, 0, 0};
+        set_state(St::GUIDED, "at the well: on its tuned path, pushed by the hand up to the finish mark");
+        return;
+    }
+    g_insert_from = rel(gun_pose, in_hand);
+    g_auto = false;
+    set_state(St::INSERT, why);
+}
+} // namespace
+
 void frame() {
     place_hook();
     const auto& player = ready::now();
@@ -572,9 +610,7 @@ void frame() {
             g_mag_rounds = 0;
             set_state(St::FALLING, "left grip let go: it drops");
         } else if (g_armed && in_well) {
-            g_insert_from = rel(gun_pose, in_hand);
-            g_auto = false;
-            set_state(St::INSERT, "at the well: it goes in");
+            go_in(gun_pose, seat, in_hand, "at the well: it goes in");
         }
         break;
     case St::FALLING:
@@ -591,28 +627,54 @@ void frame() {
             set_state(St::IN_HAND, "LG at the pouch: a fresh magazine in the left hand");
         } else if (g_extra == Extra::OLD && lg && in_well) {
             // the gun has none and the old one is in the palm: it goes back in with its own rounds
-            g_insert_from = rel(gun_pose, in_hand);
             g_mag_rounds = g_extra_rounds;
             g_extra = Extra::NONE;
             g_extra_rounds = 0;
             g_same = true;
-            g_auto = false;
-            set_state(St::INSERT, "the old magazine at the well of a gun with none: it goes in");
+            go_in(gun_pose, seat, in_hand, "the old magazine at the well of a gun with none: it goes in");
         }
         break;
     case St::INSERT:
         if (now - g_t0 >= INSERT_S) {
-            seat_rounds(!g_same, g_mag_rounds);
-            g_mag_rounds = 0;
-            g_restore = RESTORE_FRAMES;
-            g_left_out.erase(g_gun_id);
+            home();
             if (g_auto) g_dwell_until = now + DWELL_S;
             g_auto = false;
             set_state(St::SEATED, "it is home");
         }
         break;
+    case St::GUIDED: {
+        float d = 0.0f;
+        Vec3 c{};
+        const Vec3 off_h = leftgrip::real_left_hand(c) ? g_guide_off0 + (rotate(conjugate(gun_pose.q), c - gun_pose.p) - g_guide_c0) : off_of(gun_pose, seat, in_hand);
+        const float s_h = puppet::track_nearest(GUIDE_MOVE, off_h, d);
+        const auto v = puppet::track_view(GUIDE_MOVE);
+        if (!lg) {   // before the finish mark: it drops (Tefa's "a")
+            g_fall_from = on_path(gun_pose, seat, g_s);
+            g_fall_v = Vec3{0, 0, 0};
+            if (g_same) g_kept += g_mag_rounds;
+            g_mag_rounds = 0;
+            set_state(St::FALLING, "left grip let go before the finish mark: it drops");
+        } else if (!v.ok || v.finish <= 0.0f) {
+            go_in(gun_pose, seat, on_path(gun_pose, seat, g_s), "the path or its finish mark went away: it goes in");
+        } else {
+            g_s += (s_h - g_s) * GUIDE_EASE;
+            if (g_s >= v.finish) { g_s0 = g_s; set_state(St::FINISH, "past the finish mark: the game pushes it home"); }
+            else if (s_h <= 0.01f && d > GUIDE_LEAVE_M) { g_armed = false; set_state(St::IN_HAND, "pulled back out of the well"); }
+        }
+        break;
     }
-    if (g_extra != Extra::NONE && !lg && g_st != St::INSERT) drop_extra(hand, have_hand);
+    case St::FINISH: {   // whatever the hand does now: the game takes it home along the rest of the path
+        const auto v = puppet::track_view(GUIDE_MOVE);
+        g_s = g_s0 + (now - g_t0) * FINISH_SPS;
+        if (!v.ok || g_s >= (float)v.steps) {
+            home();
+            g_return_t0 = now;
+            set_state(St::SEATED, "it is home, finished by the game; the hand glides back to the controller");
+        }
+        break;
+    }
+    }
+    if (g_extra != Extra::NONE && !lg && g_st != St::INSERT && g_st != St::FINISH) drop_extra(hand, have_hand);
 }
 
 void pose() {
@@ -623,6 +685,8 @@ void pose() {
     Pose gun_pose{}, hand{};
     if (!gun_world(gun_pose)) return;
     bool have_hand = hand_world(hand);             // the hand as praydog's layer placed it this frame
+    const Pose ctl = hand;                         // (the controller's: the glide back after a finished way in ends there)
+    const bool have_ctl = have_hand;
     const Pose seat = mul(gun_pose, g_seat);
     auto write = [&](const Pose& m) {
         jointwriter::ask_joint_world(Owner::Reload, g.magazine, m.p, m.q);
@@ -658,6 +722,11 @@ void pose() {
                 jointwriter::ask_joint_scale(Owner::Reload, g.magazine2, Vec3{1, 1, 1});
             }
         }
+        if (g_return_t0 >= 0.0f) {   // home after the game finished it: the hand glides back to the controller
+            float k = (now - g_return_t0) / RETURN_S;
+            if (k >= 1.0f || !have_ctl) g_return_t0 = -1.0f;
+            else { k = k * k * (3.0f - 2.0f * k); ask_hand(mix(g_held, ctl, k)); }
+        }
         // after the spare went in by itself the hand stays under it for a moment
         if (now < g_dwell_until) {
             palm = mul(seat, inverse(spare_off()));   // as at the end of its way in: the new one in the second place
@@ -679,6 +748,16 @@ void pose() {
         jointwriter::ask_joint_scale(Owner::Reload, g.magazine, Vec3{GONE_SCALE, GONE_SCALE, GONE_SCALE});
         if (g_have_j2) jointwriter::ask_joint_scale(Owner::Reload, g.magazine2, Vec3{GONE_SCALE, GONE_SCALE, GONE_SCALE});
         break;
+    case St::GUIDED:
+    case St::FINISH: {   // on its path, the hand held on it (and still held while the game finishes it)
+        const Pose m = on_path(gun_pose, seat, g_s);
+        write(m);
+        g_held = mul(m, inverse(hold()));
+        ask_hand(g_held);
+        palm = m;
+        gun_mag_in_palm = true;
+        break;
+    }
     case St::INSERT: {
         float k = std::clamp((now - g_t0) / INSERT_S, 0.0f, 1.0f);
         k = k * k * (3.0f - 2.0f * k);
