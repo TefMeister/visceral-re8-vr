@@ -141,3 +141,7 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   wired). FLY mouse: left = ahead / back and left / right (level), middle = the picture slides left / right and up / down,
   right = turn. Tefa: the mouse buttons "all good!", the help box smooth and F with it "yes", the keys and how to set them
   in HELP & INFO "works" `[reported by Tefa 2026-12-06, n=1 each]`.
+- **Colour themes and the flag**: the THEME button (Terminal green, Fallout amber, Nord, Dracula, Gruvbox, Catppuccin, Village,
+  from well-known dark palettes; Solarized left out for its contrast), REMOVE FLAG (was NO FINISH), the flag clickable like
+  the key marks. Tefa: "very cool choices"; the flag jump and REMOVE FLAG, and the themes: "work" `[reported by Tefa
+  2026-12-06, n=1]`. The robot ran the finish mark on Tefa's own path (keys 0 14 20 24 30 60, mark 22): PASS.
