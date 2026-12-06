@@ -15,6 +15,9 @@
 #pragma once
 #include "base.h"
 
+#include <string>
+#include <vector>
+
 namespace vr8::leftgrip {
 
 enum class Part : int { NONE = 0, GRIP = 1, SLIDE = 2, SLIDE_LEFT = 3, MAG = 4, MAG_HC = 5 };   // MAG_HC: the high-capacity magazine: its own zone (zones.json "mag-hc" over "mag") and hold
@@ -46,5 +49,12 @@ bool ik_target_left(Vec3& p, Quat& q);               // the left hand IK's targe
 bool grip_held();                                    // the left grip: the controller's, or the app's while puppet is on
 MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
 MO* ik_right();
+// 2026-12-06 (RE8-107 step 2c, Enhanced VR Presence's Grip zones tab): every zone of the gun in hand as measured at the last
+// pose(), by the Grip Zones window's row name ("part" = the slide, "slide-left", "mag", "mag-hc", "grip", "well"):
+// its middle in the world and its size. The app puts the held hand on one and lists them for picking in the picture.
+struct ZoneNow { std::string key; Vec3 centre{0, 0, 0}; float r = 0.0f; bool fitted = true; };
+const std::vector<ZoneNow>& zones_now();
+bool zone_place(const std::string& window_key, Vec3& centre, float& r);
+bool has_hold(const std::string& window_key);   // a kept hold for this gun + that part (the dock would draw the hand there)
 
 } // namespace vr8::leftgrip

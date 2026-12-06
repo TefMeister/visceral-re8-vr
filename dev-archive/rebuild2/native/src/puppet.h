@@ -25,6 +25,10 @@
 //                         on KEY FRAMES ("keys": [{"at", "pos"}], straight between neighbours; step 2b, 2026-12-06;
 //                         the old "start" / "end" = keys at 0 and "steps"), metres from its seat in the gun's own axes;
 //                         the hand is where it holds that magazine (reload.h works that out from its own hold)
+//   "zone": "mag"         (step 2c, 2026-12-06) the left hand on that zone of the gun in hand (the Grip Zones window's row
+//                         names): the hand's controller point at the zone's middle, the hand turned as it was when the zone
+//                         was picked; with "lg" and a kept hold for that part the dock takes it (leftgrip.h), so the hand
+//                         sits where it would in play. Wins over "move"; "pose" wins over both.
 //   "cmd": "take" | "letgo", "cmd_seq": n    run once per new n: the magazine into the puppet hand / seated again
 //   "fly": true           THE FLY SWITCH: the head does not move the body (the app flies the simulator's head as a
 //                         camera). It goes to the scripts through the bridge (S_FLY); they hold the room step, the

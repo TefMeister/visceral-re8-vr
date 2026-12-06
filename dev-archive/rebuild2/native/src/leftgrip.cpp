@@ -60,6 +60,7 @@ Part g_hand_in = Part::NONE;                // the zone the real hand is in now 
 bool g_take_now = false;
 bool g_spheres_file = false;                // spheres.txt is in the data folder
 std::string g_open_key;                     // the row open in the Grip Zones window (zones_open.json), "" = none
+std::vector<ZoneNow> g_zones_now;           // every zone of the gun in hand at the last pose() (zones_now())
 std::filesystem::file_time_type g_open_time{};
 
 Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
@@ -348,6 +349,7 @@ void pose() {
     const bool lg_pressed = lg && !g_lg_was;
     g_lg_was = lg;
     if (!player.hands_are_players || g.transform == nullptr || g.kind == nullptr) {
+        g_zones_now.clear();
         undock("no gun, or the hands are not the player's");
         write_state(0, {});
         return;
@@ -372,6 +374,14 @@ void pose() {
     if (!mag_there && (g_docked == Part::MAG || g_docked == Part::MAG_HC)) undock("the magazine is not in the gun");
     g_hand_in = near_part;
     write_state(gun_number(gun), seen);
+    {   // the zones by the window's row names, for Enhanced VR Presence (zones_now())
+        g_zones_now.clear();
+        for (const auto& z : seen)
+            if (z.placed) g_zones_now.push_back({z.part == Part::SLIDE ? "part" : part_name(z.part), z.centre, z.zone.r, z.zone.fitted});
+        Vec3 wc{};
+        float wr = 0.0f;
+        if (reload::well(wc, wr)) g_zones_now.push_back({"well", wc, wr, true});
+    }
     // THE SPHERES (Tefa 2026-12-01: "spheres please for Grip zone and holster zones"): each live zone of this gun as a
     // sphere riding the gun, from the pool (rule 4), while spheres_on()
     {
@@ -455,5 +465,17 @@ bool spheres_on() {
 }
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }
+const std::vector<ZoneNow>& zones_now() { return g_zones_now; }
+bool zone_place(const std::string& window_key, Vec3& centre, float& r) {
+    for (const auto& z : g_zones_now)
+        if (z.key == window_key) { centre = z.centre; r = z.r; return true; }
+    return false;
+}
+bool has_hold(const std::string& window_key) {
+    const auto& g = gun::now();
+    if (g.kind == nullptr) return false;
+    const std::string part = window_key == "part" ? part_name(Part::SLIDE) : window_key;
+    return g_holds.count(std::string(g.kind->id) + " " + part) > 0;
+}
 
 } // namespace vr8::leftgrip

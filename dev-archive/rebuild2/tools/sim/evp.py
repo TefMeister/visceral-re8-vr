@@ -4,7 +4,7 @@ answer (evp_state.json). Used with puppet.py's robot hands (tools/sim/puppet.py 
 
     python evp.py run                       the keeper: rewrites evp.json from evp_cmd.json every 0.4 s ("stop" ends it;
                                             the mod lets go by itself 2 s after the last rewrite)
-    python evp.py set key=value ...         puppet=0/1 fly=0/1 lg=0/1 move=mag-insert step=12 cmd=take|letgo
+    python evp.py set key=value ...         puppet=0/1 fly=0/1 lg=0/1 move=mag-insert zone=mag step=12 cmd=take|letgo
                                             pose=x,y,z,qx,qy,qz,qw (the hand's target in the gun's space)  pose=  (none)
     python evp.py state [key ...]           the mod's state file (all of it, or the named keys)
     python evp.py head x,y,z[,yaw,pitch]    put the simulator's head there (room metres, degrees)
@@ -26,7 +26,7 @@ CMD = os.path.join(HERE, "evp_cmd.json")
 MAP = os.path.join(HERE, "evp_map.json")
 DATA = r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8"
 SAID, STATE = os.path.join(DATA, "evp.json"), os.path.join(DATA, "evp_state.json")
-DEFAULT = {"puppet": 0, "fly": 0, "lg": 0, "move": "", "step": 0, "cmd": "", "cmd_seq": 0, "stop": 0}
+DEFAULT = {"puppet": 0, "fly": 0, "lg": 0, "move": "", "zone": "", "step": 0, "cmd": "", "cmd_seq": 0, "stop": 0}
 HOME_HEAD = [0.0, 1.6, 0.0, 0.0, 0.0]          # used until `map` has run
 
 def load(path=CMD, dflt=DEFAULT):
@@ -45,7 +45,7 @@ def save(d, path=CMD):
         except PermissionError: time.sleep(0.005)
 
 def said(d):
-    out = {"puppet": bool(d["puppet"]), "fly": bool(d["fly"]), "lg": bool(d["lg"]), "move": d["move"], "step": d["step"],
+    out = {"puppet": bool(d["puppet"]), "fly": bool(d["fly"]), "lg": bool(d["lg"]), "move": d["move"], "zone": d.get("zone", ""), "step": d["step"],
            "cmd": d["cmd"], "cmd_seq": int(d["cmd_seq"])}
     if d.get("pose"): out["pose"] = d["pose"]
     return out
@@ -113,7 +113,7 @@ if __name__ == "__main__":
         for kv in sys.argv[2:]:
             k, v = kv.split("=", 1)
             if k == "pose": d[k] = [float(x) for x in v.split(",")] if v else None
-            elif k in ("move",): d[k] = v
+            elif k in ("move", "zone"): d[k] = v
             elif k == "cmd": d[k] = v; d["cmd_seq"] = int(d["cmd_seq"]) + 1
             else: d[k] = float(v)
         save(d); save(said(d), SAID); print(said(d))

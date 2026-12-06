@@ -39,7 +39,7 @@ constexpr int DEFAULT_STEPS = 60;
 struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 struct Said {                              // evp.json as last read
     bool puppet = false, fly = false, lg = false, have_pose = false;
-    std::string move, cmd;
+    std::string move, cmd, zone;
     float step = 0.0f;
     int cmd_seq = -1;
     Pose pose;
@@ -67,6 +67,10 @@ Vec3 g_c2t_saved{1000, 0, 0};
 MO* g_hand[4]{};                           // L_Hand, R_Hand, L_Shoulder, Neck_0
 unsigned g_player_generation = ~0u;
 bool g_no_track_told = false;
+// step 2c: the zone the app put the hand on, and the hand's turn in the gun's frame taken when it was picked
+std::string g_zone_was;
+Quat g_zone_turn{0, 0, 0, 1};
+bool g_zone_turn_ok = false, g_zone_take = false;
 
 Quat qmul(Quat a, Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
@@ -130,6 +134,7 @@ void read_said(float now) {
     s.fly = truth(v.get("fly"));
     s.lg = truth(v.get("lg"));
     s.move = text(v.get("move"));
+    s.zone = text(v.get("zone"));
     s.cmd = text(v.get("cmd"));
     s.step = num(v.get("step"), 0.0f);
     s.cmd_seq = (int)num(v.get("cmd_seq"), -1.0f);
@@ -238,6 +243,14 @@ bool target_now(Pose& out) {
     Pose gun{};
     if (!gun_world(gun)) return false;
     if (g_said.have_pose) { out = mul(gun, g_said.pose); return finite(out); }
+    if (!g_said.zone.empty()) {   // step 2c: the controller point at the zone's middle
+        Vec3 c{};
+        float r = 0.0f;
+        if (!leftgrip::zone_place(g_said.zone, c, r)) return false;
+        out.q = g_zone_turn_ok ? qnorm(qmul(gun.q, g_zone_turn)) : gun.q;
+        out.p = c - rotate(out.q, g_c2t_ok ? g_c2t : Vec3{0, 0, 0});
+        return finite(out);
+    }
     if (g_said.move.empty()) return false;
     const Track tr = track_of(g_said.move);
     if (!tr.ok) {
@@ -318,6 +331,14 @@ void write_state() {
     add_pose("cam_w", tf_world(ready::camera_transform(), cam), cam);
     add_pose("ltarget_w", have_lt, lt);
     add_pose("ltarget_gun", have_gun && have_lt, have_gun && have_lt ? rel(gun, lt) : Pose{});
+    std::string zl;
+    for (const auto& z : leftgrip::zones_now()) {
+        char one[200];
+        std::snprintf(one, sizeof one, "%s{\"id\":\"%s\",\"w\":[%.5f,%.5f,%.5f],\"r\":%.4f,\"fitted\":%s}", zl.empty() ? "" : ",", z.key.c_str(),
+                      z.centre.x, z.centre.y, z.centre.z, z.r, z.fitted ? "true" : "false");
+        zl += one;
+    }
+    out += ",\"zone\":\"" + (g_on ? g_said.zone : std::string()) + "\",\"zones\":[" + zl + "]";
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
     const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
@@ -330,7 +351,9 @@ void write_state() {
 } // namespace
 
 bool on() { return g_on; }
-bool lg() { return g_on && g_said.lg; }
+// on a zone, the grip is held only where the part has a kept hold: a held grip on a part with none would make the dock
+// LEARN the puppet's hand as that part's hold (leftgrip.cpp "the hand as it came, kept")
+bool lg() { return g_on && g_said.lg && (g_said.zone.empty() || leftgrip::has_hold(g_said.zone)); }
 bool fly() { return g_fly; }
 
 bool left_target(Vec3& p, Quat& q) {
@@ -357,7 +380,7 @@ void frame() {
     // on: the app is there and says so, a gun the reload knows is in hand, the hands are the player's, and there is
     // a pose to put the hand on
     g_on = g_fresh && g_said.puppet && g.transform != nullptr && g.kind != nullptr && ready::now().hands_are_players &&
-           (g_said.have_pose || !g_said.move.empty());
+           (g_said.have_pose || !g_said.move.empty() || !g_said.zone.empty());
     g_fly = g_fresh && g_said.fly;
     bridge::write(bridge::S_FLY, g_fly ? 1.0f : 0.0f);
     if (g_on != was) {
@@ -366,6 +389,12 @@ void frame() {
             LOGI("%s puppet: off: the left hand is the controller's again (%s)", TAG, !g_fresh ? "the app is gone" : !g_said.puppet ? "the app said so" : "no gun, or the hands are not the player's");
             reload::puppet_seat("the puppet hand is gone");
         }
+    }
+    if (g_said.zone != g_zone_was) {   // step 2c: another zone picked (or none)
+        if (!g_said.zone.empty()) LOGI("%s puppet: the hand onto the zone \"%s\"%s", TAG, g_said.zone.c_str(), leftgrip::has_hold(g_said.zone) ? " (its kept hold)" : " (no kept hold: the hand at its middle)");
+        g_zone_was = g_said.zone;
+        g_zone_turn_ok = false;
+        g_zone_take = !g_said.zone.empty();
     }
     static bool fly_was = false;
     if (g_fly != fly_was) { fly_was = g_fly; LOGI("%s puppet: the fly switch is %s", TAG, g_fly ? "ON: the head does not move the body" : "off"); }
@@ -383,8 +412,17 @@ void frame() {
 void pose() {
     g_asked_ok = false;
     if (!g_on) { measure_c2t(); return; }
+    if (!g_said.zone.empty() && !g_zone_turn_ok) {   // the hand keeps the turn it has now, in the gun's frame
+        Pose gun{}, lt{};
+        if (gun_world(gun) && leftgrip::ik_target_left(lt.p, lt.q)) { g_zone_turn = rel(gun, lt).q; g_zone_turn_ok = true; }
+    }
     Pose t{};
     if (!target_now(t)) return;
+    if (g_zone_take) {   // once per picked zone: let go of what was held, and dock on the new one when it has a kept hold
+        g_zone_take = false;
+        leftgrip::release("the app picked another zone");
+        if (g_said.lg && leftgrip::has_hold(g_said.zone)) leftgrip::take_now();
+    }
     g_asked = t;
     g_asked_ok = true;
     leftgrip::find_hand_iks();
