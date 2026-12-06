@@ -22,8 +22,9 @@
 //   "lg": true            the left grip is held
 //   "pose": [x y z qx qy qz qw]   the hand's IK target in the gun's own space (the proof: a pose a robot hand had), or
 //   "move": "mag-insert", "step": 0..steps    a track of tracks.json (per gun number): the carried magazine's place
-//                         from "start" to "end", metres from its seat in the gun's own axes, in even steps; the hand
-//                         is where it holds that magazine (reload.h works that out from its own hold)
+//                         on KEY FRAMES ("keys": [{"at", "pos"}], straight between neighbours; step 2b, 2026-12-06;
+//                         the old "start" / "end" = keys at 0 and "steps"), metres from its seat in the gun's own axes;
+//                         the hand is where it holds that magazine (reload.h works that out from its own hold)
 //   "cmd": "take" | "letgo", "cmd_seq": n    run once per new n: the magazine into the puppet hand / seated again
 //   "fly": true           THE FLY SWITCH: the head does not move the body (the app flies the simulator's head as a
 //                         camera). It goes to the scripts through the bridge (S_FLY); they hold the room step, the

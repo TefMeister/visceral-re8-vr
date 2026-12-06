@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include <windows.h>
 
@@ -43,7 +44,12 @@ struct Said {                              // evp.json as last read
     int cmd_seq = -1;
     Pose pose;
 };
-struct Track { int steps = DEFAULT_STEPS; Vec3 start{}, end{}; bool ok = false; };
+// RE8-107 step 2b (2026-12-06): a track is KEY FRAMES (plan 2026-12-06b, D5); straight between neighbouring keys.
+// Tefa: the magazine "going in through the handle at first"; one straight line could not both come up from the
+// hand's side and run straight inside the well.
+constexpr int MAX_KEYS = 64;
+struct Key { float at = 0.0f; Vec3 pos{0, 0, 0}; };
+struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; };
 
 Said g_said;
 bool g_fresh = false;                      // the file is younger than STALE_S
@@ -139,8 +145,69 @@ int gun_number() {
     return id.size() > 2 && id[0] == 'r' && id[1] == 'i' ? std::atoi(id.c_str() + 2) : 0;
 }
 
-// tracks.json: { "3046": { "mag-insert": { "steps": 60, "start": [x, y, z], "end": [x, y, z] } } }: where the
-// carried part is on the move's first and last frame, metres from its seat in the gun's own axes. Written by the app.
+// tracks.json: { "3046": { "mag-insert": { "steps": 60, "keys": [ {"at": 0, "pos": [x, y, z]}, {"at": 20, ...},
+// {"at": 60, "pos": [0, 0, 0]} ] } } }: where the carried part is on each key frame, metres from its seat in the gun's
+// own axes. Written by the app. The file of step 1 ("start" / "end", no "keys") is read as keys at 0 and at "steps".
+// Keys are sorted by "at"; a key outside 0..steps or with bad numbers is left out; fewer than two keys = no track.
+bool read_track(const json::Value* m, Track& tr) {
+    tr = Track{};
+    if (m == nullptr || m->kind != json::Value::OBJ) return false;
+    tr.steps = std::clamp((int)num(m->get("steps"), (float)DEFAULT_STEPS), 1, 600);
+    const json::Value* keys = m->get("keys");
+    float a[3], b[3];
+    if (keys != nullptr && keys->kind == json::Value::ARR) {
+        for (const auto& k : keys->arr) {
+            if (tr.keys.size() >= (size_t)MAX_KEYS) break;
+            Key key;
+            key.at = num(k.get("at"), -1.0f);
+            if (key.at < 0.0f || key.at > (float)tr.steps || !floats(k.get("pos"), a, 3)) continue;
+            key.pos = {a[0], a[1], a[2]};
+            tr.keys.push_back(key);
+        }
+        std::sort(tr.keys.begin(), tr.keys.end(), [](const Key& x, const Key& y) { return x.at < y.at; });
+    } else if (floats(m->get("start"), a, 3) && floats(m->get("end"), b, 3)) {
+        tr.keys.push_back({0.0f, {a[0], a[1], a[2]}});
+        tr.keys.push_back({(float)tr.steps, {b[0], b[1], b[2]}});
+    }
+    tr.ok = tr.keys.size() >= 2;
+    return tr.ok;
+}
+
+// where the part is at a step: straight between the two keys either side; before the first key / after the last
+// it stays on that key
+Vec3 track_at(const Track& tr, float step) {
+    if (step <= tr.keys.front().at) return tr.keys.front().pos;
+    for (size_t i = 1; i < tr.keys.size(); ++i) {
+        const Key& a = tr.keys[i - 1];
+        const Key& b = tr.keys[i];
+        if (step <= b.at) {
+            const float span = b.at - a.at;
+            const float k = span > 1e-4f ? (step - a.at) / span : 1.0f;
+            return a.pos + scaled(b.pos - a.pos, k);
+        }
+    }
+    return tr.keys.back().pos;
+}
+
+// one log line per move when tracks.json is read: which keys the mod now goes by
+void log_tracks() {
+    for (const auto& [gun, moves] : g_tracks.obj) {
+        if (moves.kind != json::Value::OBJ) continue;
+        for (const auto& [name, m] : moves.obj) {
+            Track tr;
+            if (!read_track(&m, tr)) { LOGW("%s puppet: gun %s move \"%s\": no usable keys (fewer than two)", TAG, gun.c_str(), name.c_str()); continue; }
+            std::string at;
+            char one[64];
+            for (const auto& k : tr.keys) {
+                std::snprintf(one, sizeof one, "%s%.0f (%.0f %.0f %.0f mm)", at.empty() ? "" : ", ", k.at, k.pos.x * 1000.0f, k.pos.y * 1000.0f, k.pos.z * 1000.0f);
+                at += one;
+            }
+            LOGI("%s puppet: gun %s move \"%s\": %zu keys of %d steps: %s%s", TAG, gun.c_str(), name.c_str(), tr.keys.size(), tr.steps, at.c_str(),
+                 m.get("keys") != nullptr ? "" : " (read from start / end)");
+        }
+    }
+}
+
 Track track_of(const std::string& move) {
     const float now = now_s();
     if (now - g_tracks_looked >= TRACKS_S) {
@@ -154,20 +221,14 @@ Track track_of(const std::string& move) {
             g_tracks = std::move(v);
             g_no_track_told = false;
             LOGI("%s puppet: tracks.json read (%zu gun(s))", TAG, g_tracks.obj.size());
+            log_tracks();
         }
     }
     Track tr;
     char n[16];
     std::snprintf(n, sizeof n, "%d", gun_number());
     const json::Value* gun = g_tracks.get(n);
-    const json::Value* m = gun != nullptr ? gun->get(move) : nullptr;
-    if (m == nullptr || m->kind != json::Value::OBJ) return tr;
-    float a[3], b[3];
-    if (!floats(m->get("start"), a, 3) || !floats(m->get("end"), b, 3)) return tr;
-    tr.steps = std::clamp((int)num(m->get("steps"), (float)DEFAULT_STEPS), 1, 600);
-    tr.start = {a[0], a[1], a[2]};
-    tr.end = {b[0], b[1], b[2]};
-    tr.ok = true;
+    read_track(gun != nullptr ? gun->get(move) : nullptr, tr);
     return tr;
 }
 
@@ -183,8 +244,7 @@ bool target_now(Pose& out) {
         if (!g_no_track_told) { g_no_track_told = true; LOGW("%s puppet: tracks.json has no move \"%s\" for gun %d: the hand stays the controller's", TAG, g_said.move.c_str(), gun_number()); }
         return false;
     }
-    const float k = std::clamp(g_said.step / (float)tr.steps, 0.0f, 1.0f);
-    const Vec3 off = tr.start + scaled(tr.end - tr.start, k);
+    const Vec3 off = track_at(tr, std::clamp(g_said.step, 0.0f, (float)tr.steps));
     return reload::mag_hand_target(off, out.p, out.q) && finite(out);
 }
 
