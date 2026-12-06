@@ -134,3 +134,10 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   word (the originals stay in "old saves for everything").
 - Added in between: Z / X fly lower / higher, Q / E step every ticked slider (the frame slider and the zone sliders have
   tick boxes), held = repeated at once; the app's own icon and a Desktop shortcut; the two one-click starts with icons.
+- **Evening fixes**: the keys-and-mouse watcher moved to a thread of its own (`Input.cs`, replacing MouseFly.cs and
+  Play.cs; it had first hung on a window event and most likely never started: F with the help box, the game reading
+  the mouse, dead fly buttons); the help box click-through and following the pointer every frame; the left-click picking
+  taken off on Tefa's word ("it's making things worse ... changes things when i don't want them to"; `Pick.cs` kept, not
+  wired). FLY mouse: left = ahead / back and left / right (level), middle = the picture slides left / right and up / down,
+  right = turn. Tefa: the mouse buttons "all good!", the help box smooth and F with it "yes", the keys and how to set them
+  in HELP & INFO "works" `[reported by Tefa 2026-12-06, n=1 each]`.
