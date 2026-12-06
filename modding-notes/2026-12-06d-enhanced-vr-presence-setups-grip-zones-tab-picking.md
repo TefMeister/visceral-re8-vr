@@ -126,3 +126,11 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   where it applies, same for recoil kick, to make sure that hands ride the gun all the way through the recoil
   animation"). This is the Timings tab: the game's own firing clip (and the muzzle flash, and the kick) frozen and stepped.
   b178 froze and stepped clips through Animation & Timing's script; rebuild 2 has nothing of it yet. Board row RE8-110.
+- **Tefa's answers, late afternoon** `[reported by Tefa 2026-12-06, n=1 each]`: per-gun SAVE ("yes"), a load of a LEMI
+  save taking the frame-20 key away again ("yep"), a double click opening a save in the open app, one copy only; F from
+  the game: FLY on and the mouse only moves the pointer (after the take-front fix); Ctrl + 1 on a zone and 1 opening it
+  ("works!" both); Z / X in FLY ("works"), Q / E on the ticked frame slider and zone sliders ("yes", "works"), 20 steps
+  a second "feels good". FIRE on the timeline (RE8-110): "Fable, i'm in no hurry". His two morning saves deleted on his
+  word (the originals stay in "old saves for everything").
+- Added in between: Z / X fly lower / higher, Q / E step every ticked slider (the frame slider and the zone sliders have
+  tick boxes), held = repeated at once; the app's own icon and a Desktop shortcut; the two one-click starts with icons.
