@@ -115,4 +115,4 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   mouse normally"): the app (`Play.cs`), while FLY is off and the game (or the simulator's preview) is the window in front,
   turns W A S D into the robot's left stick (measured: one second of it walks Ethan 1.4 m) and mouse moves into the
   simulator's head turning (yaw and pitch; the body and the robot's hands follow the head); those keys and moves are kept
-  from the game and the simulator. Alt+Tab gives the mouse back. The hooks need a real keyboard and mouse: untried.
+  from the game and the simulator. Alt+Tab gives the mouse back. Tefa tried it: "works perfectly" `[reported by Tefa 2026-12-06, n=1]`.
