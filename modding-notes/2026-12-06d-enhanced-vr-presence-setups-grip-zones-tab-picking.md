@@ -145,3 +145,12 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   from well-known dark palettes; Solarized left out for its contrast), REMOVE FLAG (was NO FINISH), the flag clickable like
   the key marks. Tefa: "very cool choices"; the flag jump and REMOVE FLAG, and the themes: "work" `[reported by Tefa
   2026-12-06, n=1]`. The robot ran the finish mark on Tefa's own path (keys 0 14 20 24 30 60, mark 22): PASS.
+- **Last round of the day**: Esc frees the mouse while playing, and playing takes the mouse only over the game's picture
+  (the game's title bar drags the window: "works!"); the zone rows: the hand onto magazine, slides and the well, the
+  sliders' way round on the well (the docked parts follow their kept hold, not the zone), "yes" each; the zone lag cut by
+  reading zones.json and tracks.json every 0.05 s (b213: "very good"); undo, redo and reset at the end of each row (↶ ↷ ⟲),
+  one step a click, that row only ("works", and HELP & INFO says what they are: "yes"); the simulator's window may be
+  minimised (the game ran at the same rate). The window's scrollbars and growing downward: "yep", "yes".
+  `[reported by Tefa 2026-12-06, n=1 each]`
+- **Left**: the zone spheres (FAULTS, `MODEL: FABLE`); FIRE on the timeline (RE8-110, Fable); hand poses (2e, Fable design);
+  headset tests: the finish mark's feel (RE8-105), rubber arms (RE8-109), and b205's list (RE8-106).
