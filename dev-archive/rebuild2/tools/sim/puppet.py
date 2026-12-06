@@ -5,7 +5,8 @@ rule never fires) from one small command file beside it, puppet_cmd.json; every 
 
     python puppet.py run                 the keeper (start it once, in the background; "stop" ends it)
     python puppet.py set key=value ...   change the command: right=x,y,z,yaw,pitch left=x,y,z,yaw,pitch (room metres,
-                                         degrees), lg rg lt rt (0..1), a b x y menu (0/1), lstick=x,y rstick=x,y
+                                         degrees), lg rg lt rt (0..1), a b x y menu (0/1), lstick=x,y rstick=x,y,
+                                         wobble=metres (default 0.002; 0 = the hands perfectly still, for work at the monitor)
     python puppet.py tap <button> [s]    press a button for s seconds (default 0.25), the poses kept
     python puppet.py glide left|right x,y,z [seconds]   move a hand there smoothly (a real hand never teleports)
     python puppet.py show                print the command
@@ -55,7 +56,7 @@ if __name__ == "__main__":
             except OSError: m = 0
             if m != stamp: stamp = m; d = load()
             if d.get("stop"): break
-            write(d, 0.002 * math.sin((time.time() - t0) * 40.0))
+            write(d, float(d.get("wobble", 0.002)) * math.sin((time.time() - t0) * 40.0))   # "wobble": metres; 0 = still (Tefa 2026-12-06: "i need them to be still")
             time.sleep(0.01)
         inp = I.Input().mode(poses="pass", buttons="pass"); I.write(inp)
         print("puppet stopped")
