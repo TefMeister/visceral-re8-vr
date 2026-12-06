@@ -6,7 +6,7 @@ rem Village started from Steam as usual (Virtual Desktop connected first: the ga
 rem Refuses when Village is already running.
 setlocal
 set SIM=%~dp0
-tasklist /FI "IMAGENAME eq re8.exe" | find /I "re8.exe" >nul && (echo Village is already running: close it first. & pause & exit /b 1)
+tasklist /FI "IMAGENAME eq re8.exe" | "%SystemRoot%\System32\find.exe" /I "re8.exe" >nul && (echo Village is already running: close it first. & pause & exit /b 1)
 echo Switching the robot off...
 python "%SIM%puppet.py" stop >nul 2>&1
 python "%USERPROFILE%\github-backups\_lanes-next-wt\plugins\lanes\tools\vrbench\vrbench.py" stop

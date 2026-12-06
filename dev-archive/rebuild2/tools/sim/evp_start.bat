@@ -7,7 +7,7 @@ rem   3. the head level, then the app
 rem Refuses when Village is already running (a second copy would start on top).
 setlocal
 set SIM=%~dp0
-tasklist /FI "IMAGENAME eq re8.exe" | find /I "re8.exe" >nul && (echo Village is already running: close it first. & pause & exit /b 1)
+tasklist /FI "IMAGENAME eq re8.exe" | "%SystemRoot%\System32\find.exe" /I "re8.exe" >nul && (echo Village is already running: close it first. & pause & exit /b 1)
 echo Starting the robot's hands...
 start "Robot hands (close to stop them)" /min python "%SIM%puppet.py" run
 timeout /t 2 /nobreak >nul
