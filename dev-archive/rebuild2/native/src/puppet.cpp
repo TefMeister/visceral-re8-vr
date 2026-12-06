@@ -30,7 +30,7 @@ namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
 constexpr float LOOK_S = 0.05f;            // how often evp.json is looked at
 constexpr float STALE_S = 2.0f;            // the app has not rewritten it for this long: it is gone, everything off
-constexpr float TRACKS_S = 0.33f;          // tracks.json: read again within a third of a second of a change
+constexpr float TRACKS_S = 0.05f;          // tracks.json: read again within a twentieth of a second of a change (was a third, 2026-12-06)
 constexpr float STATE_S = 0.25f;           // evp_state.json, four times a second
 constexpr float C2T_MAX_M = 0.30f;         // a controller further than this from its hand's target is not believed
 constexpr float C2T_SAVE_M = 0.005f;       // the kept offset is written again when it moved by this much

@@ -29,7 +29,8 @@ namespace vr8::leftgrip {
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
 constexpr float FILE_CHECK_S = 2.0f;        // gripdata.txt is read again when it changed (tuning without a relaunch)
-constexpr float ZONES_CHECK_S = 0.33f;      // zones.json (the Grip Zones window writes it): read again within a third of a second
+constexpr float ZONES_CHECK_S = 0.05f;      // zones.json (the Grip Zones window and Enhanced VR Presence write it): read again within a
+                                            // twentieth of a second (was a third: Tefa 2026-12-06, the zone followed "with quite a bit of lag")
 constexpr float STATE_EVERY_S = 0.25f;      // zones_state.json for the Grip Zones window, four times a second (b178's)
 // the zones' own sizes when zones.json names none (b178 settings.h): the slide 14 cm, its left side 10 cm (pistols), the
 // magazine 12 cm, the two-handed grip 10 cm (long guns only, b178 zones.cpp builtin_on)
