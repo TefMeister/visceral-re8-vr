@@ -32,6 +32,7 @@ enum class Owner : int {
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
     Wall,                // wall.cpp: a hand held out of the other hand and the other forearm (2026-12-02, RE8-104)
     Pool,                // pool.cpp: the pool's own objects (spheres, the second magazine) (2026-12-02)
+    ArmStretch,          // armstretch.cpp: the arms' joints moved out along their bones past the arm's reach (2026-12-06)
     Count,
 };
 const char* owner_name(Owner owner);
@@ -45,6 +46,9 @@ MO* joint_by_name(MO* transform, const wchar_t* name);
 void ask_joint_world(Owner owner, MO* joint, const Vec3& position, const Quat& rotation);
 void ask_joint_local(Owner owner, MO* joint, const Vec3& position, const Quat& rotation);
 void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale);
+// 2026-12-06 (armstretch.h): a joint's place on its parent's bone ONLY; its turn stays whoever's it is this frame. Its own
+// "one per joint" (beside a turn asked by another part: the sleeping arm's held turns and the stretch can both stand).
+void ask_local_position(Owner owner, MO* joint, const Vec3& position);
 // one of our OWN objects (pool.h): its transform's place, turn and size in the world
 void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);
 
@@ -52,6 +56,8 @@ void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat&
 // update_hand_ik, PrepareRendering pre). One ask per IK per frame (rule 3 for the arm); applied in flush() BEFORE the
 // joint asks, so a part that turns a finger joint still has the last word on it.
 void ask_hand_target(Owner owner, MO* ik, const Vec3& position, const Quat& rotation);
+// the hand target that flush() will use for this IK this frame (the first asker in Owner order); false = none asked
+bool asked_hand_target(MO* ik, Vec3& position);
 
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 

@@ -12,7 +12,7 @@ namespace vr8::jointwriter {
 namespace {
 constexpr float REPORT_EVERY_S = 60.0f;      // one line a minute: how many joints were written, how many refused
 
-enum class What : int { LocalRotation, JointWorld, JointLocal, JointScale, Transform };
+enum class What : int { LocalRotation, JointWorld, JointLocal, JointScale, Transform, LocalPosition };
 struct Ask {
     Owner owner;
     What what;
@@ -53,6 +53,7 @@ bool write(const Ask& ask) {
     case What::JointWorld: return joint_set_position().set_value(ask.target, &ask.position) && joint_set_rotation().set_value(ask.target, &ask.rotation);
     case What::JointLocal: return joint_set_local_position().set_value(ask.target, &ask.position) && set_local_rotation().set_value(ask.target, &ask.rotation);
     case What::JointScale: return joint_set_local_scale().set_value(ask.target, &ask.scale);
+    case What::LocalPosition: return joint_set_local_position().set_value(ask.target, &ask.position);
     case What::Transform:
         return target_set_position().set_value(ask.target, &ask.position) && target_set_rotation().set_value(ask.target, &ask.rotation) &&
                transform_set_local_scale().set_value(ask.target, &ask.scale);
@@ -73,6 +74,7 @@ const char* owner_name(Owner owner) {
     case Owner::Puppet: return "puppet";
     case Owner::Wall: return "wall";
     case Owner::Pool: return "pool";
+    case Owner::ArmStretch: return "arm-stretch";
     default: return "?";
     }
 }
@@ -95,6 +97,20 @@ void ask_joint_local(Owner owner, MO* joint, const Vec3& position, const Quat& r
 void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale) {
     if (joint == nullptr || !finite3(scale)) return;
     g_asks.push_back({owner, What::JointScale, joint, {}, {0, 0, 0, 1}, scale});
+}
+
+void ask_local_position(Owner owner, MO* joint, const Vec3& position) {
+    if (joint == nullptr || !finite3(position)) return;
+    g_asks.push_back({owner, What::LocalPosition, joint, position, {0, 0, 0, 1}, {}});
+}
+
+bool asked_hand_target(MO* ik, Vec3& position) {
+    const HandAsk* first = nullptr;
+    for (const auto& a : g_hand_asks)
+        if (a.ik == ik && (first == nullptr || (int)a.owner < (int)first->owner)) first = &a;
+    if (first == nullptr) return false;
+    position = first->position;
+    return true;
 }
 
 void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale) {
@@ -138,11 +154,13 @@ void flush() {
     }
     std::stable_sort(g_asks.begin(), g_asks.end(),
                      [](const Ask& a, const Ask& b) { return (int)a.owner < (int)b.owner; });
-    // one writer per joint: its turn / place is one thing, its scale another (the same owner asks both for a magazine)
-    std::map<std::pair<MO*, bool>, Owner> taken;
+    // one writer per joint: its turn / place is one thing, its scale another (the same owner asks both for a magazine), and
+    // its place on the bone alone a third (armstretch, 2026-12-06)
+    std::map<std::pair<MO*, int>, Owner> taken;
     static std::set<std::pair<int, int>> told;   // (first owner, refused owner): one log line per pair, ever
     for (const auto& ask : g_asks) {
-        auto [it, fresh] = taken.emplace(std::make_pair(ask.target, ask.what == What::JointScale), ask.owner);
+        const int slot = ask.what == What::JointScale ? 1 : ask.what == What::LocalPosition ? 2 : 0;
+        auto [it, fresh] = taken.emplace(std::make_pair(ask.target, slot), ask.owner);
         if (!fresh) {
             ++g_refused;
             if (told.insert({(int)it->second, (int)ask.owner}).second)

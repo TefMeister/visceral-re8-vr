@@ -18,6 +18,7 @@ add_library(visceral_re8 SHARED
     src/nodock.cpp
     src/jointwriter.cpp
     src/pool.cpp
+    src/armstretch.cpp
     src/ammo.cpp
     src/reload.cpp
     src/wall.cpp

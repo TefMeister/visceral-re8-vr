@@ -61,3 +61,20 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
 
 - Picking by a real click, the Grip zones tab and SAVE / LOAD SETUP: untried by Tefa.
 - Whether a zone tuned on the puppet hand is the same when worn (the plan's "worn check").
+
+## Later: the robot still and closer; rubber arms back (b210)
+
+- Tefa, trying it: *"right now the gun is held pointing down and the hands are shaking from side to side, i need them to be
+  still and just point normally"*, then *"needs to hold the weapon closer to the player, not completely stretched out right
+  hand ... hands have to stretch as far as a player can push their controllers ahead of them ... hands were stretching in
+  the build before we started rebuilding this mod from scratch"*.
+- `tools/sim/puppet.py`: `wobble=0` takes the robot's 2 mm shake away (the hands stayed the player's with it off); the
+  monitor pose `right=0.08,1.42,-0.27,21,69` with the head level holds the LEMI close, lower right, its aim near the
+  window's middle (kept in puppet_cmd.json).
+- **b210, `armstretch.cpp`**: b178's rubber arms (2026-11-08) ported, for BOTH arms: when a hand's target (the one a part
+  asked this frame, else the IK's own) is further from the shoulder than the arm is long, the joints from the elbow to the
+  hand move out along their bones by the same factor (up to x1.8), eased in and out; not in cutscenes, the game's own arms
+  or a sleeping controller; a target over 3 arm lengths away is ignored (at a save's load the target was 29 m away for a
+  frame). The joint writer has a place-only ask for it (the joints' turns stay whoever's). `[verified-live 2026-12-06,
+  simulator, n=1]`: the gun pushed 62 cm out, the left hand held on the slide's left side: left arm x1.36, right x1.24,
+  both hands on the gun in the picture. Not worn.

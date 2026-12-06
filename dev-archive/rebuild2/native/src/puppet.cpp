@@ -384,7 +384,8 @@ void frame() {
     g_fly = g_fresh && g_said.fly;
     bridge::write(bridge::S_FLY, g_fly ? 1.0f : 0.0f);
     if (g_on != was) {
-        if (g_on) LOGI("%s puppet: ON: the left hand is the app's (%s%s)", TAG, g_said.have_pose ? "a given pose" : "the move ", g_said.have_pose ? "" : g_said.move.c_str());
+        if (g_on) LOGI("%s puppet: ON: the left hand is the app's (%s%s)", TAG, g_said.have_pose ? "a given pose" : !g_said.zone.empty() ? "on the zone " : "the move ",
+                       g_said.have_pose ? "" : !g_said.zone.empty() ? g_said.zone.c_str() : g_said.move.c_str());
         else {
             LOGI("%s puppet: off: the left hand is the controller's again (%s)", TAG, !g_fresh ? "the app is gone" : !g_said.puppet ? "the app said so" : "no gun, or the hands are not the player's");
             reload::puppet_seat("the puppet hand is gone");
