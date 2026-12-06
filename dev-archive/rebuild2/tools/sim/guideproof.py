@@ -42,7 +42,9 @@ def run(let_go_at=None):
         say(pose=pose_at(t0, dy)); print("  down %.2f:" % dy, st("mag"))
     seen = []
     for dy in (-0.26, -0.22, -0.18, -0.16, -0.14, -0.12, -0.10, -0.08, -0.06, -0.04, -0.02, 0.0):
-        if let_go_at is not None and dy >= let_go_at:
+        if let_go_at == "path" and seen and seen[-1] == 6:   # let go the moment it is on its path, before the mark
+            say(lg=0); s = st("mag"); print("  let go at %.2f:" % dy, s); seen.append(s["mag"] % 10); break
+        if let_go_at not in (None, "path") and dy >= let_go_at:
             say(lg=0); s = st("mag"); print("  let go at %.2f:" % dy, s); seen.append(s["mag"] % 10); break
         say(pose=pose_at(t0, dy)); s = st("mag"); seen.append(s["mag"] % 10); print("  up %.2f:" % dy, s)
     time.sleep(1.0)
@@ -53,13 +55,15 @@ def run(let_go_at=None):
 if __name__ == "__main__":
     shutil.copyfile(TRACKS, TRACKS + ".guideproof-backup")
     all_ = json.load(open(TRACKS))
-    all_["3046"]["mag-insert"]["finish"] = 24
+    mv = all_["3046"]["mag-insert"]
+    if not mv.get("finish"): mv["finish"] = 24        # Tefa's own mark is kept when there is one
+    print("finish mark at", mv["finish"], "keys at", [k["at"] for k in mv.get("keys", [])])
     json.dump(all_, open(TRACKS + ".new", "w")); os.replace(TRACKS + ".new", TRACKS)
     try:
         print("== push it home")
         a = run()
         print("== let go below the mark")
-        b = run(let_go_at=-0.16)
+        b = run(let_go_at="path")
     finally:
         shutil.copyfile(TRACKS + ".guideproof-backup", TRACKS); os.remove(TRACKS + ".guideproof-backup")
         print("tracks.json put back")
