@@ -19,7 +19,9 @@ sys.path.insert(0, os.path.expanduser("~/github-backups/_lanes-next-wt/plugins/l
 import vb_input as I, vb_settings as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CMD = os.path.join(HERE, "puppet_cmd.json")
+# 2026-12-06 (Enhanced VR Presence on The Darkness): PUPPET_CMD and PUPPET_EVP point it at another game's files (the
+# command file and the app's evp.json); unset = Village's, as before.
+CMD = os.environ.get("PUPPET_CMD") or os.path.join(HERE, "puppet_cmd.json")
 DEFAULT = {"right": [0.20, 1.40, -0.40, 0, 0], "left": [-0.20, 1.20, -0.30, 0, 0], "lg": 0, "rg": 0, "lt": 0, "rt": 0,
            "a": 0, "b": 0, "x": 0, "y": 0, "menu": 0, "lstick": [0, 0], "rstick": [0, 0], "stop": 0}
 
@@ -45,7 +47,7 @@ def save(d):
 # (that flies the same head; the hands must stay put): then they keep where they were when it started. "follow": 0 = the
 # old way, fixed in the room.
 HEAD_FILE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "OpenXR-Simulator", "runtime_status.json")
-EVP_SAID = r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8\evp.json"
+EVP_SAID = os.environ.get("PUPPET_EVP") or r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8\evp.json"
 _head = {"at": 0.0, "pose": (0.0, 1.7, 0.0, 0.0), "fly": False, "held": None}
 def head_now():
     if time.time() - _head["at"] > 0.05:
