@@ -172,6 +172,7 @@ void switch_on(MO* go, MO* mesh) {
     dyn_ptr(mesh, "set_DrawDefault", {as_arg(true)});
     dyn_ptr(mesh, "set_RenderOutputID", {(void*)(uintptr_t)render_output_all()});
     dyn_ptr(mesh, "set_DrawShadowCast", {as_arg(false)});
+    dyn_ptr(mesh, "set_IgnoreDepth", {as_arg(false)});   // (b178's zone spheres set it so)
     dyn_ptr(go, "set_UpdateSelf", {as_arg(true)});
     dyn_ptr(go, "set_DrawSelf", {as_arg(false)});      // hidden until a part asks for it
 }
@@ -384,7 +385,15 @@ void frame() {
     for (BallObj& b : g_ball) {
         if (b.stage != Stage::READY) continue;
         const bool want = b.asked_frame + 1 >= g_frame;
-        if (want != b.shown) { b.shown = want; dyn_ptr(b.go, "set_DrawSelf", {as_arg(want)}); }
+        // 2026-12-06 (the spheres never showed in rebuild 2; Tefa needs them to tune the zones): shown the way b178's zone
+        // spheres were (visceral_re8_zones.lua set_on): the object made ACTIVE as well as drawn, and its mesh switched on
+        // again each time it shows; rebuild 2 had only flipped the drawing of an object that was never made active
+        if (want != b.shown) {
+            b.shown = want;
+            dyn_ptr(b.go, "setActive", {as_arg(want)});
+            dyn_ptr(b.go, "set_DrawSelf", {as_arg(want)});
+            if (want) { dyn_ptr(b.mesh, "set_Enabled", {as_arg(true)}); dyn_ptr(b.mesh, "set_DrawDefault", {as_arg(true)}); }
+        }
     }
     for (Copy& c : g_copy) {
         if (c.stage != Stage::READY) continue;
