@@ -78,3 +78,28 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   frame). The joint writer has a place-only ask for it (the joints' turns stay whoever's). `[verified-live 2026-12-06,
   simulator, n=1]`: the gun pushed 62 cm out, the left hand held on the slide's left side: left arm x1.36, right x1.24,
   both hands on the gun in the picture. Not worn.
+
+## Later still: the window downward, the finish mark (b211), saves per gun
+
+- **The window** (Tefa: "i want the EVP controls to always be visible and the others ... to extend out downwards"; "or
+  introduce sliders at the bottom and right hand side, like normal windows do"): the status, the fly strip, the tab row
+  and the timeline stay on top; the open tab's page hangs below and the window's height follows it to the screen's
+  bottom; smaller than its content it scrolls. The Grip zones tab is a dropdown list: open a zone, its four sliders with
+  - / + and values drop down under it. `[verified-live 2026-12-06, a picture of the window; the shrink by code]`
+- **The finish mark, b211** (Tefa: "after that 40% mark the game takes over and the mag gets pushed in all the way
+  automatically"; his answers: let go before it = it drops; the hand held on the magazine, also when LG is let go during
+  the game's push, then it "moves swiftly but smoothly to the real controller position"; "yes for all movable parts"):
+  the app's FINISH FROM HERE puts "finish" on the move in tracks.json (a red flag over the slider). In play
+  (`reload.cpp`), with a finish mark a magazine at the well rides its tuned path as far as the CONTROLLER has travelled
+  since it reached the well (the drawn hand is held on it, so the drawn hand cannot be the measure: found and fixed in the
+  first runs), past the mark the game takes it home along the rest of the path (about a third of a second), then the hand
+  glides back to the controller in 0.25 s. Without a mark: the quick way in as before. `[verified-live 2026-12-06,
+  simulator, guideproof.py, n=2 runs]`: in the hand -> on its path -> finished by the game -> seated; let go before the
+  mark -> falling. The racking slide is not in rebuild 2 yet: it gets the same mark when it is built. `reload.cpp` is
+  794 lines (the build's limit is 800): the next change to it splits it first.
+- **Saves per gun** (Tefa: "every gun gets a separate save file ... it only affects Lemi and doesn't load in any other
+  weapons tuning"): a save holds the gun in hand's part of tracks.json, zones.json and gripdata.txt only, in
+  Documents\Enhanced VR Presence\setups\<gun> (<number>)\; a load changes only that gun (what it had kept in its
+  before-load folder); every change made in the app writes that gun's autosave.evpsetup a moment later. Tefa's two saves
+  of the morning (one file for everything) were turned into LEMI-only saves; the originals are in "old saves for
+  everything". 51 self-test checks. `[verified-numerically 2026-12-06]`
