@@ -6,7 +6,8 @@ rule never fires) from one small command file beside it, puppet_cmd.json; every 
     python puppet.py run                 the keeper (start it once, in the background; "stop" ends it)
     python puppet.py set key=value ...   change the command: right=x,y,z,yaw,pitch left=x,y,z,yaw,pitch (room metres,
                                          degrees), lg rg lt rt (0..1), a b x y menu (0/1), lstick=x,y rstick=x,y,
-                                         wobble=metres (default 0.002; 0 = the hands perfectly still, for work at the monitor)
+                                         wobble=metres (default 0.002; 0 = the hands perfectly still, for work at the monitor),
+                                         follow=0/1 (default 1: the hands walk and turn with the simulator's head)
     python puppet.py tap <button> [s]    press a button for s seconds (default 0.25), the poses kept
     python puppet.py glide left|right x,y,z [seconds]   move a hand there smoothly (a real hand never teleports)
     python puppet.py show                print the command
@@ -36,9 +37,41 @@ def save(d):
         try: os.replace(tmp, CMD); return
         except PermissionError: time.sleep(0.005)
 
+# 2026-12-06 (Tefa: "when i move around in the game, like walk around and just look around with mouse, the robot right hand
+# goes as far forward as it can again"): his keys and mouse in the simulator's window move the SIMULATOR'S HEAD, the body
+# follows the head, and hands kept still in the room were left behind (measured: the head 2.7 m from where it started, the
+# arms stretched to reach). So "right" / "left" are where the hands are against a head standing at the room's middle
+# (0, 1.7, 0, looking ahead), and they walk and turn with the head as a player's would. Not while the app's fly camera is on
+# (that flies the same head; the hands must stay put): then they keep where they were when it started. "follow": 0 = the
+# old way, fixed in the room.
+HEAD_FILE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "OpenXR-Simulator", "runtime_status.json")
+EVP_SAID = r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8\evp.json"
+_head = {"at": 0.0, "pose": (0.0, 1.7, 0.0, 0.0), "fly": False, "held": None}
+def head_now():
+    if time.time() - _head["at"] > 0.05:
+        _head["at"] = time.time()
+        try:
+            h = json.load(open(HEAD_FILE))["head_tracking"]; p = h["position"]
+            _head["pose"] = (p["x"], p["y"], p["z"], math.degrees(h.get("yaw", 0.0)))
+        except Exception: pass
+        try: _head["fly"] = bool(json.load(open(EVP_SAID)).get("fly"))
+        except Exception: pass
+    if _head["fly"]:
+        if _head["held"] is None: _head["held"] = _head["pose"]
+        return _head["held"]
+    _head["held"] = None
+    return _head["pose"]
+def follow(hand, head):
+    hx, hy, hz, hyaw = head
+    a = math.radians(hyaw); c, s = math.cos(a), math.sin(a)
+    x, y, z = hand[0], hand[1] - 1.7, hand[2]
+    return [hx + c * x + s * z, hy + y, hz - s * x + c * z, hand[3] + hyaw, hand[4]]
+
 def write(d, w):
     inp = I.Input().mode(poses="set", buttons="set")
     r, l = d["right"], d["left"]
+    if d.get("follow", 1):
+        hd = head_now(); r, l = follow(r, hd), follow(l, hd)
     rp = I.pose_from_ypr([r[0] + w, r[1], r[2]], r[3], r[4]); lp = I.pose_from_ypr([l[0] + w, l[1], l[2]], l[3], l[4])
     inp.hand(S.HAND_RIGHT, grip=rp, aim=rp, squeeze=float(d["rg"]), trigger=float(d["rt"]), stick=tuple(d["rstick"]),
              a=bool(d["a"]), b=bool(d["b"]))

@@ -103,3 +103,11 @@ can do it on opus"*. Before that: the greyed-out buttons' words were unreadable;
   before-load folder); every change made in the app writes that gun's autosave.evpsetup a moment later. Tefa's two saves
   of the morning (one file for everything) were turned into LEMI-only saves; the originals are in "old saves for
   everything". 51 self-test checks. `[verified-numerically 2026-12-06]`
+- **The robot's hands follow the simulator's head** (Tefa: "when i move around in the game, like walk around and just look
+  around with mouse, the robot right hand ... stretches out again"). Measured (`tools/sim/reachcheck.py`): his keys and
+  mouse in the simulator's window had moved the SIMULATOR'S head 2.7 m in the room; the body follows the head, the robot's
+  controllers stayed where they were in the room, and the new rubber arms (b210) stretched to x1.8 to reach them. Not a
+  fault of the mod. `puppet.py`: the hands' places are now against a head at the room's middle and walk and turn with the
+  head (yaw only), except while the app's fly camera is on (then they keep where they were); `follow=0` = the old way.
+  After: the right hand 0.39 m from the neck with the head moved 1.5 m and turned 60 degrees, no stretch line in the log.
+  `[verified-live 2026-12-06, simulator, n=1]`
