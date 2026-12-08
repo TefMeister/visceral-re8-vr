@@ -328,6 +328,46 @@ re.on_script_reset(function()   -- the VR mode's own offsets back, so a reset ne
     if v and aim_base_rot then pcall(function() v.right_hand_rotation_offset = aim_base_rot; v.right_hand_position_offset = aim_base_pos end) end
 end)
 
+-- ---- THE WEAPON'S SIZE (2026-12-08, Tefa: "an app that resizes weapon ... make it a part of Gun poser - which needs to be
+-- renamed to weapon poser") -------------------------------------------------------------------------------------------------
+-- zones.json "aim".size (per weapon over "default", from Weapon Poser's SIZE slider): a change in percent, 0 = the size the game
+-- made it, -50 = half, +50 = one and a half. Set as the weapon object's own local scale, so the hands are never scaled. A weapon
+-- this script never sized is left exactly as the game has it (size 0 touches nothing); one it sized goes back to 1 at size 0.
+local SIZE_MIN, SIZE_MAX = -50, 50
+local size_xf_addr, size_applied = nil, nil
+local function weapon_xform()
+    local v = rawget(_G, "re8vr")
+    if not v or not v.weapon then return nil end
+    local xf
+    pcall(function()
+        local w, go = v.weapon, nil
+        pcall(function() go = w:call("get_GameObject") end)
+        if not go then pcall(function() go = w:call("get_owner") end) end
+        if go then xf = go:call("get_Transform") end
+    end)
+    return xf
+end
+local function size_tick(b)
+    local a = aim_for(gun_num(b)) or {}
+    local size = tonumber(a.size) or 0
+    if size < SIZE_MIN then size = SIZE_MIN elseif size > SIZE_MAX then size = SIZE_MAX end
+    local xf = weapon_xform()
+    if not xf then size_xf_addr, size_applied = nil, nil; return end
+    local addr = xf:get_address()
+    if addr == size_xf_addr and size == size_applied then return end
+    if addr ~= size_xf_addr and size == 0 then size_xf_addr, size_applied = addr, 0; return end   -- never sized here: leave it
+    local s = 1 + size / 100
+    local ok = pcall(function() xf:call("set_LocalScale", Vector3f.new(s, s, s)) end)
+    size_xf_addr, size_applied = addr, size
+    log.info(TAG .. string.format(" the weapon in hand %d: size %+d%% (scale %.2f)%s", gun_num(b), size, s, ok and "" or " - could not set"))
+end
+re.on_script_reset(function()   -- a weapon sized here goes back to its own size
+    if size_applied and size_applied ~= 0 then
+        local xf = weapon_xform()
+        if xf then pcall(function() xf:call("set_LocalScale", Vector3f.new(1, 1, 1)) end) end
+    end
+end)
+
 local function write_state(b)
     local st = { t = os.time(), gun = gun_num(b), zones = {}, spot = math.floor((b.r(153) or 0) + 0.5), rspot = math.floor((b.r(184) or 0) + 0.5) }   -- 153: the left hand's spot (Dock Poser); 184 (2026-11-02): the right hand's
     local hx, hy, hz, _, hon = live(b, 3)
@@ -388,6 +428,7 @@ re.on_application_entry("UpdateMotion", function()
     if now - last_reload_t > RELOAD_EVERY_S and now - last_edit_t > EDIT_QUIET_S then last_reload_t = now; load() end
     if now - last_state_t > STATE_EVERY_S then last_state_t = now; write_state(b) end
     aim_tick(b)
+    size_tick(b)
     if now - last_open_t > OPEN_EVERY_S then last_open_t = now; read_open() end
     -- a scene change destroys them: all made again, at most once a second
     if spawn_tried then
