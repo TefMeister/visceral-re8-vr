@@ -5,7 +5,7 @@ rule never fires) from one small command file beside it, puppet_cmd.json; every 
 
     python puppet.py run                 the keeper (start it once, in the background; "stop" ends it)
     python puppet.py set key=value ...   change the command: right=x,y,z,yaw,pitch left=x,y,z,yaw,pitch (room metres,
-                                         degrees), lg rg lt rt (0..1), a b x y menu (0/1), lstick=x,y rstick=x,y,
+                                         degrees), lg rg lt rt (0..1), a b x y menu lclick rclick (0/1), lstick=x,y rstick=x,y,
                                          wobble=metres (default 0.002; 0 = the hands perfectly still, for work at the monitor),
                                          follow=0/1 (default 1: the hands walk and turn with the simulator's head)
     python puppet.py tap <button> [s]    press a button for s seconds (default 0.25), the poses kept
@@ -76,9 +76,9 @@ def write(d, w):
         hd = head_now(); r, l = follow(r, hd), follow(l, hd)
     rp = I.pose_from_ypr([r[0] + w, r[1], r[2]], r[3], r[4]); lp = I.pose_from_ypr([l[0] + w, l[1], l[2]], l[3], l[4])
     inp.hand(S.HAND_RIGHT, grip=rp, aim=rp, squeeze=float(d["rg"]), trigger=float(d["rt"]), stick=tuple(d["rstick"]),
-             a=bool(d["a"]), b=bool(d["b"]))
+             a=bool(d["a"]), b=bool(d["b"]), stick_click=bool(d.get("rclick", 0)))
     inp.hand(S.HAND_LEFT, grip=lp, aim=lp, squeeze=float(d["lg"]), trigger=float(d["lt"]), stick=tuple(d["lstick"]),
-             x=bool(d["x"]), y=bool(d["y"]), menu=bool(d["menu"]))
+             x=bool(d["x"]), y=bool(d["y"]), menu=bool(d["menu"]), stick_click=bool(d.get("lclick", 0)))   # lclick / rclick: 2026-12-09 (Window View's CONTROL mode)
     I.write(inp)
 
 if __name__ == "__main__":
