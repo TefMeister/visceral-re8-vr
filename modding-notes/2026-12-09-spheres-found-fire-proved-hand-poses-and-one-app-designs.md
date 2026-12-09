@@ -116,6 +116,19 @@ Replaces decision D1 of 2026-12-06 ("the five apps stay") step by step, on Tefa'
    (b) Body Poser (approved 2026-12-08 as its own public app) built straight as the Body tab instead; (c) the app's repo
    is private today while the poser apps are public: public once the VR face works, or stay private.
 
+## 6. Tefa's answers (2026-12-09 18:4x, away from the PC: "pc all yours")
+
+Verbatim: *"i cannot be at the pc at the moment - 12 yes 13 retire 14 yes 15 public 10 we'll do it all from scratch 11 yes
+but you have to explain how to use it later in a MS session 9 if you can please test it. pc all yours"*
+
+- **One app (section 5): yes.** (a) Each separate app is **retired** once its tab has passed in the headset (repo kept,
+  a pointer, nothing deleted). (b) Body Poser is built **as the Body tab** (V7), not its own app. (c) The
+  enhanced-vr-presence repo goes **public** once the VR face works.
+- **Hand poses (section 3): yes, from scratch.** The b178 poses are not brought back; the files start empty and every
+  pose is made fresh (through Hand Poser in the headset or the Hand poses tab). Everything else in section 3 stands.
+- **FIRE (section 4): yes**, and a `/ms` session walks Tefa through using it once built.
+- **The spheres at the monitor:** checked by me first (robot and app), then by him.
+
 ## Not established
 
 - The spheres in the headset, and with Tefa's eyes at the monitor (b215 is installed).
