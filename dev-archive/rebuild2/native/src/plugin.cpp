@@ -32,6 +32,8 @@
 //   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
 //   puppet       the left hand on a move's pose while the desktop app says so; the fly switch (2026-12-05, RE8-107)
+//   fireclip     FIRE on the app's timeline: the next shot's clips held on the slider's frame (2026-12-09, RE8-110)
+//   handpose     a hand at a spot on the gun takes Hand Poser's pose for it, eased (2026-12-09, RE8-107 2e)
 // Not built yet (each comes with the first feature that needs it): the arm-solver hook (rule 8), the performance
 // recorder.
 //
@@ -50,7 +52,9 @@
 #include "doors.h"
 #include "doorsounds.h"
 #include "fingers.h"
+#include "fireclip.h"
 #include "gamearms.h"
+#include "handpose.h"
 #include "gun.h"
 #include "gate.h"
 #include "jointwriter.h"
@@ -82,6 +86,7 @@ void on_update() {
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
     if (switches::off("frame")) return;
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
+    if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
     if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
@@ -103,6 +108,7 @@ void measure() {                                   // after the joints are writt
 
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
+    if (!switches::off("handpose")) handpose::pose();   // 2026-12-09: before fingers: a hand at a spot is this part's
     if (!switches::off("fingers")) fingers::pose();
     if (!switches::off("carryarms")) carryarms::pose();
     if (!switches::off("sleephands")) sleephands::pose();

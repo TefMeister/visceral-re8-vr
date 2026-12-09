@@ -53,6 +53,10 @@ bool lg();             // the app's left grip (meant only while on())
 bool left_target(Vec3& p, Quat& q);     // the left hand IK's target in the world, now (false = not on)
 bool left_controller(Vec3& world);      // where a controller holding that hand would be (false = not on)
 bool fly();            // the fly switch is on
+// 2026-12-09 (RE8-110, fireclip.h): FIRE on the timeline, read from the same file whether puppet is on or not
+bool fire_on();        // the app is there and says "fire": true
+int fire_seq();        // +1 at every FIRE press (arms for the next shot)
+float fire_frame();    // the frame of the shot's clip to hold
 
 // 2026-12-06 (RE8-105, Tefa: "a key i can put on the slider, where after that point in the animation, it gets finished
 // automatically, even if the player lets go"): a move's track for PLAY, the gun in hand's, as tracks.json has it now.

@@ -23,6 +23,7 @@ namespace vr8::jointwriter {
 // For a hand IK the same: the first in this order places the hand this frame (the others are refused, counted).
 enum class Owner : int {
     FingersRest = 0,     // fingers.cpp: an empty hand's fingers held still
+    HandPose,            // handpose.cpp: a hand at a spot on the gun, on Hand Poser's pose for it (2026-12-09, RE8-107 2e)
     CarryArms,           // carryarms.cpp: the game's own arms held steady while Rose is carried
     SleepHands,          // sleephands.cpp: an arm held where it was while its controller is asleep
     SpineStill,          // spinestill.cpp: the lower spine's turn toward the view taken out again

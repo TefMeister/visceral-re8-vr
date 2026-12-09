@@ -24,6 +24,9 @@
 
 #include <windows.h>
 
+#include "fireclip.h"
+#include "handpose.h"
+
 namespace vr8::puppet {
 
 namespace {
@@ -38,7 +41,9 @@ constexpr int DEFAULT_STEPS = 60;
 
 struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 struct Said {                              // evp.json as last read
-    bool puppet = false, fly = false, lg = false, have_pose = false;
+    bool puppet = false, fly = false, lg = false, have_pose = false, fire = false;   // fire: 2026-12-09 (fireclip.h)
+    int fire_seq = 0;
+    float fire_frame = 0.0f;
     std::string move, cmd, zone;
     float step = 0.0f;
     int cmd_seq = -1;
@@ -138,6 +143,9 @@ void read_said(float now) {
     s.cmd = text(v.get("cmd"));
     s.step = num(v.get("step"), 0.0f);
     s.cmd_seq = (int)num(v.get("cmd_seq"), -1.0f);
+    s.fire = truth(v.get("fire"));
+    s.fire_seq = (int)num(v.get("fire_seq"), 0.0f);
+    s.fire_frame = num(v.get("fire_frame"), 0.0f);
     float f[7];
     if (floats(v.get("pose"), f, 7)) { s.pose = {{f[0], f[1], f[2]}, qnorm({f[3], f[4], f[5], f[6]})}; s.have_pose = true; }
     g_said = s;
@@ -342,6 +350,9 @@ void write_state() {
         zl += one;
     }
     out += ",\"zone\":\"" + (g_on ? g_said.zone : std::string()) + "\",\"zones\":[" + zl + "]";
+    // 2026-12-09: the hand poses (handpose.h: where each hand is, the pose file in use) and FIRE (fireclip.h)
+    out += ",\"lspot\":\"" + handpose::spot(0) + "\",\"rspot\":\"" + handpose::spot(1) + "\",\"lpose\":\"" + handpose::pose_file(0) +
+           "\",\"rpose\":\"" + handpose::pose_file(1) + "\"" + fireclip::state_json();
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
     const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
@@ -387,6 +398,9 @@ float track_nearest(const char* move, const Vec3& off, float& dist_m) {
 // LEARN the puppet's hand as that part's hold (leftgrip.cpp "the hand as it came, kept")
 bool lg() { return g_on && g_said.lg && (g_said.zone.empty() || leftgrip::has_hold(g_said.zone)); }
 bool fly() { return g_fly; }
+bool fire_on() { return g_fresh && g_said.fire; }
+int fire_seq() { return g_said.fire_seq; }
+float fire_frame() { return g_said.fire_frame; }
 
 bool left_target(Vec3& p, Quat& q) {
     Pose t{};

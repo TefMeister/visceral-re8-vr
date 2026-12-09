@@ -60,6 +60,8 @@ public:
     // a call with no result that takes ONE value type by pointer (the x64 ABI passes value types that way):
     // via.Joint.set_LocalRotation and the like. Works on native objects (joints, transforms) too.
     bool set_value(void* self, const void* value);
+    // a call with no result that takes ONE float (in a register): via.motion.TreeLayer.set_Speed / set_Frame (2026-12-09)
+    bool set_float(void* self, float value);
 
 private:
     bool usable();

@@ -65,6 +65,7 @@ bool write(const Ask& ask) {
 const char* owner_name(Owner owner) {
     switch (owner) {
     case Owner::FingersRest: return "fingers-rest";
+    case Owner::HandPose: return "hand-pose";
     case Owner::CarryArms: return "carry-arms";
     case Owner::SleepHands: return "sleep-hands";
     case Owner::SpineStill: return "spine-still";

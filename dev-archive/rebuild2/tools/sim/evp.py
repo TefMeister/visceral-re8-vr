@@ -48,6 +48,10 @@ def said(d):
     out = {"puppet": bool(d["puppet"]), "fly": bool(d["fly"]), "lg": bool(d["lg"]), "move": d["move"], "zone": d.get("zone", ""), "step": d["step"],
            "cmd": d["cmd"], "cmd_seq": int(d["cmd_seq"])}
     if d.get("pose"): out["pose"] = d["pose"]
+    # 2026-12-09 (RE8-110, fireclip.h): FIRE: fire=1 arms, fire_seq=n (a new n arms again), fire_frame=f the frame held
+    if "fire" in d: out["fire"] = bool(d["fire"])
+    if "fire_seq" in d: out["fire_seq"] = int(d["fire_seq"])
+    if "fire_frame" in d: out["fire_frame"] = float(d["fire_frame"])
     return out
 
 def state():

@@ -127,6 +127,12 @@ bool Call::set_value(void* self, const void* value) {
     return true;
 }
 
+bool Call::set_float(void* self, float value) {
+    if (self == nullptr || m_params != 1 || !usable()) return false;
+    m_found->call<void>(API::get()->get_vm_context(), self, value);
+    return true;
+}
+
 MO* component(MO* go, const char* type) {
     if (!is_managed(go)) return nullptr;
     auto* rt = API::get()->typeof(type);

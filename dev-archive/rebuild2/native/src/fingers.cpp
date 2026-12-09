@@ -3,6 +3,7 @@
 
 #include "base.h"
 #include "bridge.h"
+#include "handpose.h"
 #include "jointwriter.h"
 #include "ready.h"
 
@@ -111,6 +112,7 @@ void pose() {
         const Hand side = (Hand)s;
         const char* why = stand_down;
         if (why == nullptr && side == RIGHT && bridge::flag(bridge::S_WEAPON)) why = "a weapon in the hand";
+        if (why == nullptr && handpose::holds(side)) why = "a hand pose (handpose.h)";   // 2026-12-09
         if (why != nullptr) { set_holding(side, false, why); continue; }
         if (!find_joints(side, player.transform)) continue;
         auto& hand = g_hand[side];
