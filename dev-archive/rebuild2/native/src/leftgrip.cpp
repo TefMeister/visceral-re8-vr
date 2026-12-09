@@ -61,6 +61,8 @@ Part g_hand_in = Part::NONE;                // the zone the real hand is in now 
 bool g_take_now = false;
 bool g_spheres_file = false;                // spheres.txt is in the data folder
 std::string g_open_key;                     // the row open in the Grip Zones window (zones_open.json), "" = none
+float g_open_fresh_at = -1000.0f;           // when zones_open.json was last rewritten
+constexpr float OPEN_STALE_S = 3.0f;        // an open row not said again for this long is closed
 std::vector<ZoneNow> g_zones_now;           // every zone of the gun in hand at the last pose() (zones_now())
 std::filesystem::file_time_type g_open_time{};
 
@@ -138,10 +140,17 @@ void read_zones() {
         json::Value o;
         if (!eo && to != g_open_time && json::load_file(open_path, o) && o.kind == json::Value::OBJ) {
             g_open_time = to;
+            g_open_fresh_at = now;
             const json::Value* k = o.get("key");
             const std::string key = k != nullptr && k->kind == json::Value::STR ? k->s : std::string();
             if (key != g_open_key) LOGI("%s leftgrip: the row open in the Grip Zones window: %s", TAG, key.empty() ? "none" : key.c_str());
             g_open_key = key;
+        }
+        // 2026-12-09: the windows rewrite the file once a second while a row is open; one that was closed or died without
+        // saying "none" must not leave its sphere in the game (b178's script had the same 3 s rule)
+        if (!g_open_key.empty() && now - g_open_fresh_at > OPEN_STALE_S) {
+            LOGI("%s leftgrip: the open row (%s) was not said again for %.0f s: none", TAG, g_open_key.c_str(), OPEN_STALE_S);
+            g_open_key.clear();
         }
     }
     std::error_code ec;

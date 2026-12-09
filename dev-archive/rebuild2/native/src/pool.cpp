@@ -19,6 +19,14 @@ constexpr float STEADY_S = 3.0f;             // the player the same object, hand
 constexpr float STEP_EVERY_S = 0.10f;        // one making step at most this often (never a burst of new objects)
 constexpr float MESH_RETRY_S = 0.5f;         // a model still loading in the background is asked for again this often
 constexpr float MESH_WAIT_S = 10.0f;         // ... for this long, then the next model is tried
+// 2026-12-09, WHY THE SPHERES NEVER SHOWED [verified-live 2026-12-09, simulator, tools/sim/probe.py]: a model put on a mesh
+// part in the moment its file is first asked for never becomes ready (get_MeshReady stays false for good, also when the
+// model is set again later), and a part that is not ready draws nothing. The same model on a part made a few seconds
+// later is ready at once. So: the file is asked for FIRST, the model goes on only after FILE_LOAD_S, the part must
+// then say it is ready within READY_WAIT_S, and a part that does not is thrown away and made again (REMAKES_MAX times).
+constexpr float FILE_LOAD_S = 2.0f;
+constexpr float READY_WAIT_S = 3.0f;
+constexpr int REMAKES_MAX = 3;
 constexpr float VALID_EVERY_S = 1.0f;        // how often the pool asks the game whether its objects still exist
 constexpr float SPHERE_HALF_M = 0.030f;      // the test ball's half size by its own box [measured 2026-10-29, b178]
 constexpr float BODY_AWAY_M = 100.0f;        // the copy's Body joint this far under the magazine: only the magazine is seen
@@ -27,10 +35,13 @@ constexpr int COPIES = 3;                    // second magazines kept at once (o
 constexpr uint32_t RENDER_OUTPUT_ALL = 31u;  // via.render.RenderOutputID.All when the game does not tell
 const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mesh",
                                      "vfx/mesh/mesh_primitive/sphere_mediumpolygon.mesh"};
-constexpr const char* SPHERE_MATERIAL = "systems/effect/vfx_default_axis.mdf2";
+// NO MATERIAL ON THE SPHERES (2026-12-09) [verified-live 2026-12-09, simulator, n=3 spheres with, 13 without]: the orange
+// and white squares Tefa likes are the game's look for a mesh with NO material. With systems/effect/vfx_default_axis.mdf2
+// really applied (get_MaterialNum 1) a ready sphere draws NOTHING; b178's spheres only showed because its set_Material
+// never took (its note of 2026-10-30: "get_MaterialNum 0 on a drawn sphere"). So no material is set, ever.
 const wchar_t* const FOLDERS[] = {L"ModdedTemporaryObjects", L"Debug", L"Master"};
 
-enum class Stage { NONE, OBJECT, READY, FAILED };
+enum class Stage { NONE, OBJECT, CHECK, READY, FAILED };
 
 struct BallObj {
     MO* go = nullptr;
@@ -44,6 +55,8 @@ struct BallObj {
     float radius = 0.0f;
     int model = 0;                 // which of SPHERE_MESHES is being tried
     float tried_since = -1.0f, tried_at = -1.0f;
+    float set_at = -1.0f;          // when the model went on (CHECK: is the part ready yet)
+    int remakes = 0;               // how often this sphere was thrown away and made again in this scene
 };
 BallObj g_ball[BALLS];
 
@@ -76,8 +89,7 @@ unsigned g_frame = 1;
 unsigned g_generation = ~0u;
 float g_steady_since = -1.0f, g_step_at = -1000.0f, g_valid_at = -1000.0f;
 API::Resource* g_sphere_res[2]{};
-MO* g_material = nullptr;
-bool g_material_tried = false;
+float g_sphere_res_at[2]{-1.0f, -1.0f};      // when each model's file was first asked for
 int g_logged = 0;
 
 void say(const char* text) { if (g_logged++ < 400) LOGI("%s pool: %s", TAG, text); }
@@ -183,10 +195,30 @@ void let_go(MO*& go, MO*& mesh) {              // rule 7: our two holds back, no
     go = mesh = nullptr;
 }
 
+// the model's file, asked for ahead of the first sphere (see FILE_LOAD_S); true once model `m` has had its time
+bool sphere_files_ready(int m, float now) {
+    if (g_sphere_res[m] == nullptr) {
+        g_sphere_res[m] = API::get()->resource_manager()->create_resource("via.render.MeshResource", SPHERE_MESHES[m]);
+        if (g_sphere_res[m] != nullptr) g_sphere_res[m]->add_ref();
+        g_sphere_res_at[m] = now;
+    }
+    return now - g_sphere_res_at[m] >= FILE_LOAD_S;
+}
+
+// a sphere whose part never became ready: destroyed (the game's own call), our holds back, made again from nothing
+void throw_away(BallObj& b) {
+    if (is_managed(b.go) && valid(b.go)) dyn_ptr(b.go, "destroy", {(void*)b.go});
+    let_go(b.go, b.mesh);
+    b.transform = nullptr;
+    b.shown = false;
+}
+
 // ---- a sphere, one step at a time ------------------------------------------------------------------------------
 void step_ball(int i, float now) {
     BallObj& b = g_ball[i];
     if (b.stage == Stage::NONE) {
+        if (b.model >= 2) { b.stage = Stage::FAILED; LOGW("%s pool: sphere %d: no sphere model would load; it stays hidden", TAG, i); return; }
+        if (!sphere_files_ready(b.model, now)) return;                            // the files first, the object after
         wchar_t name[40];
         swprintf(name, 40, L"visceral_re8_ball_%d", i);
         b.go = make_object(name);
@@ -204,30 +236,34 @@ void step_ball(int i, float now) {
         if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d: its object and mesh part are made", TAG, i);
         return;
     }
+    if (b.stage == Stage::CHECK) {                                                // the model is on: is the part ready?
+        bool ready = false;
+        if (dyn_value(b.mesh, "get_MeshReady", &ready, sizeof ready) && ready) {
+            b.stage = Stage::READY;
+            b.shown = false;
+            if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d is ready (%s%s)", TAG, i, SPHERE_MESHES[b.model], b.remakes ? ", made again" : "");
+            return;
+        }
+        if (now - b.set_at < READY_WAIT_S) return;
+        throw_away(b);
+        ++b.remakes;
+        if (b.remakes > REMAKES_MAX) { ++b.model; b.remakes = 0; }
+        b.stage = Stage::NONE;
+        LOGW("%s pool: sphere %d: its mesh part did not become ready in %.0f s; thrown away, made again (try %d, model %d)", TAG, i,
+             READY_WAIT_S, b.remakes, b.model);
+        return;
+    }
     if (b.stage != Stage::OBJECT || now - b.tried_at < MESH_RETRY_S) return;
     b.tried_at = now;
-    if (b.model >= 2) { b.stage = Stage::FAILED; LOGW("%s pool: sphere %d: no sphere model would load; it stays hidden", TAG, i); return; }
-    if (g_sphere_res[b.model] == nullptr) {
-        g_sphere_res[b.model] = API::get()->resource_manager()->create_resource("via.render.MeshResource", SPHERE_MESHES[b.model]);
-        if (g_sphere_res[b.model] != nullptr) g_sphere_res[b.model]->add_ref();
-    }
     MO* holder = holder_of(g_sphere_res[b.model], "via.render.MeshResourceHolder");   // each sphere its own holder (b178, 2026-11-14)
     if (holder != nullptr) dyn_ptr(b.mesh, "setMesh", {(void*)holder});
     if (holder == nullptr || dyn_ptr(b.mesh, "getMesh") == nullptr) {
-        if (now - b.tried_since > MESH_WAIT_S) { ++b.model; b.tried_since = now; }
-        return;                                                                   // still loading: asked again later
+        if (now - b.tried_since > MESH_WAIT_S) { throw_away(b); ++b.model; b.remakes = 0; b.stage = Stage::NONE; }
+        return;                                                                   // no holder: asked again later
     }
-    if (!g_material_tried) {
-        g_material_tried = true;
-        auto* res = API::get()->resource_manager()->create_resource("via.render.MeshMaterialResource", SPHERE_MATERIAL);
-        if (res != nullptr) { res->add_ref(); g_material = holder_of(res, "via.render.MeshMaterialResourceHolder"); }
-        LOGI("%s pool: the spheres' material %s", TAG, g_material ? "is loaded" : "did NOT load (plain spheres)");
-    }
-    if (g_material != nullptr) dyn_ptr(b.mesh, "set_Material", {(void*)g_material});   // ONCE per object, here
-    switch_on(b.go, b.mesh);
-    b.stage = Stage::READY;
-    b.shown = false;
-    if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d is ready (%s)", TAG, i, SPHERE_MESHES[b.model]);
+    switch_on(b.go, b.mesh);                                                      // no material: see the top
+    b.stage = Stage::CHECK;
+    b.set_at = now;
 }
 
 // ---- the second magazine ---------------------------------------------------------------------------------------
@@ -385,12 +421,10 @@ void frame() {
     for (BallObj& b : g_ball) {
         if (b.stage != Stage::READY) continue;
         const bool want = b.asked_frame + 1 >= g_frame;
-        // 2026-12-06 (the spheres never showed in rebuild 2; Tefa needs them to tune the zones): shown the way b178's zone
-        // spheres were (visceral_re8_zones.lua set_on): the object made ACTIVE as well as drawn, and its mesh switched on
-        // again each time it shows; rebuild 2 had only flipped the drawing of an object that was never made active
+        // shown and hidden by its drawing switch, the mesh switched on again each time it shows. (b212's "made active as
+        // well" did nothing: this game's objects have no setActive, the log said so; the real cause is at FILE_LOAD_S.)
         if (want != b.shown) {
             b.shown = want;
-            dyn_ptr(b.go, "setActive", {as_arg(want)});
             dyn_ptr(b.go, "set_DrawSelf", {as_arg(want)});
             if (want) { dyn_ptr(b.mesh, "set_Enabled", {as_arg(true)}); dyn_ptr(b.mesh, "set_DrawDefault", {as_arg(true)}); }
         }
@@ -408,7 +442,7 @@ void frame() {
     g_step_at = now;
     for (int i = 0; i < BALLS; ++i) {
         BallObj& b = g_ball[i];
-        if (b.wanted && (b.stage == Stage::NONE || b.stage == Stage::OBJECT)) { step_ball(i, now); return; }
+        if (b.wanted && (b.stage == Stage::NONE || b.stage == Stage::OBJECT || b.stage == Stage::CHECK)) { step_ball(i, now); return; }
     }
     step_copy(now);
 }
