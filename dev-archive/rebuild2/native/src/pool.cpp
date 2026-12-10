@@ -38,7 +38,12 @@ const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_t
 // NO MATERIAL ON THE SPHERES (2026-12-09) [verified-live 2026-12-09, simulator, n=3 spheres with, 13 without]: the orange
 // and white squares Tefa likes are the game's look for a mesh with NO material. With systems/effect/vfx_default_axis.mdf2
 // really applied (get_MaterialNum 1) a ready sphere draws NOTHING; b178's spheres only showed because its set_Material
-// never took (its note of 2026-10-30: "get_MaterialNum 0 on a drawn sphere"). So no material is set, ever.
+// never took (its note of 2026-10-30: "get_MaterialNum 0 on a drawn sphere"). So that material is never set.
+// THE TEST BALL'S OWN MATERIAL (RE8-114, 2026-12-10, Tefa: the no-material look is see-through, "really hard to see where
+// it actually is") [verified-live 2026-12-10, simulator, pictures, n=1 ball]: with its own .mdf2 the test ball draws
+// SOLID red and white, lit by the scene, and the hand and gun in front of it hide it. The same .mdf2 on the plain sphere
+// model draws nothing, so only model 0 gets it; a material that did not take leaves the old see-through look.
+const char* const SPHERE_MATERIAL = "environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mdf2";
 const wchar_t* const FOLDERS[] = {L"ModdedTemporaryObjects", L"Debug", L"Master"};
 
 enum class Stage { NONE, OBJECT, CHECK, READY, FAILED };
@@ -89,6 +94,7 @@ unsigned g_frame = 1;
 unsigned g_generation = ~0u;
 float g_steady_since = -1.0f, g_step_at = -1000.0f, g_valid_at = -1000.0f;
 API::Resource* g_sphere_res[2]{};
+API::Resource* g_sphere_mat = nullptr;       // the test ball's own material, asked for with model 0's file
 float g_sphere_res_at[2]{-1.0f, -1.0f};      // when each model's file was first asked for
 int g_logged = 0;
 
@@ -201,6 +207,10 @@ bool sphere_files_ready(int m, float now) {
         g_sphere_res[m] = API::get()->resource_manager()->create_resource("via.render.MeshResource", SPHERE_MESHES[m]);
         if (g_sphere_res[m] != nullptr) g_sphere_res[m]->add_ref();
         g_sphere_res_at[m] = now;
+        if (m == 0 && g_sphere_mat == nullptr) {
+            g_sphere_mat = API::get()->resource_manager()->create_resource("via.render.MeshMaterialResource", SPHERE_MATERIAL);
+            if (g_sphere_mat != nullptr) g_sphere_mat->add_ref();
+        }
     }
     return now - g_sphere_res_at[m] >= FILE_LOAD_S;
 }
@@ -241,6 +251,13 @@ void step_ball(int i, float now) {
         if (dyn_value(b.mesh, "get_MeshReady", &ready, sizeof ready) && ready) {
             b.stage = Stage::READY;
             b.shown = false;
+            int mats = 0;
+            if (b.model == 0) {                                                   // solid: the ball's own material (RE8-114)
+                MO* mat = holder_of(g_sphere_mat, "via.render.MeshMaterialResourceHolder");
+                if (mat != nullptr) dyn_ptr(b.mesh, "set_Material", {(void*)mat});
+                dyn_value(b.mesh, "get_MaterialNum", &mats, sizeof mats);
+            }
+            if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d: %s", TAG, i, mats > 0 ? "solid (its own material is on)" : "see-through (no material)");
             if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d is ready (%s%s)", TAG, i, SPHERE_MESHES[b.model], b.remakes ? ", made again" : "");
             return;
         }
