@@ -41,11 +41,13 @@ Value VALUES[] = {
     {"holster.pouch_size", &RELOAD, 5, CM, 5.0f, 40.0f, "the ammo pouch: its radius, metres: the left hand takes a spare magazine inside it [kept]"},
     {"reload.well", &RELOAD, 0, CM, 2.0f, 30.0f, "a magazine goes in within this many metres of the well (only when zones.json names no well) [kept]"},
     {"reload.pull", &RELOAD, 1, CM, 2.0f, 30.0f, "a released magazine is out of the gun when pulled this many metres [kept]"},
-    {"wall.on", &WALL, 0, PLAIN, 0.0f, 1.0f, "the hand wall: 1 = a hand stops at the other hand and forearm, 0 = it only measures [kept]"},
-    {"wall.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand wall: the hand ball's radius, metres [kept]"},
-    {"wall.arm", &WALL, 2, CM, 1.0f, 12.0f, "the hand wall: the forearm tube's radius, metres [kept]"},
-    {"wall.palm", &WALL, 3, CM, 0.0f, 15.0f, "the hand wall: the hand ball's middle this many metres past the wrist [kept]"},
-    {"wall.show", &WALL, 4, PLAIN, 0.0f, 1.0f, "the hand wall: 1 = its shapes are drawn [kept]"},
+    // 2026-12-11 (b226): the hand wall as collide.* with the tags Enhanced VR Presence's Collision tab builds its rows from
+    // (the name is the sentence up to the colon; [switch] = a tick box, [m lo..hi] = a slider in cm; PORTING.md step 10)
+    {"collide.on", &WALL, 0, PLAIN, 0.0f, 1.0f, "the hand wall pushes: 1 = a hand stops at the other hand and forearm, 0 = it only measures [switch] [kept]"},
+    {"collide.show", &WALL, 4, PLAIN, 0.0f, 1.0f, "show the shapes: 1 = the wall's shapes are drawn as grey spheres [switch] [kept]"},
+    {"collide.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand ball: the radius of the ball round each hand [m 0.01..0.12] [kept]"},
+    {"collide.arm", &WALL, 2, CM, 1.0f, 12.0f, "the forearm balls: the radius of the balls along each forearm [m 0.01..0.12] [kept]"},
+    {"collide.palm", &WALL, 3, CM, 0.0f, 15.0f, "the palm from the wrist: how far the hand ball's middle sits past the wrist [m 0..0.15] [kept]"},
 };
 
 char g_series[64] = "";

@@ -16,7 +16,7 @@
 // which tells the app not to keep it a second time).
 //   holster.pouch_right / _up / _fwd / _size   the ammo pouch, METRES from the head (the bridge's unit for places)
 //   reload.well / reload.pull                  metres
-//   wall.on / wall.hand / wall.arm / wall.palm / wall.show
+//   collide.on / .show / .hand / .arm / .palm   the hand wall (b226: named and tagged for the app's Collision tab)
 //
 // Nothing here runs on the game's frame: start() is called once at load. Switch "gamevalues" in off.txt.
 // [compile-verified 2026-12-11]
