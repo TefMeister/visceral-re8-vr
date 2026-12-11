@@ -51,3 +51,18 @@ game's arm solve take new bone lengths?) measured first, with the test console.
   the right arm only). The legs' twist chains are shorter (3 and 2 joints).
 - Cutscenes: lengths go back to the game's own there by design; the moment of the change was not looked at.
 - The hand wall still measures the forearm before the lengths go in.
+
+## Later the same day: the recoil kick (RE8-133, b224) and the Moves controls on top (RE8-132)
+
+- `kick.cpp` (rules in kick.h): keys on the shot's frames from `kick.json`, the right hand IK's target moved at once before
+  the hand parts (`jointwriter::move_hand_target_now`), solved again at the flush. The gun's firing clip is the one FIRE
+  held, else the clip starting within 0.15 s of the trigger going down (log: "this gun's firing clip is 1").
+- `[verified-live 2026-12-11, simulator, n=1]` FIRE held, frame 0 against frame 2 (the built-in key 2.5 cm / 0.6 cm / 7 deg):
+  the gun moved 0.0333 m, along its own z -0.0290 (so +z is the muzzle's way), its z axis turned 7.00 deg upward; the right
+  hand moved 0.0257 m. With the left hand docked on the magazine: it moved 0.0244 m with the gun. LET GO: "the shot is over
+  (the gun went 2.5 cm back at its furthest)".
+- The app: the Moves controls sit under the slider in the always-shown band, the Moves tab is gone; the kick's keys on the
+  Timings tab (TabKick.cs).
+- Not established: the kick's feel worn; a free shot's kick seen in a picture (only its log line); other guns' clips.
+- Seen: Tefa's own start by the icon at 14:20 also landed on New Game (the Auto Save now reads "Village of Shadows"): F-356
+  is real for him too; the start script's menu steps need the picture check built in.
