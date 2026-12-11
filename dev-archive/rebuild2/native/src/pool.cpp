@@ -44,6 +44,30 @@ const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_t
 // SOLID red and white, lit by the scene, and the hand and gun in front of it hide it. The same .mdf2 on the plain sphere
 // model draws nothing, so only model 0 gets it; a material that did not take leaves the old see-through look.
 const char* const SPHERE_MATERIAL = "environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mdf2";
+// ONE COLOUR PER PART GROUP (RE8-122, 2026-12-11) [verified-live 2026-12-11, simulator, pictures, n=1 ball]: the test
+// ball's material tints by its BaseColor, but only its white half takes the tint (red x blue = dark purple). With the
+// engine's plain white texture on its colour map (slot "BaseMetalMap") the whole ball is the tint; Metallic 0 and
+// Roughness 0.6 make it an even matte colour that reads in a dark room (metallic it was dark with one bright spot).
+const char* const WHITE_TEXTURE = "systems/rendering/NullWhite.tex";
+constexpr float MATTE_METALLIC = 0.0f;
+constexpr float MATTE_ROUGHNESS = 0.6f;
+// red, green, blue per pool::Colour, in its order (Tefa may change any row)
+constexpr float COLOURS[(int)Colour::COUNT][3] = {
+    {1.00f, 0.45f, 0.00f},   // MOVING: slide, bolt, pump handle: orange
+    {0.10f, 0.40f, 1.00f},   // MAG: magazine: blue
+    {0.10f, 0.80f, 0.20f},   // FRONT_GRIP: green
+    {0.60f, 0.20f, 0.90f},   // DRUM: purple
+    {0.00f, 0.80f, 0.80f},   // WELL: where a magazine goes in: cyan
+    {1.00f, 0.85f, 0.10f},   // HOLSTER: the pouch and holster spots: yellow
+    {0.60f, 0.60f, 0.60f},   // WALL: the hand wall's test shapes: grey
+};
+// SOLID AGAINST THE GUN AND HANDS (RE8-114, 2026-12-11) [verified-live 2026-12-11, simulator, Tefa at the monitor: "that
+// works great", it rides the gun as one solid thing, nothing on hands, gun or body looks wrong]: the body, both hands
+// and the gun are drawn with IgnoreDepth on (over everything), so a ball never covers the parts of them inside it.
+// While any ball shows, their IgnoreDepth is switched off; when the last ball goes, each one this switched is put back.
+const wchar_t* const DEPTH_OBJECTS[] = {L"pl1000HandR", L"pl1000HandL"};   // the body and the gun come from ready / gun
+constexpr int DEPTH_MAX = 8;                 // meshes held at once (body, two hands, a gun or two after a switch)
+constexpr float DEPTH_LOOK_EVERY_S = 1.0f;   // while on, the hands are looked up again this often (a swap, a load)
 const wchar_t* const FOLDERS[] = {L"ModdedTemporaryObjects", L"Debug", L"Master"};
 
 enum class Stage { NONE, OBJECT, CHECK, READY, FAILED };
@@ -62,6 +86,12 @@ struct BallObj {
     float tried_since = -1.0f, tried_at = -1.0f;
     float set_at = -1.0f;          // when the model went on (CHECK: is the part ready yet)
     int remakes = 0;               // how often this sphere was thrown away and made again in this scene
+    bool solid = false;            // its own material took (only then can it be coloured)
+    Colour colour = Colour::MOVING;   // asked this frame
+    int painted = -1;              // the colour on it now (-1 = none yet)
+    int colour_var = -1;           // the material's BaseColor slot
+    bool dressed = false;          // plain white and matte (paint())
+    int dress_tries = 0;
 };
 BallObj g_ball[BALLS];
 
@@ -95,6 +125,7 @@ unsigned g_generation = ~0u;
 float g_steady_since = -1.0f, g_step_at = -1000.0f, g_valid_at = -1000.0f;
 API::Resource* g_sphere_res[2]{};
 API::Resource* g_sphere_mat = nullptr;       // the test ball's own material, asked for with model 0's file
+API::Resource* g_white = nullptr;            // the plain white texture, asked for with it
 float g_sphere_res_at[2]{-1.0f, -1.0f};      // when each model's file was first asked for
 int g_logged = 0;
 
@@ -210,9 +241,131 @@ bool sphere_files_ready(int m, float now) {
         if (m == 0 && g_sphere_mat == nullptr) {
             g_sphere_mat = API::get()->resource_manager()->create_resource("via.render.MeshMaterialResource", SPHERE_MATERIAL);
             if (g_sphere_mat != nullptr) g_sphere_mat->add_ref();
+            g_white = API::get()->resource_manager()->create_resource("via.render.TextureResource", WHITE_TEXTURE);
+            if (g_white != nullptr) g_white->add_ref();
         }
     }
     return now - g_sphere_res_at[m] >= FILE_LOAD_S;
+}
+
+// ---- the colours (RE8-122) ---------------------------------------------------------------------------------------
+// the slot named `want` among the material's textures or its variables; -1 = none
+int material_slot(MO* mesh, bool texture, const char* want) {
+    uint32_t n = 0;
+    if (!dyn_value(mesh, texture ? "getMaterialTextureNum" : "getMaterialVariableNum", &n, sizeof n, {(void*)0})) return -1;
+    for (uint32_t i = 0; i < n && i < 64; ++i)
+        if (read_string(dyn_ptr(mesh, texture ? "getMaterialTextureName" : "getMaterialVariableName", {(void*)0, (void*)(uintptr_t)i})) == want)
+            return (int)i;
+    return -1;
+}
+void set_material_float(MO* mesh, int var, float v) {
+    static API::Method* m = API::get()->tdb()->find_method("via.render.Mesh", "setMaterialFloat");
+    if (m != nullptr && var >= 0) m->call<void>(API::get()->get_vm_context(), mesh, (uint32_t)0, (uint32_t)var, v);
+}
+void set_material_float4(MO* mesh, int var, const float* rgba) {   // via.Float4 by pointer (the x64 ABI, as Call::set_value)
+    static API::Method* m = API::get()->tdb()->find_method("via.render.Mesh", "setMaterialFloat4");
+    if (m != nullptr && var >= 0) m->call<void>(API::get()->get_vm_context(), mesh, (uint32_t)0, (uint32_t)var, (void*)rgba);
+}
+
+// the asked colour onto a solid sphere: the first time plain white and matte, then only when its group's colour changes
+void paint(BallObj& b, int i) {
+    if (!b.solid || b.painted == (int)b.colour) return;
+    if (!b.dressed) {
+        if (b.dress_tries > 20) return;
+        b.colour_var = material_slot(b.mesh, false, "BaseColor");
+        if (b.colour_var < 0) {
+            if (++b.dress_tries == 21) LOGW("%s pool: sphere %d: its material has no BaseColor: it keeps its red and white", TAG, i);
+            return;
+        }
+        const int tex = material_slot(b.mesh, true, "BaseMetalMap");
+        MO* white = tex >= 0 ? holder_of(g_white, "via.render.TextureResourceHolder") : nullptr;   // one hold per sphere, kept
+        if (white != nullptr) dyn_ptr(b.mesh, "setMaterialTexture", {(void*)0, (void*)(uintptr_t)tex, (void*)white});
+        set_material_float(b.mesh, material_slot(b.mesh, false, "Metallic"), MATTE_METALLIC);
+        set_material_float(b.mesh, material_slot(b.mesh, false, "Roughness"), MATTE_ROUGHNESS);
+        b.dressed = true;
+        if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d: plain matte (%s)", TAG, i, white ? "white colour map on" : "NO white colour map: only its white half takes a colour");
+    }
+    const float* c = COLOURS[(int)b.colour];
+    const float rgba[4] = {c[0], c[1], c[2], 1.0f};
+    set_material_float4(b.mesh, b.colour_var, rgba);
+    float back[4]{};
+    const bool read = dyn_value(b.mesh, "getMaterialFloat4", back, sizeof back, {(void*)0, (void*)(uintptr_t)b.colour_var});
+    b.painted = (int)b.colour;
+    if (g_logged < 80) say((std::string("sphere ") + std::to_string(i) + " coloured as group " + std::to_string((int)b.colour) +
+                            (read && std::fabs(back[0] - rgba[0]) < 0.01f && std::fabs(back[2] - rgba[2]) < 0.01f ? " (read back: the same)" : " (READ BACK DIFFERS)")).c_str());
+}
+
+// ---- solid against the gun and hands (RE8-114) -----------------------------------------------------------------
+struct Depth { MO* mesh = nullptr; MO* owner = nullptr; };
+Depth g_depth[DEPTH_MAX];
+int g_depth_n = 0;
+bool g_depth_on = false;
+float g_depth_look_at = -1000.0f;
+int g_depth_back_seen = 0;
+MO* g_depth_hands[2]{};
+
+MO* find_object(const wchar_t* name) {
+    static Call find("via.Scene", "findGameObject(System.String)", 1);
+    MO* scene = current_scene();
+    MO* go = scene != nullptr ? find.ptr(scene, {(void*)managed_string(name)}) : nullptr;
+    return is_managed(go) ? go : nullptr;
+}
+
+// one object drawn over everything (IgnoreDepth on) is drawn in the world from now on, and remembered to be put back
+void depth_take(MO* go, const char* what) {
+    MO* mesh = go != nullptr && valid(go) ? component(go, "via.render.Mesh") : nullptr;
+    bool on = false;
+    if (mesh == nullptr || !dyn_value(mesh, "get_IgnoreDepth", &on, sizeof on) || !on) return;   // already in the world
+    int k = 0;
+    while (k < g_depth_n && g_depth[k].mesh != mesh) ++k;
+    if (k == g_depth_n && g_depth_n >= DEPTH_MAX) return;   // no room to remember it: left as the game has it
+    dyn_ptr(mesh, "set_IgnoreDepth", {as_arg(false)});
+    bool after = true;
+    dyn_value(mesh, "get_IgnoreDepth", &after, sizeof after);
+    if (k == g_depth_n) {
+        mesh->add_ref();
+        go->add_ref();
+        g_depth[g_depth_n++] = {mesh, go};
+        LOGI("%s pool: solid: %s is drawn in the world while a sphere shows (over everything: yes -> %s)", TAG, what, after ? "STILL YES" : "no");
+    } else if (++g_depth_back_seen <= 5) {
+        LOGI("%s pool: solid: the game drew %s over everything again: back in the world (%s)", TAG, what, after ? "STILL OVER" : "taken");
+    }
+}
+
+void depth_frame(bool any, float now) {
+    if (any) {
+        if (!g_depth_on) { g_depth_on = true; g_depth_look_at = -1000.0f; g_depth_back_seen = 0; }
+        if (now - g_depth_look_at >= DEPTH_LOOK_EVERY_S) {
+            g_depth_look_at = now;
+            for (int h = 0; h < 2; ++h) g_depth_hands[h] = find_object(DEPTH_OBJECTS[h]);
+        }
+        depth_take(ready::now().player, "the body");
+        depth_take(gun::now().object, "the gun");
+        depth_take(g_depth_hands[0], "the right hand");
+        depth_take(g_depth_hands[1], "the left hand");
+        return;
+    }
+    if (!g_depth_on) return;
+    g_depth_on = false;
+    g_depth_hands[0] = g_depth_hands[1] = nullptr;
+    int back = 0, gone = 0, refused = 0;
+    for (int k = 0; k < g_depth_n; ++k) {
+        Depth& d = g_depth[k];
+        if (valid(d.owner)) {
+            dyn_ptr(d.mesh, "set_IgnoreDepth", {as_arg(true)});
+            bool after = false;
+            dyn_value(d.mesh, "get_IgnoreDepth", &after, sizeof after);
+            after ? ++back : ++refused;
+        } else {
+            ++gone;
+        }
+        if (is_managed(d.mesh)) d.mesh->release();
+        if (is_managed(d.owner)) d.owner->release();
+        d = Depth{};
+    }
+    g_depth_n = 0;
+    LOGI("%s pool: solid: the last sphere went: %d put back over everything (read back)%s%s", TAG, back,
+         gone ? ", some went with their scene" : "", refused ? ", SOME DID NOT TAKE" : "");
 }
 
 // a sphere whose part never became ready: destroyed (the game's own call), our holds back, made again from nothing
@@ -257,6 +410,10 @@ void step_ball(int i, float now) {
                 if (mat != nullptr) dyn_ptr(b.mesh, "set_Material", {(void*)mat});
                 dyn_value(b.mesh, "get_MaterialNum", &mats, sizeof mats);
             }
+            b.solid = mats > 0;
+            b.dressed = false;
+            b.dress_tries = 0;
+            b.painted = -1;
             if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d: %s", TAG, i, mats > 0 ? "solid (its own material is on)" : "see-through (no material)");
             if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d is ready (%s%s)", TAG, i, SPHERE_MESHES[b.model], b.remakes ? ", made again" : "");
             return;
@@ -435,7 +592,9 @@ void frame() {
     if (player.player == nullptr) { g_steady_since = -1.0f; return; }
     check_valid(now);
     // show / hide by what was asked during the last frame
-    for (BallObj& b : g_ball) {
+    bool any_shown = false;
+    for (int i = 0; i < BALLS; ++i) {
+        BallObj& b = g_ball[i];
         if (b.stage != Stage::READY) continue;
         const bool want = b.asked_frame + 1 >= g_frame;
         // shown and hidden by its drawing switch, the mesh switched on again each time it shows. (b212's "made active as
@@ -445,7 +604,9 @@ void frame() {
             dyn_ptr(b.go, "set_DrawSelf", {as_arg(want)});
             if (want) { dyn_ptr(b.mesh, "set_Enabled", {as_arg(true)}); dyn_ptr(b.mesh, "set_DrawDefault", {as_arg(true)}); }
         }
+        if (b.shown) { paint(b, i); any_shown = true; }
     }
+    depth_frame(any_shown, now);
     for (Copy& c : g_copy) {
         if (c.stage != Stage::READY) continue;
         const bool want = c.asked_frame + 1 >= g_frame && c.gun_object == gun::now().object;
@@ -464,10 +625,11 @@ void frame() {
     step_copy(now);
 }
 
-void ball(int index, const Vec3& centre, float radius_m) {
+void ball(int index, const Vec3& centre, float radius_m, Colour colour) {
     if (index < 0 || index >= BALLS || !std::isfinite(centre.x) || !(radius_m > 0.0f)) return;
     BallObj& b = g_ball[index];
     b.wanted = true;
+    if ((int)colour >= 0 && colour < Colour::COUNT) b.colour = colour;
     b.asked_frame = g_frame;
     b.centre = centre;
     b.radius = radius_m;

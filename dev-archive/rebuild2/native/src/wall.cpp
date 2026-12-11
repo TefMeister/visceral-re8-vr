@@ -125,10 +125,10 @@ void draw(const wallmath::Arm arms[2], const Vec3 push[2]) {
     for (int i = 0; i < 2; ++i) {
         wallmath::Arm a = arms[i];
         a.wrist = a.wrist + v(push[i]);                       // where the hand ends up (the elbow barely moves)
-        if (n < pool::WALL_COUNT) pool::ball(pool::WALL_FIRST + n++, v(wallmath::hand_middle(a, g_palm_m)), g_hand_m);
+        if (n < pool::WALL_COUNT) pool::ball(pool::WALL_FIRST + n++, v(wallmath::hand_middle(a, g_palm_m)), g_hand_m, pool::Colour::WALL);
         for (int k = 0; k < ARM_BALLS && n < pool::WALL_COUNT; ++k) {
             const float t = (k + 0.5f) / ARM_BALLS;
-            pool::ball(pool::WALL_FIRST + n++, v(a.elbow + (a.wrist - a.elbow) * t), g_arm_m);
+            pool::ball(pool::WALL_FIRST + n++, v(a.elbow + (a.wrist - a.elbow) * t), g_arm_m, pool::Colour::WALL);
         }
     }
 }

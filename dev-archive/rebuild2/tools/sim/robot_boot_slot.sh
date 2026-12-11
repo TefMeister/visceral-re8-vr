@@ -7,6 +7,10 @@ S="$(cd "$(dirname "$0")" && pwd)"; G="/c/Steam/steamapps/common/Resident Evil V
 nap() { python -c "import time; time.sleep($1)"; }
 flick() { python "$S/puppet.py" set lstick=0,$1 >/dev/null; nap 0.03; python "$S/puppet.py" set lstick=0,0 >/dev/null; nap 2; }
 if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is already running"; exit 2; fi
+# 2026-12-11: one stick step too many in the main menu (New Game sits two above Continue, Load Game one) started a New
+# Game, whose autosave wrote over the Auto Save slot. So the whole save folder is copied away before every start.
+SAVES="$(ls -d /c/Steam/userdata/*/1196590/remote/win64_save 2>/dev/null | head -1)"
+if [ -n "$SAVES" ]; then KEEP="/d/claude video game stuff/save-backups/village-robot-starts/$(date +%Y-%m-%d_%H-%M-%S)"; mkdir -p "$KEEP" && cp -a "$SAVES/." "$KEEP/" && echo "saves copied away first"; fi
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
 powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
 nap 8; n=0; until grep -aq "textures have been setup" "$G/re2_framework_log.txt" 2>/dev/null || [ $n -ge 60 ]; do nap 2; n=$((n+1)); done

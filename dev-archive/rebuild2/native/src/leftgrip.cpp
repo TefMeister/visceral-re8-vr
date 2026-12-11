@@ -80,6 +80,16 @@ Quat qnorm(Quat q) {
 }
 float dist(Vec3 a, Vec3 b) { return length(a - b); }
 
+// the sphere colour of a zone by its part's group (pool.h, RE8-115): every slide, bolt and pump the same colour
+pool::Colour colour_of(Part p) {
+    switch (p) {
+    case Part::SLIDE: case Part::SLIDE_LEFT: return pool::Colour::MOVING;
+    case Part::MAG: case Part::MAG_HC: return pool::Colour::MAG;
+    case Part::GRIP: return pool::Colour::FRONT_GRIP;
+    default: return pool::Colour::MOVING;
+    }
+}
+
 std::string key(const std::string& gun, Part p) { return gun + " " + part_name(p); }
 
 // "zone <gun> <part> <r> <x> <y> <z>" and "hold <gun> <part> <x> <y> <z> <qx> <qy> <qz> <qw>"; # starts a comment
@@ -398,7 +408,7 @@ void pose() {
         int n = 0;
         for (const auto& z : seen) {
             if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
-            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) pool::ball(pool::ZONE_FIRST + n, z.centre, z.zone.r);
+            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) pool::ball(pool::ZONE_FIRST + n, z.centre, z.zone.r, colour_of(z.part));
             ++n;                                  // a zone keeps its own sphere whichever rows are open
         }
     }

@@ -735,9 +735,9 @@ void pose() {
     }
     // the tuning spheres: the pouch and the well
     Vec3 spot{}, world{};
-    if (leftgrip::sphere_wanted("pouch") && pouch_room(spot) && leftgrip::room_to_world(spot, world)) pool::ball(pool::POUCH, world, g_pouch[3]);
+    if (leftgrip::sphere_wanted("pouch") && pouch_room(spot) && leftgrip::room_to_world(spot, world)) pool::ball(pool::POUCH, world, g_pouch[3], pool::Colour::HOLSTER);
     place_well(gun_pose, seat);
-    if (leftgrip::sphere_wanted("well")) pool::ball(pool::WELL, g_well_c, g_well_r);
+    if (leftgrip::sphere_wanted("well")) pool::ball(pool::WELL, g_well_c, g_well_r, pool::Colour::WELL);
 }
 
 } // namespace vr8::reload

@@ -41,8 +41,14 @@ enum Ball : int {
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
 
-// asked every frame the sphere should show: its middle in the world and its radius in metres
-void ball(int index, const Vec3& centre, float radius_m);
+// THE SPHERES' COLOURS BY PART GROUP (RE8-122, Tefa 2026-12-11: "slides, bolts and pump handles are always same
+// colour, drum the same colour ... mag, front grip, parts to be grouped by different colour spheres"). The colour of
+// each group is one row of COLOURS in pool.cpp; every gun uses the same table.
+enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL, COUNT };
+// moving = the slide, the bolt, the pump handle (any side); holster = the pouch and every holster spot
+
+// asked every frame the sphere should show: its middle in the world, its radius in metres and its group's colour
+void ball(int index, const Vec3& centre, float radius_m, Colour colour);
 
 // THE SECOND MAGAZINE of the gun in hand. want_mag_copy(): called every frame a part may need it soon (the copy is
 // made once per gun, in the background of play); mag_copy(): asked every frame it should show, the magazine's place
