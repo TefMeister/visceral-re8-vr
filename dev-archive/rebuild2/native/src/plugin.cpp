@@ -62,6 +62,7 @@
 #include "leftgrip.h"
 #include "nodock.h"
 #include "armstretch.h"
+#include "bodyposer.h"
 #include "pool.h"
 #include "puppet.h"
 #include "reload.h"
@@ -119,9 +120,11 @@ void on_prepare_rendering() {
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
+    if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     jointwriter::flush();
+    if (!switches::off("bodyposer")) bodyposer::after_flush();   // the hands against their targets, with the lengths in
     if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them
     if (!switches::off("puppet")) puppet::after_flush();   // the state file for the app
     measure();

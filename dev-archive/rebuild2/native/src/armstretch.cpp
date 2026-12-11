@@ -2,6 +2,7 @@
 #include "armstretch.h"
 
 #include "base.h"
+#include "bodyposer.h"
 #include "bridge.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
@@ -36,8 +37,10 @@ struct Arm {
     int n = 0;
     bool looked = false;
     Vec3 rest[MAXJ] = {};           // each joint's own place on its parent's bone, as the game last had it
+    Vec3 pre[MAXJ] = {};            // what we asked BEFORE the solve last (the body's own lengths, bodyposer.h)
     Vec3 wrote[MAXJ] = {};          // what we asked last (a game that leaves the joint alone must not make the stretch grow)
     bool have_rest[MAXJ] = {};
+    float body[MAXJ] = {1, 1, 1, 1, 1, 1, 1, 1};   // each joint's bone made longer or shorter by the Body tab (1 = the game's)
     float k = 1.0f;                 // the stretch now (1 = the game's own arm)
     float logged_at = -100.0f;
     bool stretching = false;
@@ -67,13 +70,14 @@ void find_chain(Arm& a, MO* tf) {
 void ask(Arm& a, float k) {
     for (int i = 0; i < a.n; ++i) {
         if (!a.have_rest[i]) continue;
-        const Vec3 p{a.rest[i].x * k, a.rest[i].y * k, a.rest[i].z * k};
+        const float f = k * a.body[i];
+        const Vec3 p{a.rest[i].x * f, a.rest[i].y * f, a.rest[i].z * f};
         jointwriter::ask_local_position(jointwriter::Owner::ArmStretch, a.chain[i], p);
         a.wrote[i] = p;
     }
 }
 
-void one(Arm& a, MO* tf, bool allowed) {
+void one(Arm& a, MO* tf, bool allowed, bool body_on) {
     if (!a.looked) find_chain(a, tf);
     if (a.n == 0) return;
     // the rest: what the game has there now, unless it is still what we asked (then the game left it alone: keep ours)
@@ -81,9 +85,18 @@ void one(Arm& a, MO* tf, bool allowed) {
     for (int i = 0; i < a.n; ++i) {
         Vec3 p{};
         if (!joint_local_position().value(a.chain[i], &p, sizeof p) || !std::isfinite(p.x)) return;
-        const bool ours = a.have_rest[i] && length(p - a.wrote[i]) < 1e-5f;
+        const bool ours = a.have_rest[i] && (length(p - a.wrote[i]) < 1e-5f || length(p - a.pre[i]) < 1e-5f);
         if (!ours) { a.rest[i] = p; a.have_rest[i] = true; }
-        arm += length(a.rest[i]);
+        // 2026-12-11 (RE8-112): the body's own bone lengths: the joint under the upper arm carries the upper arm's length,
+        // every joint below it the forearm's. Written BEFORE the arm is solved (the solve then works with them); the
+        // stretch below is on top of them. While the hands are not the player's the game's own lengths stand.
+        const float was = a.body[i];
+        a.body[i] = body_on ? bodyposer::bone_factor(a.left, i == a.n - 1 ? 0 : 1) : 1.0f;
+        if (a.body[i] != 1.0f || was != 1.0f) {
+            a.pre[i] = Vec3{a.rest[i].x * a.body[i], a.rest[i].y * a.body[i], a.rest[i].z * a.body[i]};
+            jointwriter::ask_bone_place(jointwriter::Owner::ArmStretch, a.chain[i], a.pre[i], a.left ? leftgrip::ik_left() : leftgrip::ik_right());
+        }
+        arm += length(a.rest[i]) * a.body[i];
     }
     float want = 1.0f;
     Vec3 shoulder{}, target{};
@@ -119,8 +132,8 @@ void pose() {
     }
     if (player.transform == nullptr) return;
     leftgrip::find_hand_iks();
-    one(g_arm[0], player.transform, player.hands_are_players && !bridge::flag(bridge::S_LEFT_ASLEEP));
-    one(g_arm[1], player.transform, player.hands_are_players && !bridge::flag(bridge::S_RIGHT_ASLEEP));
+    one(g_arm[0], player.transform, player.hands_are_players && !bridge::flag(bridge::S_LEFT_ASLEEP), player.hands_are_players);
+    one(g_arm[1], player.transform, player.hands_are_players && !bridge::flag(bridge::S_RIGHT_ASLEEP), player.hands_are_players);
 }
 
 } // namespace vr8::armstretch

@@ -29,6 +29,8 @@ struct HandAsk {
     Quat rotation;
 };
 std::vector<HandAsk> g_hand_asks;
+struct BoneAsk { Owner owner; MO* joint; Vec3 position; MO* ik; };
+std::vector<BoneAsk> g_bone_asks;
 unsigned long long g_written = 0, g_refused = 0;
 float g_last_report = 0.0f;
 
@@ -75,6 +77,7 @@ const char* owner_name(Owner owner) {
     case Owner::Puppet: return "puppet";
     case Owner::Wall: return "wall";
     case Owner::Pool: return "pool";
+    case Owner::BodyPoser: return "body-poser";
     case Owner::ArmStretch: return "arm-stretch";
     default: return "?";
     }
@@ -103,6 +106,11 @@ void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale) {
 void ask_local_position(Owner owner, MO* joint, const Vec3& position) {
     if (joint == nullptr || !finite3(position)) return;
     g_asks.push_back({owner, What::LocalPosition, joint, position, {0, 0, 0, 1}, {}});
+}
+
+void ask_bone_place(Owner owner, MO* joint, const Vec3& local_position, MO* ik) {
+    if (joint == nullptr || !finite3(local_position)) return;
+    g_bone_asks.push_back({owner, joint, local_position, ik});
 }
 
 bool asked_hand_target(MO* ik, Vec3& position) {
@@ -136,6 +144,20 @@ void ask_hand_target(Owner owner, MO* ik, const Vec3& position, const Quat& rota
 }
 
 void flush() {
+    // the bones' lengths before anything is solved (2026-12-11, ask_bone_place)
+    std::set<MO*> solve_again;
+    {
+        std::stable_sort(g_bone_asks.begin(), g_bone_asks.end(),
+                         [](const BoneAsk& a, const BoneAsk& b) { return (int)a.owner < (int)b.owner; });
+        std::set<MO*> placed;
+        for (const auto& ask : g_bone_asks) {
+            if (!placed.insert(ask.joint).second) { ++g_refused; continue; }
+            if (!joint_set_local_position().set_value(ask.joint, &ask.position)) continue;
+            ++g_written;
+            if (ask.ik != nullptr && is_managed(ask.ik)) solve_again.insert(ask.ik);
+        }
+        g_bone_asks.clear();
+    }
     // the hand IKs first (2026-12-01): target moved, the arm solved again
     {
         std::stable_sort(g_hand_asks.begin(), g_hand_asks.end(),
@@ -149,9 +171,11 @@ void flush() {
             if (target_set_position().set_value(target, &ask.position) && target_set_rotation().set_value(target, &ask.rotation)) {
                 ik_calc().ptr(ask.ik);
                 ++g_written;
+                solve_again.erase(ask.ik);
             }
         }
         g_hand_asks.clear();
+        for (MO* ik : solve_again) ik_calc().ptr(ik);   // an arm whose bones changed and whose target nobody moved
     }
     std::stable_sort(g_asks.begin(), g_asks.end(),
                      [](const Ask& a, const Ask& b) { return (int)a.owner < (int)b.owner; });
