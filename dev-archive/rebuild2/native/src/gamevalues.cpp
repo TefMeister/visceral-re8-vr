@@ -1,0 +1,106 @@
+// gamevalues.cpp -- see gamevalues.h. The MCP Game Bridge in Village's mod; every value is a number in a tuning file.
+#define _CRT_SECURE_NO_WARNINGS   // plain C file calls, as puppet.cpp and leftgrip.cpp
+#include "gamevalues.h"
+
+#include "base.h"
+#include "paths.h"
+#include "switches.h"
+
+extern "C" {
+#include "gamebridge/bridge.h"
+}
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+namespace vr8::gamevalues {
+namespace {
+
+constexpr const char* HOST = "Visceral RE8";
+constexpr int FILE_MAX = 8;                  // no tuning file has more numbers than this
+constexpr float CM = 0.01f;                  // a file number in cm, handed out in metres
+constexpr float PLAIN = 1.0f;                // a file number handed out as it is
+
+// A tuning file as its owner reads it: this many numbers, these when the file or a number is missing. The defaults
+// are the owners' own (reload.cpp WELL_CM, PULL_OUT_CM, POUCH_CM; wall.cpp HAND_CM, ARM_CM, PALM_CM) and matter only
+// when a file is missing, which an install never leaves.
+struct File { const wchar_t* name; int count; float fallback[FILE_MAX]; };
+const File RELOAD{L"reload.txt", 6, {7.0f, 8.0f, -20.0f, -62.0f, 2.0f, 15.0f}};
+const File WALL{L"wall.txt", 5, {1.0f, 4.5f, 4.0f, 7.0f, 0.0f}};
+
+// One registered value: number `index` of `file`, times `scale`, kept inside lo..hi (the file's own units: the same
+// limits its owner clamps to, so the bridge never shows a number the game is not using).
+struct Value { const char* name; const File* file; int index; float scale, lo, hi; const char* help; };
+Value VALUES[] = {
+    {"holster.pouch_right", &RELOAD, 2, CM, -60.0f, 60.0f, "the ammo pouch: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.pouch_up", &RELOAD, 3, CM, -120.0f, 0.0f, "the ammo pouch: metres above the head (negative = below it) [kept]"},
+    {"holster.pouch_fwd", &RELOAD, 4, CM, -60.0f, 60.0f, "the ammo pouch: metres in front of the head [kept]"},
+    {"holster.pouch_size", &RELOAD, 5, CM, 5.0f, 40.0f, "the ammo pouch: its radius, metres: the left hand takes a spare magazine inside it [kept]"},
+    {"reload.well", &RELOAD, 0, CM, 2.0f, 30.0f, "a magazine goes in within this many metres of the well (only when zones.json names no well) [kept]"},
+    {"reload.pull", &RELOAD, 1, CM, 2.0f, 30.0f, "a released magazine is out of the gun when pulled this many metres [kept]"},
+    {"wall.on", &WALL, 0, PLAIN, 0.0f, 1.0f, "the hand wall: 1 = a hand stops at the other hand and forearm, 0 = it only measures [kept]"},
+    {"wall.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand wall: the hand ball's radius, metres [kept]"},
+    {"wall.arm", &WALL, 2, CM, 1.0f, 12.0f, "the hand wall: the forearm tube's radius, metres [kept]"},
+    {"wall.palm", &WALL, 3, CM, 0.0f, 15.0f, "the hand wall: the hand ball's middle this many metres past the wrist [kept]"},
+    {"wall.show", &WALL, 4, PLAIN, 0.0f, 1.0f, "the hand wall: 1 = its shapes are drawn [kept]"},
+};
+
+char g_series[64] = "";
+
+void read(const File& f, float out[FILE_MAX]) {
+    for (int i = 0; i < f.count; i++) out[i] = f.fallback[i];
+    FILE* in = _wfopen(paths::data(f.name).c_str(), L"r");
+    if (in == nullptr) return;
+    for (int i = 0; i < f.count; i++) {
+        float x = 0.0f;
+        if (std::fscanf(in, "%f", &x) != 1 || !std::isfinite(x)) break;
+        out[i] = x;
+    }
+    std::fclose(in);
+}
+
+// the whole file again, through a temporary one, so its owner never reads half a line
+bool write(const File& f, const float v[FILE_MAX]) {
+    const std::wstring path = paths::data(f.name), tmp = path + L".bridge-new";
+    FILE* out = _wfopen(tmp.c_str(), L"w");
+    if (out == nullptr) return false;
+    for (int i = 0; i < f.count; i++) std::fprintf(out, i == 0 ? "%g" : " %g", std::round(v[i] * 10.0f) / 10.0f);
+    std::fprintf(out, "\n");
+    std::fclose(out);
+    return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
+void get_value(char* out, size_t room, void* ctx) {
+    const Value& v = *static_cast<const Value*>(ctx);
+    float n[FILE_MAX];
+    read(*v.file, n);
+    std::snprintf(out, room, "%g", std::clamp(n[v.index], v.lo, v.hi) * v.scale);
+}
+
+int set_value(const char* text, void* ctx) {
+    const Value& v = *static_cast<const Value*>(ctx);
+    char* end = nullptr;
+    const float x = std::strtof(text, &end);
+    if (end == text || !std::isfinite(x)) return -1;
+    float n[FILE_MAX];
+    read(*v.file, n);
+    n[v.index] = std::clamp(x / v.scale, v.lo, v.hi);
+    return write(*v.file, n) ? 0 : -1;
+}
+
+} // namespace
+
+void start(const char* series) {
+    if (switches::off("gamevalues")) { LOGI("%s gamevalues: switched off in off.txt, no game bridge", TAG); return; }
+    std::snprintf(g_series, sizeof g_series, "%s", series);
+    for (Value& v : VALUES) bridge_var_fn(v.name, get_value, set_value, &v, v.help);
+    bridge_var_str("mod.series", g_series, sizeof g_series, 0, "which Visceral RE8 this is");
+    const bool up = bridge_start(HOST, series) != 0;
+    LOGI("%s gamevalues: the MCP Game Bridge %s, %d values (each a number in reload.txt or wall.txt)", TAG,
+         up ? "answers on its pipe" : "did NOT start", (int)(sizeof VALUES / sizeof VALUES[0]));
+}
+
+} // namespace vr8::gamevalues

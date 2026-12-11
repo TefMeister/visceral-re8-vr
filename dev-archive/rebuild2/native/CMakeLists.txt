@@ -38,8 +38,12 @@ add_library(visceral_re8 SHARED
     src/rec.cpp
     src/bodyturn.cpp
     src/sleephands.cpp
-    src/spinestill.cpp)
+    src/spinestill.cpp
+    src/gamevalues.cpp
+    src/gamebridge/bridge.c)   # 2026-12-11: the MCP Game Bridge (gamevalues.h)
 target_include_directories(visceral_re8 PRIVATE include src)
+set_source_files_properties(src/gamebridge/bridge.c PROPERTIES COMPILE_DEFINITIONS _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(visceral_re8 PRIVATE psapi)   # the game bridge's "modules" answer
 set_target_properties(visceral_re8 PROPERTIES OUTPUT_NAME "visceral_re8" PREFIX "")
 target_compile_definitions(visceral_re8 PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)

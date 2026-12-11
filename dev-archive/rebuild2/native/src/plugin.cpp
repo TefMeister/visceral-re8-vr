@@ -34,6 +34,7 @@
 //   puppet       the left hand on a move's pose while the desktop app says so; the fly switch (2026-12-05, RE8-107)
 //   fireclip     FIRE on the app's timeline: the next shot's clips held on the slider's frame (2026-12-09, RE8-110)
 //   handpose     a hand at a spot on the gun takes Hand Poser's pose for it, eased (2026-12-09, RE8-107 2e)
+//   gamevalues   THE MCP GAME BRIDGE: the tuning files' numbers by name, on a pipe; nothing on the frame (2026-12-11, DRK-039)
 // Not built yet (each comes with the first feature that needs it): the arm-solver hook (rule 8), the performance
 // recorder.
 //
@@ -54,6 +55,7 @@
 #include "fingers.h"
 #include "fireclip.h"
 #include "gamearms.h"
+#include "gamevalues.h"
 #include "handpose.h"
 #include "gun.h"
 #include "gate.h"
@@ -153,6 +155,7 @@ extern "C" __declspec(dllexport) bool reframework_plugin_initialize(const REFram
         return true;
     }
     LOGI("%s loaded: %s, the frame + still fingers + carry arms + body turn + sleeping hands + still spine + game arms + doors by hand + the recorders + the lean fix (measuring)", TAG, SERIES);
+    gamevalues::start(SERIES);   // 2026-12-11 (DRK-039): the MCP Game Bridge: the tuning files' numbers by name
     param->functions->on_pre_application_entry("UpdateBehavior", []() { on_update(); });
     param->functions->on_post_application_entry("PrepareRendering", []() { on_prepare_rendering(); });
     param->functions->on_post_application_entry("LockScene", []() { on_lock_scene(); });
