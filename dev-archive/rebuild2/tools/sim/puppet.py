@@ -8,6 +8,8 @@ rule never fires) from one small command file beside it, puppet_cmd.json; every 
                                          degrees), lg rg lt rt (0..1), a b x y menu lclick rclick (0/1), lstick=x,y rstick=x,y,
                                          wobble=metres (default 0.002; 0 = the hands perfectly still, for work at the monitor),
                                          follow=0/1 (default 1: the hands walk and turn with the simulator's head)
+    python puppet.py hold [game]         THE gun hold, the same for every game (village, the-darkness, ...): the gun
+                                         low and close in front, the left hand by the side (HOLD_* below)
     python puppet.py tap <button> [s]    press a button for s seconds (default 0.25), the poses kept
     python puppet.py glide left|right x,y,z [seconds]   move a hand there smoothly (a real hand never teleports)
     python puppet.py show                print the command
@@ -24,6 +26,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CMD = os.environ.get("PUPPET_CMD") or os.path.join(HERE, "puppet_cmd.json")
 DEFAULT = {"right": [0.20, 1.40, -0.40, 0, 0], "left": [-0.20, 1.20, -0.30, 0, 0], "lg": 0, "rg": 0, "lt": 0, "rt": 0,
            "a": 0, "b": 0, "x": 0, "y": 0, "menu": 0, "lstick": [0, 0], "rstick": [0, 0], "stop": 0}
+
+# 2026-12-11 (Tefa: "have the darkness robot also hold guns like re8 does, closer to player ... make this sort of gun
+# holding universal across all games"): ONE hold for every game's robot. The PLACE is the same everywhere (Village's: the
+# gun low and close in front, a little right of the nose; the left hand down by the side); only the WRIST differs, because
+# each game lays its gun into the controller its own way. A new game gets its own wrist row, found once by looking at a
+# picture (the barrel points straight ahead); until then it takes the "other" row.
+HOLD_PLACE_R = [0.08, 1.42, -0.27]     # room metres: right, height, forward (minus = in front)
+HOLD_PLACE_L = [-0.45, 1.00, 0.10]     # the left hand hangs by the side
+HOLD_WRIST = {                          # yaw, pitch (degrees) that make the game's gun point straight ahead
+    "village": [21, 69],                # Visceral RE8 (the LEMI), the hold used since 2026-12-06
+    "the-darkness": [0, 55],            # The Darkness port, b086 (the 1911), seen 2026-12-11
+    "other": [0, 0],
+}
+
+def hold_for(game):
+    w = HOLD_WRIST.get(game, HOLD_WRIST["other"])
+    return {"right": HOLD_PLACE_R + w, "left": HOLD_PLACE_L + [0, 0]}
 
 def load():
     for _ in range(20):
@@ -101,6 +120,10 @@ if __name__ == "__main__":
             k, v = kv.split("=", 1)
             d[k] = [float(x) for x in v.split(",")] if "," in v else float(v)
         save(d); print({k: d[k] for k in ("right", "left", "lg", "rg", "lt", "rt", "b")})
+    elif act == "hold":
+        game = sys.argv[2] if len(sys.argv) > 2 else "village"
+        d = load(); d.update(hold_for(game)); save(d)
+        print("the gun hold for", game if game in HOLD_WRIST else game + " (no wrist row yet: 'other')", d["right"], d["left"])
     elif act == "tap":
         d = load(); d[sys.argv[2]] = 1; save(d); time.sleep(float(sys.argv[3]) if len(sys.argv) > 3 else 0.25)
         d = load(); d[sys.argv[2]] = 0; save(d); print("tapped", sys.argv[2])

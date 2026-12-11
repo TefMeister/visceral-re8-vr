@@ -9,11 +9,12 @@ setlocal
 set SIM=%~dp0
 tasklist /FI "IMAGENAME eq re8.exe" | "%SystemRoot%\System32\find.exe" /I "re8.exe" >nul && (echo Village is already running: close it first. & pause & exit /b 1)
 echo Starting the robot's hands...
+python "%SIM%puppet.py" hold village >nul
 start "Robot hands (close to stop them)" /min python "%SIM%puppet.py" run
-timeout /t 2 /nobreak >nul
+"%SystemRoot%\System32\timeout.exe" /t 2 /nobreak >nul
 echo Starting Village with the robot: about 2 minutes. Do not click into the game window while it loads...
 "%ProgramFiles%\Git\bin\bash.exe" "%SIM%robot_boot_slot.sh" 1
 python -c "import sys; sys.path.insert(0, r'%SIM%'); import evp; evp.head([0, 1.7, 0, 0, 0])"
 start "" "%USERPROFILE%\github-backups\enhanced-vr-presence\dist\EnhancedVRPresence.exe"
 echo Done: press "Game left, app right" in Enhanced VR Presence.
-timeout /t 8 >nul
+"%SystemRoot%\System32\timeout.exe" /t 8 >nul
