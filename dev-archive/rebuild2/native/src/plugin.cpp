@@ -63,6 +63,7 @@
 #include "nodock.h"
 #include "armstretch.h"
 #include "bodyposer.h"
+#include "kick.h"
 #include "pool.h"
 #include "puppet.h"
 #include "reload.h"
@@ -115,6 +116,7 @@ void on_prepare_rendering() {
     if (!switches::off("sleephands")) sleephands::pose();
     if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
     if (!switches::off("doors")) doors::pose();
+    if (!switches::off("kick") && !switches::off("fireclip")) kick::pose();   // 2026-12-11 (RE8-133): before every hand part: they read the kicked gun hand
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare

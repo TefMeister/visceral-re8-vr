@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "bridge.h"
 #include "gun.h"
 #include "puppet.h"
 #include "ready.h"
@@ -46,6 +47,12 @@ float g_slow = 1.0f;                       // the time scale the slow shot runs 
 float g_scale_before = 1.0f;               // the scene's own time scale, put back after
 float g_slow_since = 0.0f;
 unsigned g_slow_clip = 0;
+// the gun's firing clip, for kick.h
+constexpr float TRIGGER_S = 0.15f;         // a clip starting on the gun this soon after the trigger went down is its shot
+constexpr float TRIGGER_DOWN = 0.5f;
+unsigned g_shot_id = 0, g_seen_gid = 0, g_shot_gun_generation = ~0u;
+bool g_trigger_was = false, g_shot_now = false;
+float g_trigger_at = -100.0f, g_shot_frame = 0.0f;
 
 Call& get_layer() { static Call c("via.motion.Motion", "getLayer", 1); return c; }
 Call& layer_count() { static Call c("via.motion.Motion", "getLayerCount", 0); return c; }
@@ -170,6 +177,23 @@ std::string body_list() {
 
 void frame() {
     find_motions();
+    {   // which clip is this gun's shot, and is it on the gun now (kick.h)
+        if (gun::now().generation != g_shot_gun_generation) { g_shot_gun_generation = gun::now().generation; g_shot_id = 0; g_seen_gid = 0; }
+        const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
+        if (trigger && !g_trigger_was) g_trigger_at = now_s();
+        g_trigger_was = trigger;
+        MO* l0 = layer(g_gun_motion, 0);
+        const unsigned id0 = id_of(l0);
+        if (id0 != g_seen_gid) {
+            if (g_shot_id == 0 && g_seen_gid != 0 && id0 != 0 && now_s() - g_trigger_at < TRIGGER_S) {
+                g_shot_id = id0;
+                LOGI("%s fireclip: this gun's firing clip is %u (it started with the trigger)", TAG, id0);
+            }
+            g_seen_gid = id0;
+        }
+        g_shot_now = l0 != nullptr && id0 != 0 && id0 == g_shot_id;
+        if (g_shot_now) g_shot_frame = floatish(get_frame(), l0, 0.0f);
+    }
     const bool want = puppet::fire_on();
     const int seq = puppet::fire_seq();
     g_frame = puppet::fire_frame();
@@ -213,6 +237,7 @@ void frame() {
         }
         if (gl != nullptr && gid != 0 && gid != g_gun_id_before) {
             g_gun_hold = {true, speed_of(gl), end_of(gl), gid};
+            g_shot_id = gid;
             catch_body();
             g_frames_held = 0;
             g_st = St::HELD;
@@ -243,6 +268,13 @@ void frame() {
         for (unsigned i = 0; i < MAX_LAYERS; ++i)
             if (g_body_hold[i].held) hold_one(layer(g_body_motion, i), g_body_hold[i]);
     }
+}
+
+bool shot(float& frame) {
+    if (g_st == St::HELD) { frame = g_frame; return true; }   // FIRE holds it: the slider's frame
+    if (!g_shot_now) return false;
+    frame = g_shot_frame;
+    return true;
 }
 
 std::string state_json() {

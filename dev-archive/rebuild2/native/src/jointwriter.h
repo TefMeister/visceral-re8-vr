@@ -33,6 +33,7 @@ enum class Owner : int {
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
     Wall,                // wall.cpp: a hand held out of the other hand and the other forearm (2026-12-02, RE8-104)
     Pool,                // pool.cpp: the pool's own objects (spheres, the second magazine) (2026-12-02)
+    Kick,                // kick.cpp: the gun hand's target pushed by the recoil kick (2026-12-11, RE8-133); moved at once, see below
     BodyPoser,           // bodyposer.cpp: the body's own sizes: bone lengths, thickness, the hands' size (2026-12-11, RE8-112)
     ArmStretch,          // armstretch.cpp: the arms' joints moved out along their bones past the arm's reach (2026-12-06)
     Count,
@@ -67,6 +68,11 @@ bool asked_hand_target(MO* ik, Vec3& position);
 // 0.00002 m from its target; written with no new solve: 0.13 m off]. `ik` = the arm's hand IK to solve again after the
 // write (nullptr: a joint the solve does not read, a twist joint). One ask per joint per frame, the first in Owner order.
 void ask_bone_place(Owner owner, MO* joint, const Vec3& local_position, MO* ik);
+
+// 2026-12-11 (kick.h, RE8-133): a hand IK's target moved NOW, not at the flush, so the parts that run after it this frame
+// read the moved target (the left hand's dock measures from the gun hand); the arm is solved again at the flush. Only
+// for a part that runs BEFORE every part that reads that target (plugin.cpp's order). false = could not be written.
+bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation);
 
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 

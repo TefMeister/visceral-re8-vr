@@ -31,5 +31,8 @@ namespace vr8::fireclip {
 
 void frame();               // UpdateBehavior pre, after puppet::frame()
 std::string state_json();   // ",\"fire\":{...}" for the app's state file
+// 2026-12-11 (kick.h): a shot's clip is on the gun now (playing, slowed or held by FIRE): the frame it stands on. The
+// gun's firing clip is the one FIRE held, else the clip that started on the gun within TRIGGER_S of the trigger going down.
+bool shot(float& frame);
 
 } // namespace vr8::fireclip

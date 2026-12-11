@@ -31,6 +31,7 @@ struct HandAsk {
 std::vector<HandAsk> g_hand_asks;
 struct BoneAsk { Owner owner; MO* joint; Vec3 position; MO* ik; };
 std::vector<BoneAsk> g_bone_asks;
+std::set<MO*> g_solve_pending;     // arms whose target was moved at once this frame (move_hand_target_now)
 unsigned long long g_written = 0, g_refused = 0;
 float g_last_report = 0.0f;
 
@@ -77,6 +78,7 @@ const char* owner_name(Owner owner) {
     case Owner::Puppet: return "puppet";
     case Owner::Wall: return "wall";
     case Owner::Pool: return "pool";
+    case Owner::Kick: return "kick";
     case Owner::BodyPoser: return "body-poser";
     case Owner::ArmStretch: return "arm-stretch";
     default: return "?";
@@ -113,6 +115,16 @@ void ask_bone_place(Owner owner, MO* joint, const Vec3& local_position, MO* ik) 
     g_bone_asks.push_back({owner, joint, local_position, ik});
 }
 
+bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation) {
+    if (ik == nullptr || !is_managed(ik) || !finite3(position) || !finite4(rotation)) return false;
+    MO* target = field_obj(ik, "Target");
+    if (target == nullptr) return false;
+    if (!target_set_position().set_value(target, &position) || !target_set_rotation().set_value(target, &rotation)) return false;
+    g_solve_pending.insert(ik);
+    ++g_written;
+    return true;
+}
+
 bool asked_hand_target(MO* ik, Vec3& position) {
     const HandAsk* first = nullptr;
     for (const auto& a : g_hand_asks)
@@ -145,7 +157,8 @@ void ask_hand_target(Owner owner, MO* ik, const Vec3& position, const Quat& rota
 
 void flush() {
     // the bones' lengths before anything is solved (2026-12-11, ask_bone_place)
-    std::set<MO*> solve_again;
+    std::set<MO*> solve_again = g_solve_pending;
+    g_solve_pending.clear();
     {
         std::stable_sort(g_bone_asks.begin(), g_bone_asks.end(),
                          [](const BoneAsk& a, const BoneAsk& b) { return (int)a.owner < (int)b.owner; });
