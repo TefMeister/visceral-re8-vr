@@ -2,6 +2,8 @@
 #include "fireclip.h"
 
 #include <cstdio>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "gun.h"
@@ -15,9 +17,14 @@ namespace {
 constexpr float ARMED_GIVE_UP_S = 30.0f;   // armed this long with no shot: back to idle (the app can arm again)
 constexpr int BODY_CATCH_FRAMES = 3;       // a body layer changing clip this many frames after the gun's still joins the hold
 constexpr unsigned MAX_LAYERS = 16;        // body layers looked at (the player has 11 in Village)
+// PLAY SLOW (2026-12-11, step b, design 2026-12-09 section 4.3): the shot played with the whole game slowed, through the
+// scene's own time scale (via.Scene get_TimeScale / set_TimeScale; b178's holster script read it the same way), so the
+// muzzle flash, which runs on its own clock and cannot be held on a frame, is seen with the slide and the hands.
+constexpr float SLOW_MIN = 0.05f;          // the slowest the app may ask (5 %)
+constexpr float SLOW_GIVE_UP_S = 20.0f;    // a slow shot never runs longer than this (real seconds): the scale goes back
 
-enum class St { IDLE, ARMED, HELD };
-const char* st_name(St s) { return s == St::IDLE ? "idle" : s == St::ARMED ? "armed" : "held"; }
+enum class St { IDLE, ARMED, HELD, SLOW };
+const char* st_name(St s) { return s == St::IDLE ? "idle" : s == St::ARMED ? "armed" : s == St::HELD ? "held" : "slow"; }
 
 struct LayerHold { bool held = false; float speed = 1.0f; float end = 0.0f; unsigned id = 0; };
 
@@ -35,6 +42,10 @@ LayerHold g_gun_hold;
 LayerHold g_body_hold[MAX_LAYERS];
 int g_frames_held = 0;
 float g_frame = 0.0f;
+float g_slow = 1.0f;                       // the time scale the slow shot runs at
+float g_scale_before = 1.0f;               // the scene's own time scale, put back after
+float g_slow_since = 0.0f;
+unsigned g_slow_clip = 0;
 
 Call& get_layer() { static Call c("via.motion.Motion", "getLayer", 1); return c; }
 Call& layer_count() { static Call c("via.motion.Motion", "getLayerCount", 0); return c; }
@@ -89,6 +100,25 @@ void hold_one(MO* l, LayerHold& h) {
     set_frame().set_float(l, f);
 }
 
+MO* scene_now() {
+    static Call current("via.SceneManager", "get_CurrentScene", 0);
+    return current.ptr(API::get()->get_native_singleton("via.SceneManager"));
+}
+Call& get_frame() { static Call c("via.motion.TreeLayer", "get_Frame", 0); return c; }
+Call& scene_get_scale() { static Call c("via.Scene", "get_TimeScale", 0); return c; }
+Call& scene_set_scale() { static Call c("via.Scene", "set_TimeScale", 1); return c; }
+// the scene's time scale to `scale`; read back (measure, act, re-measure: the log says whether it took)
+float time_scale(float scale) {
+    MO* scene = scene_now();
+    if (scene == nullptr) return -1.0f;
+    scene_set_scale().set_float(scene, scale);
+    return floatish(scene_get_scale(), scene, -1.0f);
+}
+void slow_end(const char* why) {
+    const float back = time_scale(g_scale_before);
+    LOGI("%s fireclip: slow shot over (%s): the time scale back to %.2f (reads %.2f)", TAG, why, g_scale_before, back);
+}
+
 void give_back(const char* why) {
     if (g_gun_hold.held) {
         if (MO* l = layer(g_gun_motion, 0)) set_speed().set_float(l, g_gun_hold.speed);
@@ -106,6 +136,7 @@ void give_back(const char* why) {
 void set_state(St s, const char* why) {
     if (s == g_st) return;
     if (g_st == St::HELD) give_back(why);
+    if (g_st == St::SLOW) slow_end(why);
     LOGI("%s fireclip: %s -> %s (%s)", TAG, st_name(g_st), st_name(s), why);
     g_st = s;
 }
@@ -142,6 +173,7 @@ void frame() {
     const bool want = puppet::fire_on();
     const int seq = puppet::fire_seq();
     g_frame = puppet::fire_frame();
+    const float slow_pct = puppet::fire_slow();
     if (g_frame < 0.0f) g_frame = 0.0f;
     const bool have_gun = g_gun_motion != nullptr && gun::now().transform != nullptr;
 
@@ -165,6 +197,20 @@ void frame() {
         return;
     }
     if (g_st == St::ARMED) {
+        if (gl != nullptr && gid != 0 && gid != g_gun_id_before && slow_pct > 0.0f && slow_pct < 100.0f) {
+            // PLAY SLOW: the shot runs, the whole game slowed, until its clip ends
+            g_slow = std::max(SLOW_MIN, slow_pct / 100.0f);
+            g_scale_before = floatish(scene_get_scale(), scene_now(), 1.0f);
+            if (!(g_scale_before > 0.01f)) g_scale_before = 1.0f;
+            const float now_scale = time_scale(g_slow);
+            g_slow_since = now_s();
+            g_slow_clip = gid;
+            g_gun_hold = LayerHold{false, 1.0f, end_of(gl), gid};
+            g_st = St::SLOW;
+            LOGI("%s fireclip: armed -> slow: the gun's clip %u (%.0f frames) runs at %.0f %% (the time scale was %.2f, now reads %.2f)", TAG,
+                 gid, g_gun_hold.end, g_slow * 100.0f, g_scale_before, now_scale);
+            return;
+        }
         if (gl != nullptr && gid != 0 && gid != g_gun_id_before) {
             g_gun_hold = {true, speed_of(gl), end_of(gl), gid};
             catch_body();
@@ -178,6 +224,14 @@ void frame() {
             if (now_s() - g_armed_at > ARMED_GIVE_UP_S) set_state(St::IDLE, "no shot came while armed");
             return;
         }
+    }
+    if (g_st == St::SLOW) {
+        if (gid != g_slow_clip) { set_state(St::IDLE, "the shot's clip ended"); return; }
+        if (now_s() - g_slow_since > SLOW_GIVE_UP_S) { set_state(St::IDLE, "the slow shot ran too long"); return; }
+        const float s = floatish(scene_get_scale(), scene_now(), g_slow);
+        if (std::fabs(s - g_slow) > 0.001f) time_scale(g_slow);   // the game set it back: slow again
+        if (MO* l = gl) g_frame = floatish(get_frame(), l, g_frame);
+        return;
     }
     if (g_st == St::HELD) {
         if (gid != g_gun_hold.id) { set_state(St::IDLE, "the game left the clip"); return; }

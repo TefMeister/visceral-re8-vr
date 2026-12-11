@@ -21,5 +21,9 @@ data/zones.json reframework/data/visceral_re8/zones.json keep
 # 2026-12-02 (RE8-104, RE8-105): live tuning files, read again every 2 s in play; written over at each install (tuning that
 # should stay goes into the source copy). wall.txt: on, hand cm, forearm cm, palm cm, show. reload.txt: well cm (only when
 # zones.json names no well), pull-out cm, the pouch right / up / forward cm and its size cm.
-data/wall.txt reframework/data/visceral_re8/wall.txt
-data/reload.txt reframework/data/visceral_re8/reload.txt
+data/wall.txt reframework/data/visceral_re8/wall.txt keep
+# (2026-12-11: "keep": the Collision tab of Enhanced VR Presence tunes it in the game folder; an install no longer writes over it)
+data/reload.txt reframework/data/visceral_re8/reload.txt keep
+# (2026-12-11: "keep": the Holsters tab of Enhanced VR Presence tunes the pouch in the game folder; an install no longer writes over it)
+# 2026-12-11 (RE8-113 V3, the Weapon tab): the weapon in the right hand aimed, moved and sized from zones.json "aim"
+lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua

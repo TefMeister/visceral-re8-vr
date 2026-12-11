@@ -57,6 +57,7 @@ bool fly();            // the fly switch is on
 bool fire_on();        // the app is there and says "fire": true
 int fire_seq();        // +1 at every FIRE press (arms for the next shot)
 float fire_frame();    // the frame of the shot's clip to hold
+float fire_slow();     // 2026-12-11: PLAY SLOW in percent (5..99): the next shot runs slowed instead of held; 0 = held
 
 // 2026-12-06 (RE8-105, Tefa: "a key i can put on the slider, where after that point in the animation, it gets finished
 // automatically, even if the player lets go"): a move's track for PLAY, the gun in hand's, as tracks.json has it now.

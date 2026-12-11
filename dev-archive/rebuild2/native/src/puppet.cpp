@@ -44,6 +44,7 @@ struct Said {                              // evp.json as last read
     bool puppet = false, fly = false, lg = false, have_pose = false, fire = false;   // fire: 2026-12-09 (fireclip.h)
     int fire_seq = 0;
     float fire_frame = 0.0f;
+    float fire_slow = 0.0f;       // 2026-12-11: PLAY SLOW, percent (0 = a held shot, not a slow one)
     std::string move, cmd, zone;
     float step = 0.0f;
     int cmd_seq = -1;
@@ -146,6 +147,7 @@ void read_said(float now) {
     s.fire = truth(v.get("fire"));
     s.fire_seq = (int)num(v.get("fire_seq"), 0.0f);
     s.fire_frame = num(v.get("fire_frame"), 0.0f);
+    s.fire_slow = num(v.get("fire_slow"), 0.0f);
     float f[7];
     if (floats(v.get("pose"), f, 7)) { s.pose = {{f[0], f[1], f[2]}, qnorm({f[3], f[4], f[5], f[6]})}; s.have_pose = true; }
     g_said = s;
@@ -353,6 +355,9 @@ void write_state() {
     // 2026-12-09: the hand poses (handpose.h: where each hand is, the pose file in use) and FIRE (fireclip.h)
     out += ",\"lspot\":\"" + handpose::spot(0) + "\",\"rspot\":\"" + handpose::spot(1) + "\",\"lpose\":\"" + handpose::pose_file(0) +
            "\",\"rpose\":\"" + handpose::pose_file(1) + "\"" + fireclip::state_json();
+    // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
+    out += ",\"gunname\":\"" + (gun::now().kind != nullptr ? std::string(gun::now().kind->name) : gun::now().id) +
+           "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
     const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
@@ -401,6 +406,7 @@ bool fly() { return g_fly; }
 bool fire_on() { return g_fresh && g_said.fire; }
 int fire_seq() { return g_said.fire_seq; }
 float fire_frame() { return g_said.fire_frame; }
+float fire_slow() { return g_said.fire_slow; }
 
 bool left_target(Vec3& p, Quat& q) {
     Pose t{};

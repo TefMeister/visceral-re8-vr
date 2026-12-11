@@ -24,7 +24,7 @@ constexpr float FALL_S = 0.8f;             // a dropped magazine is drawn fallin
 constexpr float GRAVITY = 9.8f;
 constexpr float GONE_SCALE = 0.001f;       // a magazine that is out of the gun and not in a hand: drawn at no size
 constexpr int RESTORE_FRAMES = 3;          // a seated magazine's own pose is written this many frames, then left to the game
-constexpr float FILE_EVERY_S = 2.0f;
+constexpr float FILE_EVERY_S = 0.5f;          // 2.0 until 2026-12-11: the Holsters tab tunes the pouch live
 constexpr float SPARE_OFF_M[3] = {0.03f, 0.0f, 0.0f};   // the second place in the palm, in the magazine's own axes (b178 mag2.json)
 // a magazine in the left hand before this gun's own hold is known: b178's MAG_HOLD (offset m; yaw, pitch, roll deg)
 constexpr float DEFAULT_HOLD[6] = {0.104f, -0.039f, 0.053f, 100.5f, -11.5f, 131.5f};

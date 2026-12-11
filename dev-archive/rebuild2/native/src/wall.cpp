@@ -28,7 +28,7 @@ namespace {
 constexpr float HAND_CM = 4.5f;            // the hand ball's radius (wall.txt, 2nd number)
 constexpr float ARM_CM = 4.0f;             // the forearm tube's (3rd)
 constexpr float PALM_CM = 7.0f;            // the hand ball's middle this far past the wrist (4th)
-constexpr float FILE_EVERY_S = 2.0f;
+constexpr float FILE_EVERY_S = 0.5f;          // 2.0 until 2026-12-11: the Collision tab tunes it live
 constexpr float SPEED_EASE_S = 0.15f;      // the controllers' speed is smoothed over about this long
 constexpr float SPEED_JUMP_M = 0.5f;       // a controller that "moved" more than this in one picture jumped (tracking): speed 0
 constexpr float RECORD_NEAR_M = 0.15f;     // pictures with a gap under this are written to the record

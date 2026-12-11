@@ -22,7 +22,8 @@ namespace vr8::handpose {
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
 constexpr float EASE_S = 0.12f;            // from one pose to the next (design note 2026-12-09, section 3)
-constexpr float RECHECK_S = 0.5f;          // a pose file in use is looked at again this often (changed on disk = shown)
+constexpr float RECHECK_S = 0.2f;          // a pose file in use is looked at again this often (changed on disk = shown);
+                                           // 0.5 until 2026-12-11: the Hand poses tab tunes through the files, live
 constexpr float MISSING_RECHECK_S = 1.0f;  // a file that was not there is looked for again this often
 constexpr float TRIGGER_DOWN = 0.5f;       // the bridge's right trigger above this: "trigger pulled"
 constexpr int FINGER_JOINTS = 15;          // per hand, the same list as fingers.cpp
@@ -110,7 +111,9 @@ void read_file(Hand side, const std::string& name, PoseFile& f) {
             }
         }
     }
-    LOGI("%s handpose: '%s' read (%d %s finger joints)", TAG, name.c_str(), fresh.count, HAND_NAME[side]);
+    // (2026-12-11: the Hand poses tab rewrites a file up to 20 times a second while a slider is dragged: one line per 50 reads)
+    if (fresh.version <= 1 || fresh.version % 50 == 0)
+        LOGI("%s handpose: '%s' read (%d %s finger joints, read %u times)", TAG, name.c_str(), fresh.count, HAND_NAME[side], fresh.version);
     f = fresh;
 }
 
@@ -300,6 +303,24 @@ Quat euler_deg_to_quat(float x_deg, float y_deg, float z_deg) {
                     a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
     };
     return mul(mul(axis(1, y_deg), axis(0, x_deg)), axis(2, z_deg));
+}
+
+// 2026-12-11 (the Hand poses tab, RE8-113 V2): each finger joint's local angles as drawn, in degrees, x y z per joint in
+// JOINT_NAMES order, for the app's state file; the tab starts a pose that has no file yet from these
+std::string live_json(int side) {
+    if (side < 0 || side >= HANDS) return "null";
+    static Call euler("via.Joint", "get_LocalEulerAngle", 0);
+    const auto& player = ready::now();
+    if (player.transform == nullptr || !find_joints((Hand)side, player.transform)) return "null";
+    std::string out = "[";
+    char one[48];
+    for (int i = 0; i < FINGER_JOINTS; ++i) {
+        Vec3 e{};
+        if (!euler.value(g_hand[side].joints[i], &e, sizeof e)) return "null";
+        std::snprintf(one, sizeof one, "%s%.2f,%.2f,%.2f", i ? "," : "", e.x, e.y, e.z);
+        out += one;
+    }
+    return out + "]";
 }
 
 bool holds(int side) { return side >= 0 && side < HANDS && g_hand[side].holding; }

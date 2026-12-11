@@ -37,6 +37,8 @@ void pose();                       // PrepareRendering post, before fingers::pos
 bool holds(int side);              // 0 = left, 1 = right: this part holds that hand's fingers this frame
 const std::string& spot(int side); // the spot the hand is at now ("" = none), for the app's state file
 const std::string& pose_file(int side);   // the file in use for that hand ("" = none)
+// the 15 finger joints' local angles as drawn (degrees, x y z each) as a JSON array, "null" when they cannot be read
+std::string live_json(int side);
 
 // Hand Poser's numbers: degrees, LocalEulerAngle order (measured live 2026-12-09: q = qy * qx * qz, see handpose.cpp)
 Quat euler_deg_to_quat(float x_deg, float y_deg, float z_deg);
