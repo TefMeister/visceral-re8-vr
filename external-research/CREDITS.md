@@ -53,3 +53,10 @@ GitHub issue on this repo and we will correct it as soon as possible.
 
 - **cursey**, kananlib commit 114de171 "Thread: Fix heap lock oversight" (2026-11-17) — https://github.com/cursey/kananlib/commit/114de171
 - **praydog**, REFramework "Deps: Update kananlib (fix startup deadlock when freezing threads)" (2026-11-17), nightlies 01441 and 01451 — https://github.com/praydog/REFramework
+
+## Sources (2026-12-12)
+
+- **praydog**, REFramework pull request #1912 (callbacks inside the engine's managed frame), the master commits of 2026-11-17 to 2026-12-11 and nightlies 01465, 01466, 01467, 01470 — https://github.com/praydog/REFramework/pull/1912 and https://github.com/praydog/REFramework-nightly/releases
+- The reporter of REFramework issue #1910 (RE4 remake, managed frame crashes from `on_frame`) — https://github.com/praydog/REFramework/issues/1910
+- The author of Nexus Mods Resident Evil Village mod 784 (third-person gamepad VR fix, v2.1), and the original mod it credits (mod 647) — https://www.nexusmods.com/residentevilvillage/mods/784
+- **godlock2000-eng**, ResidentEvil2_CustomAnimationFramework_NonRTX, `docs/RaycastingAndPhysiscsCollistion.md` — https://github.com/godlock2000-eng/ResidentEvil2_CustomAnimationFramework_NonRTX

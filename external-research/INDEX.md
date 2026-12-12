@@ -1,6 +1,8 @@
 # Research index
 
-**Last `/gr` pass: 2026-11-28 — CHECK-IN.** Inbox: the /gs correction folded in (the heap-lock fix is not supported as the b164 freeze cause; row now ❌). REFramework quiet: no nightly after 01451 (11-23), no master commits since 11-24, `pd-upscaler` unchanged since 2026-10-11.
+**Last `/gr` pass: 2026-12-12 — CHECK-IN.** REFramework moved: nightlies 01465, 01466, 01467 and 01470 since our 01451; 01470 runs every REFramework callback inside the engine's managed frame (a per-frame scripting crash, #1910/#1912) and adds plugin API 1.17 for plugin threads; a Village third-person VR helper reports a nightly broke its bridge. For the hand wall: the physics system's sphere and capsule sweeps (RE2's list; Village to confirm). Two topics, one pointer in `engine-research/inbox/`.
+
+_Previous: **Last `/gr` pass: 2026-11-28 — CHECK-IN.** Inbox: the /gs correction folded in (the heap-lock fix is not supported as the b164 freeze cause; row now ❌). REFramework quiet: no nightly after 01451 (11-23), no master commits since 11-24, `pd-upscaler` unchanged since 2026-10-11._
 
 _Previous: **Last `/gr` pass: 2026-11-25 — CHECK-IN.** Inbox empty. For the b164 freeze: kananlib (REFramework's helper) fixed a thread-freezing deadlock on the process heap lock on 11-17 (nightly 01441); our `pd-upscaler` 76298bd lacks it. Nightly 01451 (11-23) is a build fix only._
 
@@ -16,6 +18,8 @@ Status tags: 🆕 new · 👀 being looked at · ✅ used / confirmed · ❌ dea
 
 | Date | Topic | Status | Summary |
 | --- | --- | --- | --- |
+| 2026-12-12 | [REFramework's callbacks now run inside the engine's managed frame (nightly 01470), and what else moved since our 01451](topics/2026-12-12-reframework-callbacks-now-run-inside-the-engines-managed-frame.md) | 🆕 | Our plugin's per-frame callback and Lua scripts are the callers #1912 protects; Lua ValueType and hook fixes and a third-party "a nightly broke our bridge" report make a swap a planned, on-a-copy test. Pointer in `engine-research/inbox/`. |
+| 2026-12-12 | [The engine's physics system has sphere and capsule sweeps: a rounder hand wall than rays](topics/2026-12-12-sphere-and-capsule-sweeps-for-a-rounder-hand-wall.md) | 🆕 | `castSphere` / `castCapsule` / `closestSphere` (listed for RE2) give the hand its thickness, for the "finicky" b142-b144 world wall; confirm in Village's type database first. |
 | 2026-11-25 | [A thread-freezing deadlock fixed in REFramework's helper library (11-17), not in our build](topics/2026-11-25-kananlib-heap-lock-fix-startup-hang.md) | ❌ | For the b164 freeze: a frozen thread holding the heap lock hangs the next allocation; our March build predates the fix. **Not supported by the freeze logs** (every frozen thread was resumed, /gs 2026-11-25); the upstream fix stays a fact. |
 | 2026-11-21 | [PureDark's frame warping (AFW) exists for RE Engine, in his REFramework fork, but not for Village](topics/2026-11-21-puredarks-afw-exists-for-re-engine-but-not-for-village.md) | 🆕 | For the Emporium's AFW item: pre-release builds for RE9 (beta.6, 2026-07-09) and Pragmata, an RE4 remake branch, nothing for RE8; needs DLSS or DLAA on, about 500 MB more video memory, debug keys on the numpad; PureDark's add-on, his permission. Keep the item hidden; ask him if wanted. |
 | 2026-11-14 | ["Failed to sync actions: XR_SESSION_NOT_FOCUSED" is REFramework logging a focus change, not a fault](topics/2026-11-14-failed-to-sync-actions-session-not-focused-is-a-focus-change-not-a-fault.md) | 🆕 | A success code from the OpenXR spec, logged as an error; all controller input reads inactive while unfocused. A few lines = harmless; a line every frame = worth a note. Same for RE2 and RE3. |
