@@ -297,13 +297,30 @@ bool pouch_room(Vec3& spot) {
     spot = hmd + scaled(right, g_pouch[0]) + Vec3{0, g_pouch[1], 0} + scaled(f, g_pouch[2]);
     return std::isfinite(spot.x);
 }
+// 2026-12-13 (RE8-144, Tefa: the AMMO trip "comes back with no ammo in hand", and "with LG already held, when not gripping any
+// part of a weapon, should automatically put ammo in hand"): the hand coming INTO the pouch with LG already held counts as a
+// press there (g_pouch_entered), and the pouch says in the log when the hand comes in and goes out, and why a press missed.
+bool g_pouch_entered = false;
+float g_pouch_d = -1.0f;            // the left controller's distance from the pouch's middle (m), -1 = not known
+const char* g_pouch_why = "";       // why the pouch cannot be reached now ("" = it can)
 void track_pouch() {
     Vec3 spot{};
     const Vec3 left{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
-    if (puppet::on() || bridge::flag(bridge::S_LEFT_ASLEEP) || !pouch_room(spot)) { g_in_pouch = false; return; }   // a puppet hand is never at the pouch (step 1)
+    const bool was = g_in_pouch;
+    g_pouch_entered = false;
+    g_pouch_d = -1.0f;
+    g_pouch_why = puppet::on() ? "the app holds the left hand (HAND ON or a move)" : bridge::flag(bridge::S_LEFT_ASLEEP) ? "the left controller is asleep"
+                : !pouch_room(spot) ? "the headset could not be read" : "";
+    if (*g_pouch_why != 0) { g_in_pouch = false; return; }   // a puppet hand is never at the pouch (step 1)
     const float d = dist(left, spot);
+    g_pouch_d = d;
     if (!g_in_pouch && d < g_pouch[3]) g_in_pouch = true;
     else if (g_in_pouch && d > g_pouch[3] * POUCH_LEAVE_K) g_in_pouch = false;
+    static int pouch_told = 0;   // (the reload log has a line cap: the pouch's comings and goings take at most 40 of them)
+    if (g_in_pouch != was) g_pouch_entered = g_in_pouch;
+    if (g_in_pouch != was && pouch_told++ < 40) {
+        say(g_in_pouch ? "the left hand is in the pouch (%.0f cm from its middle, it is %.0f cm big)" : "the left hand left the pouch (%.0f cm from its middle, it is %.0f cm big)", d * 100.0f, g_pouch[3] * 100.0f);
+    }
 }
 
 void drop_extra(const Pose& hand, bool have_hand) {
@@ -485,7 +502,16 @@ void frame() {
     const float d_well = dist(in_hand.p, g_well_c);                  // how far a magazine in the hand is from the well's middle
     const bool in_well = d_well < g_well_r;
     g_well_dist = (g_st == St::IN_HAND || g_st == St::PULLED || (g_st == St::NOMAG && g_extra == Extra::OLD)) && have_hand ? d_well : -1.0f;
-    const bool can_grab = lg_pressed && g_in_pouch && docked == leftgrip::Part::NONE;
+    const bool can_grab = (lg_pressed || (lg && g_pouch_entered)) && g_in_pouch && docked == leftgrip::Part::NONE;
+    if (lg_pressed && !g_in_pouch && g_pouch_d >= 0.0f && g_pouch_d < g_pouch[3] * 3.0f)   // a near miss: say how near
+        say("LG pressed near the pouch but not in it: %.0f cm from its middle, it is %.0f cm big", g_pouch_d * 100.0f, g_pouch[3] * 100.0f);
+    if (lg_pressed && *g_pouch_why != 0) {
+        static int told = 0;
+        if (told++ < 5) say(puppet::on() ? "LG pressed: the pouch cannot be reached now: the app holds the left hand (HAND ON or a move)"
+                          : bridge::flag(bridge::S_LEFT_ASLEEP) ? "LG pressed: the pouch cannot be reached now: the left controller is asleep"
+                          : "LG pressed: the pouch cannot be reached now: the headset could not be read");
+    }
+    if (can_grab) say(lg_pressed ? "the pouch: LG pressed in it (state %.0f, extra %.0f)" : "the pouch: the hand came in with LG held (state %.0f, extra %.0f)", (float)(int)g_st, (float)(int)g_extra);
 
     switch (g_st) {
     case St::SEATED:
