@@ -14,6 +14,16 @@ if [ -n "$SAVES" ]; then KEEP="/d/claude video game stuff/save-backups/village-r
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
 powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
 nap 8; n=0; until grep -aq "textures have been setup" "$G/re2_framework_log.txt" 2>/dev/null || [ $n -ge 60 ]; do nap 2; n=$((n+1)); done
+# 2026-12-13 (Tefa: "for the evp test let me drive all the menus into gameplay. keyboard still is not responding"):
+# SLOT "you" = no menu steps at all: Tefa drives the menus with the keyboard, the robot's hands are NOT running yet (the
+# pretend controllers, rewritten every 10 ms, kept the game on "controller" so the keyboard barely answered). Waits until
+# the mod logs a gun in hand (up to 10 minutes), then hands back to evp_start.bat, which starts the hands and the app.
+if [ "$SLOT" = "you" ]; then
+  echo "Drive the menus yourself into play (keyboard). The hands and the app come on by themselves once a gun is in hand."
+  n=0; until grep -aq "visceral-re8\] gun:" "$G/re2_framework_log.txt" 2>/dev/null || [ $n -ge 300 ]; do nap 2; n=$((n+1)); done
+  grep -aq "visceral-re8\] gun:" "$G/re2_framework_log.txt" && echo "in play, a gun in hand" && exit 0
+  echo "No gun in hand after 10 minutes"; exit 3
+fi
 nap 28
 python "$S/puppet.py" tap a >/dev/null; nap 5            # title -> main menu (Continue is lit)
 flick 1                                                  # up: Load Game
