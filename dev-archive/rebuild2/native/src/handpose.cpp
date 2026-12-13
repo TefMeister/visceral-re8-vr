@@ -22,8 +22,9 @@ namespace vr8::handpose {
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
 constexpr float EASE_S = 0.12f;            // from one pose to the next (design note 2026-12-09, section 3)
-constexpr float RECHECK_S = 0.2f;          // a pose file in use is looked at again this often (changed on disk = shown);
-                                           // 0.5 until 2026-12-11: the Hand poses tab tunes through the files, live
+constexpr float RECHECK_S = 0.05f;         // a pose file in use is looked at again this often (changed on disk = shown);
+                                           // 0.5 until 2026-12-11, 0.2 until 2026-12-13 (Tefa: the sliders "do lag so if
+                                           // they can be made more sharply move with the sliders that would be great")
 constexpr float MISSING_RECHECK_S = 1.0f;  // a file that was not there is looked for again this often
 constexpr float TRIGGER_DOWN = 0.5f;       // the bridge's right trigger above this: "trigger pulled"
 constexpr int FINGER_JOINTS = 15;          // per hand, the same list as fingers.cpp
@@ -262,6 +263,9 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
     }
     // a new target: blend from what is drawn now (what this part asked last frame, else the joint as the game left it)
     if (!hand.holding || name != hand.file || f->version != hand.version) {
+        // 2026-12-13: the SAME file read again (a slider moved on the Hand poses tab) is shown at once, no ease: the ease is
+        // only for going from one pose to another (a new spot, a new gun)
+        const bool retuned = hand.holding && name == hand.file;
         for (int i = 0; i < FINGER_JOINTS; ++i) {
             Quat now_q{};
             if (hand.holding) now_q = hand.out[i];
@@ -270,7 +274,7 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
             hand.has_to[i] = f->has[i];
             hand.to[i] = f->has[i] ? f->q[i] : now_q;
         }
-        hand.blend_start = now_s();
+        hand.blend_start = retuned ? now_s() - EASE_S : now_s();
         hand.file = name;
         hand.version = f->version;
         hand.holding = true;
