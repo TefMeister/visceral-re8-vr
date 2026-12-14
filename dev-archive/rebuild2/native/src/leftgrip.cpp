@@ -307,7 +307,10 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     consider(Part::MAG, have_mag, mag_at);
     consider(Part::MAG_HC, have_mag, mag_at);
     auto h = g_holds.find(key(kind.id, Part::GRIP));
-    consider(Part::GRIP, h != g_holds.end(), h != g_holds.end() ? rp + rotate(rq, h->second.p) : Vec3{});
+    // 2026-12-14 (RE8-140): a pump gun with no kept hold yet: the front grip zone sits on the pump's own joint (rebuild 2
+    // has holds for the LEMI only; with no anchor the zone was never there, so the first hold could never be taken)
+    if (h != g_holds.end()) consider(Part::GRIP, true, rp + rotate(rq, h->second.p));
+    else consider(Part::GRIP, kind.pump && have_slide, slide_at);
     return best;
 }
 

@@ -315,6 +315,11 @@ std::string state_json() {
     std::snprintf(buf, sizeof buf, ",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"game_p\":%.4f,\"travel\":%.4f,\"by\":\"%s\",\"bind\":%s}",
                   g_joint_name.c_str(), g_joint != nullptr && g_rest_ok ? "true" : "false", g_p, g_game_p, length(g_travel), g_by, g_rest_from_bind ? "true" : "false");
     std::string out = buf, rows;
+    Vec3 at{};   // the joint's local place as it stands after the joint writer: what is drawn
+    if (local_of(g_joint, at)) {
+        std::snprintf(buf, sizeof buf, ",\"part_at\":[%.5f,%.5f,%.5f],\"part_rest\":[%.5f,%.5f,%.5f]", at.x, at.y, at.z, g_rest.x, g_rest.y, g_rest.z);
+        out += buf;
+    }
     if (g.kind != nullptr && g_joint != nullptr) {
         for (const char* row : {"part", "slide-left", "grip"}) {
             const char* m = move_of(*g.kind, part_of_row(row));

@@ -372,7 +372,9 @@ std::string live_json(int side) {
     for (int i = 0; i < FINGER_JOINTS; ++i) {
         Vec3 e{};
         if (!euler.value(g_hand[side].joints[i], &e, sizeof e)) return "null";
-        std::snprintf(one, sizeof one, "%s%.2f,%.2f,%.2f", i ? "," : "", e.x, e.y, e.z);
+        // 2026-12-14: the engine gives RADIANS [measured 2026-12-14, simulator: a pose file's 50 degrees read back as 0.87];
+        // until b230 they went out as they came, so a pose started "from the fingers as drawn" started nearly flat
+        std::snprintf(one, sizeof one, "%s%.2f,%.2f,%.2f", i ? "," : "", e.x * 180.0f / PI, e.y * 180.0f / PI, e.z * 180.0f / PI);
         out += one;
     }
     return out + "]";
