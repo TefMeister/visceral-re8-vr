@@ -42,6 +42,9 @@
 #pragma once
 #include "base.h"
 
+#include <string>
+#include <vector>
+
 namespace vr8::puppet {
 
 void frame();          // UpdateBehavior pre, after gun::refresh(): the app's file, the commands, the fly switch
@@ -62,9 +65,19 @@ float fire_slow();     // 2026-12-11: PLAY SLOW in percent (5..99): the next sho
 // 2026-12-06 (RE8-105, Tefa: "a key i can put on the slider, where after that point in the animation, it gets finished
 // automatically, even if the player lets go"): a move's track for PLAY, the gun in hand's, as tracks.json has it now.
 // "finish": the step from which the game finishes the move by itself (the app's FINISH FROM HERE); -1 = none.
-struct TrackView { int steps = 0; float finish = -1.0f; bool ok = false; };
+struct TrackView { int steps = 0; float finish = -1.0f; bool ok = false; float travel = 0.0f; };   // travel: a part move's own length, metres (0 = the mod's)
 TrackView track_view(const char* move);
 Vec3 track_point(const char* move, float step);                  // the part's place at a step, metres from its seat (gun axes)
 float track_nearest(const char* move, const Vec3& off, float& dist_m);   // the step whose place is nearest `off`
+
+// 2026-12-14 (RE8-140, partmove.h): a PART's move (the slide's "rack"): its keys are THE HAND'S PLACE ON THE PART.
+//   track_hand:  the keys' "pos" (metres, the gun's axes) and "rot" (degrees about the gun's x y z) at a step: straight
+//                between neighbours, the turn the shortest way; false = no such move (then: none, the hand rides rigidly)
+//   track_keys:  every key's frame, in order (handpose.cpp looks for a pose file per key)
+//   part_step:   the app holds the hand on a zone AND names a move with it: that zone's row, the move, its step
+bool track_hand(const char* move, float step, Vec3& pos, Quat& rot);
+void track_keys(const char* move, std::vector<int>& frames);
+bool part_step(std::string& zone, std::string& move, float& step);
+bool move_step(std::string& move, float& step);   // the app's move and step while the hand is on a move with no zone (the magazine's)
 
 } // namespace vr8::puppet

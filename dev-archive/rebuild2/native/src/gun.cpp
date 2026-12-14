@@ -116,6 +116,11 @@ void refresh() {
     const std::string raw = read_string(dyn_ptr(go, "get_Name"));
     g_now.kind = kind_of(raw, g_now.id);
     g_now.slide = jointwriter::joint_by_name(g_now.transform, L"Slide");
+    // 2026-12-14 (RE8-140): the WCX's charging handle is "Handle", the Dragoon's "Lever" (gun survey 2026-10-24): the
+    // slide zone's anchor on a gun that racks and has no "Slide"
+    if (g_now.slide == nullptr && g_now.kind != nullptr && g_now.kind->rack)
+        for (const wchar_t* n : {L"Handle", L"Lever"})
+            if (g_now.slide == nullptr) g_now.slide = jointwriter::joint_by_name(g_now.transform, n);
     g_now.magazine = jointwriter::joint_by_name(g_now.transform, L"Magazine");
     g_now.magazine2 = jointwriter::joint_by_name(g_now.transform, L"Magazine_second");
     g_now.custom_mag = custom;

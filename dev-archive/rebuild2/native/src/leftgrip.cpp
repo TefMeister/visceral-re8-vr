@@ -6,6 +6,7 @@
 #include "gun.h"
 #include "json_mini.h"
 #include "jointwriter.h"
+#include "partmove.h"
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
@@ -299,6 +300,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     // slide's around the world's origin, 99 m away: why the top of the slide never won; the magazine's around the slide).
     Vec3 slide_at{}, mag_at{};
     const bool have_slide = joint_at(g.slide, slide_at);
+    if (have_slide) slide_at = slide_at + partmove::joint_lag(g.slide);   // 2026-12-14 (RE8-140): the slide as it will be drawn
     const bool have_mag = joint_at(g.magazine, mag_at);
     consider(Part::SLIDE, have_slide, slide_at);
     consider(Part::SLIDE_LEFT, have_slide, slide_at);
@@ -437,6 +439,11 @@ void pose() {
     if (g_docked == Part::NONE) return;
     g_target_p = rp + rotate(rq, g_rel.p);
     g_target_q = qnorm(qmul(rq, g_rel.q));
+    {   // 2026-12-14 (RE8-140, partmove.h): on a part with a move the hand rides the part, placed by the move's keys
+        Vec3 dp{};
+        Quat dq{0, 0, 0, 1};
+        if (partmove::hand_shift(g_docked, dp, dq)) { g_target_p = g_target_p + dp; g_target_q = qnorm(qmul(dq, g_target_q)); }
+    }
     g_target_ok = true;
     jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], g_target_p, g_target_q);
 }

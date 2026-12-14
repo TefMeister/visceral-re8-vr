@@ -13,6 +13,8 @@
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
+#include "partmove.h"
+#include "puppet.h"
 #include "ready.h"
 #include "reload.h"
 #include "switches.h"
@@ -25,7 +27,8 @@ constexpr float EASE_S = 0.12f;            // from one pose to the next (design 
 constexpr float RECHECK_S = 0.05f;         // a pose file in use is looked at again this often (changed on disk = shown);
                                            // 0.5 until 2026-12-11, 0.2 until 2026-12-13 (Tefa: the sliders "do lag so if
                                            // they can be made more sharply move with the sliders that would be great")
-constexpr float MISSING_RECHECK_S = 1.0f;  // a file that was not there is looked for again this often
+constexpr float MISSING_RECHECK_S = 0.25f; // a file that was not there is looked for again this often (1.0 until 2026-12-14:
+                                           // a key's pose file is made by the Hand poses tab's first touch and must show at once)
 constexpr float TRIGGER_DOWN = 0.5f;       // the bridge's right trigger above this: "trigger pulled"
 constexpr int FINGER_JOINTS = 15;          // per hand, the same list as fingers.cpp
 constexpr float PI = 3.14159265358979f;
@@ -172,6 +175,10 @@ struct HandState {
     bool holding = false;
     std::string spot;               // where the hand is now ("" = nowhere this part knows)
     std::string file;               // the pose file in use ("" = none)
+    std::string ease_key;           // what a change of eases from: the file, or inside a move (RE8-140) the move itself
+    const void* file_b = nullptr;   // inside a move: the pose file above the frame, its version and the blend toward it
+    unsigned version_b = 0;
+    float k = 0.0f;
     std::string file_said;          // for the log: one line per change
     std::string spot_said;
     unsigned version = 0;           // the file's version the blend went to
@@ -251,6 +258,43 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
         if ((f = file_for(side, name)) != nullptr) break;
     }
     if (f == nullptr && !own_file.empty()) { name = own_file; f = file_for(side, name); }
+    // 2026-12-14 (RE8-140, partmove.h): inside a move the fingers are keyed on HOW FAR THE PART IS PULLED: the pose
+    // files of the keys either side of the frame, blended. The key at frame 0 is the spot's own file (found above); a
+    // key at frame N has "<gun> @ <spot> @ N"; a key with no file keys the hand's place only.
+    const PoseFile* fb = nullptr;
+    float k = 0.0f;
+    std::string ease_key = name;
+    if (side == LEFT && !spot.empty() && !switches::off("partmove")) {
+        std::string move, move_spot;
+        float frame = 0.0f;
+        int steps = 0;
+        if (partmove::live_move(move, move_spot, frame, steps) && move_spot == spot) {
+            std::vector<int> ats;
+            puppet::track_keys(move.c_str(), ats);
+            const PoseFile* lo = nullptr;
+            const PoseFile* hi = nullptr;
+            int lo_at = 0, hi_at = 0;
+            std::string lo_name;
+            auto consider = [&](int at, const PoseFile* pf, const std::string& pf_name) {
+                if (pf == nullptr) return;
+                if ((float)at <= frame) { lo = pf; lo_at = at; lo_name = pf_name; }
+                if ((float)at >= frame && hi == nullptr) { hi = pf; hi_at = at; }
+            };
+            consider(0, f, name);
+            for (int at : ats) {
+                if (at <= 0) continue;
+                const std::string key_name = gun + " @ " + spot + " @ " + std::to_string(at);
+                consider(at, file_for(side, key_name), key_name);
+            }
+            if (lo == nullptr && hi != nullptr) { lo = hi; lo_at = hi_at; lo_name = gun + " @ " + spot + " @ " + std::to_string(hi_at); }
+            if (lo != nullptr) {
+                f = lo;
+                name = lo_name;
+                if (hi != nullptr && hi != lo && hi_at > lo_at) { fb = hi; k = (frame - (float)lo_at) / (float)(hi_at - lo_at); }
+                ease_key = "move " + move + " of " + gun;
+            }
+        }
+    }
     if (f == nullptr) {
         if (hand.file_said != "") { hand.file_said.clear(); LOGI("%s handpose: %s hand: no pose kept here", TAG, HAND_NAME[side]); }
         let_go(side, "no pose kept for this spot");
@@ -262,21 +306,28 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
         LOGI("%s handpose: %s hand takes '%s' (%d joints)", TAG, HAND_NAME[side], name.c_str(), f->count);
     }
     // a new target: blend from what is drawn now (what this part asked last frame, else the joint as the game left it)
-    if (!hand.holding || name != hand.file || f->version != hand.version) {
+    if (!hand.holding || name != hand.file || f->version != hand.version || fb != hand.file_b || k != hand.k ||
+        (fb != nullptr && fb->version != hand.version_b) || ease_key != hand.ease_key) {
         // 2026-12-13: the SAME file read again (a slider moved on the Hand poses tab) is shown at once, no ease: the ease is
-        // only for going from one pose to another (a new spot, a new gun)
-        const bool retuned = hand.holding && name == hand.file;
+        // only for going from one pose to another (a new spot, a new gun). 2026-12-14: nor inside one move (the frame
+        // moving from key to key IS the ease).
+        const bool retuned = hand.holding && ease_key == hand.ease_key;
         for (int i = 0; i < FINGER_JOINTS; ++i) {
             Quat now_q{};
             if (hand.holding) now_q = hand.out[i];
             else if (!jointwriter::read_local_rotation(hand.joints[i], now_q)) now_q = f->q[i];
+            const bool ha = f->has[i], hb = fb != nullptr && fb->has[i];
             hand.from[i] = now_q;
-            hand.has_to[i] = f->has[i];
-            hand.to[i] = f->has[i] ? f->q[i] : now_q;
+            hand.has_to[i] = ha || hb;
+            hand.to[i] = ha && hb ? slerp(f->q[i], fb->q[i], k) : ha ? f->q[i] : hb ? fb->q[i] : now_q;
         }
         hand.blend_start = retuned ? now_s() - EASE_S : now_s();
         hand.file = name;
         hand.version = f->version;
+        hand.file_b = fb;
+        hand.version_b = fb != nullptr ? fb->version : 0;
+        hand.k = k;
+        hand.ease_key = ease_key;
         hand.holding = true;
     }
     float t = (now_s() - hand.blend_start) / EASE_S;

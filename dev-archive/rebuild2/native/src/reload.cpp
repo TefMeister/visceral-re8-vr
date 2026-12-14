@@ -418,6 +418,7 @@ bool well(Vec3& centre_world, float& radius_m) {
     return true;
 }
 float well_dist() { return managed() ? g_well_dist : -1.0f; }
+float path_step() { return managed() && (g_st == St::GUIDED || g_st == St::FINISH) ? g_s : -1.0f; }
 int state_code() { return (managed() ? (int)g_st : 0) + (g_extra == Extra::SPARE ? 10 : g_extra == Extra::OLD ? 20 : 0); }
 
 namespace {

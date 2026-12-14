@@ -25,6 +25,7 @@ add_library(visceral_re8 SHARED
     src/reload.cpp
     src/wall.cpp
     src/puppet.cpp
+    src/partmove.cpp
     src/fingers.cpp
     src/handpose.cpp
     src/fireclip.cpp

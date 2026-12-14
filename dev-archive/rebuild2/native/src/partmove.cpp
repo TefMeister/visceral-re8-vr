@@ -1,0 +1,329 @@
+// partmove.cpp -- see partmove.h
+#include "partmove.h"
+
+#include "bridge.h"
+#include "gun.h"
+#include "jointwriter.h"
+#include "puppet.h"
+#include "ready.h"
+#include "reload.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace vr8::partmove {
+
+namespace {
+// ---- the named numbers ------------------------------------------------------------------------------------------
+// each part's travel in its joint's parent's axes, metres (the old build's rack.cpp, worn: SLIDE_BACK_M, PUMP_BACK_M;
+// +z is the muzzle's way, measured 2026-12-11 with the kick); a move's own "travel" in tracks.json sets the length
+constexpr Vec3 SLIDE_TRAVEL{0.0f, 0.0f, -0.045f};
+constexpr Vec3 PUMP_TRAVEL{0.0f, 0.0f, -0.080f};
+constexpr float SLAM_S = 0.07f;            // a part let go runs its whole travel home in this long (b163, Tefa's word)
+constexpr float SAME_M = 0.0002f;          // a joint read this near what was written last frame was NOT put back by the game
+constexpr int MAX_LINES = 400;
+constexpr const char* MOVE_RACK = "rack";            // the slide's right side / the pump / the bolt
+constexpr const char* MOVE_RACK_LEFT = "rack-left";  // a pistol's slide taken from the left
+constexpr const char* MOVE_MAG = "mag-insert";       // the magazine's (puppet.cpp, reload.cpp): only its frame is told here
+// the joint names tried in order (gun survey 2026-10-24: the M1897's pump is Reload_Slider, the W870's is Slide; the
+// WCX's charging handle is Handle with its Bolt under it; the Dragoon's is Lever)
+const wchar_t* const PUMP_JOINTS[] = {L"Reload_Slider", L"Pump", L"Forend", L"Slide"};
+const wchar_t* const RACK_JOINTS[] = {L"Slide", L"Handle", L"Lever", L"Bolt"};
+// a second joint that moves as much as the part (the M1897's bolt cover opens with its pump, Tefa 2026-11-01)
+struct Follow { const char* gun; const wchar_t* joint; };
+const Follow FOLLOW[] = {{"ri3036_Inventory", L"Bolt"}, {"ri3084_Inventory", L"Bolt"}, {"ri3147_Inventory", L"Bolt"}};
+
+struct Pose { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
+
+unsigned g_generation = ~0u;
+MO* g_joint = nullptr;           // the part's joint on the gun in hand
+MO* g_parent = nullptr;          // its parent joint (the travel is in its axes)
+MO* g_follow = nullptr;
+std::string g_joint_name;
+Vec3 g_rest{}, g_follow_rest{};  // local places at rest
+bool g_rest_ok = false, g_rest_from_bind = false;
+Vec3 g_travel{};                 // the full travel, the parent's axes
+float g_p = 0.0f;                // how far the part is pulled now
+float g_game_p = 0.0f;           // how far the GAME has it (its own slide: a shot, an empty gun's lock)
+bool g_driving = false;          // this file writes the joint this frame
+bool g_wrote = false;            // ... and did last frame
+Vec3 g_written{};
+Vec3 g_lag_local{};              // the part's place wanted this frame minus where its joint stood when read
+bool g_pulling = false;          // the hand's pull is live (LT held on a docked part)
+float g_u0 = 0.0f, g_p0 = 0.0f;
+const char* g_by = "none";       // "app" | "hand" | "home" | "none"
+float g_last = -1.0f;
+int g_lines = 0;
+unsigned long long g_driven_frames = 0, g_put_back_frames = 0;
+
+Quat qmul(Quat a, Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+Quat qnorm(Quat q) {
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : Quat{0, 0, 0, 1};
+}
+Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
+float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+Call& joint_local_position() { static Call c("via.Joint", "get_LocalPosition", 0); return c; }
+Call& joint_base_local_position() { static Call c("via.Joint", "get_BaseLocalPosition", 0); return c; }
+Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
+Call& joint_parent() { static Call c("via.Joint", "get_Parent", 0); return c; }
+Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
+Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
+
+bool local_of(MO* joint, Vec3& out) { return joint != nullptr && joint_local_position().value(joint, &out, sizeof out) && std::isfinite(out.x); }
+bool gun_world(Pose& out) {
+    MO* tf = gun::now().transform;
+    if (tf == nullptr || !tf_position().value(tf, &out.p, sizeof out.p) || !tf_rotation().value(tf, &out.q, sizeof out.q)) return false;
+    out.q = qnorm(out.q);
+    return std::isfinite(out.p.x) && std::isfinite(out.q.w);
+}
+// the axes the part's local place is in: its parent joint's turn in the world (the gun's own when it has none)
+Quat parent_turn(const Pose& gun) {
+    Quat q{};
+    if (g_parent != nullptr && joint_rotation().value(g_parent, &q, sizeof q) && std::isfinite(q.w)) return qnorm(q);
+    return gun.q;
+}
+
+void say(const char* fmt, float a = 0.0f, float b = 0.0f, float c = 0.0f) {
+    if (g_lines++ >= MAX_LINES) return;
+    char text[320];
+    std::snprintf(text, sizeof text, fmt, a, b, c);
+    LOGI("%s partmove: %s", TAG, text);
+}
+
+const char* kind_word(const gun::Kind& k) { return k.pump ? "pump" : k.shape == gun::Shape::PISTOL ? "slide" : k.bolt ? "bolt" : "charging handle"; }
+const char* title(const gun::Kind& k) { return k.pump ? "Pump action" : k.shape == gun::Shape::PISTOL ? "Slide rack" : "Bolt rack"; }
+
+// the move a part of this gun has ("" = none)
+const char* move_of(const gun::Kind& k, leftgrip::Part part) {
+    if (g_joint == nullptr) return "";
+    switch (part) {
+    case leftgrip::Part::SLIDE: return k.rack ? MOVE_RACK : "";
+    case leftgrip::Part::SLIDE_LEFT: return k.rack && k.shape == gun::Shape::PISTOL ? MOVE_RACK_LEFT : "";
+    case leftgrip::Part::GRIP: return k.pump ? MOVE_RACK : "";
+    default: return "";
+    }
+}
+leftgrip::Part part_of_row(const std::string& row) {
+    if (row == "part") return leftgrip::Part::SLIDE;
+    if (row == "slide-left") return leftgrip::Part::SLIDE_LEFT;
+    if (row == "grip") return leftgrip::Part::GRIP;
+    return leftgrip::Part::NONE;
+}
+const char* spot_of(leftgrip::Part part) {   // handpose.cpp's names for the left hand docked there
+    switch (part) {
+    case leftgrip::Part::SLIDE: return "slide";
+    case leftgrip::Part::SLIDE_LEFT: return "slide from the left";
+    case leftgrip::Part::GRIP: return "front grip";
+    default: return "";
+    }
+}
+
+// a new gun in hand: its part's joint, the joint's rest, its travel
+void look(const gun::Now& g) {
+    g_joint = g_parent = g_follow = nullptr;
+    g_joint_name.clear();
+    g_rest_ok = g_rest_from_bind = g_driving = g_wrote = g_pulling = false;
+    g_p = g_game_p = 0.0f;
+    g_lag_local = {0, 0, 0};
+    g_by = "none";
+    if (g.transform == nullptr || g.kind == nullptr || !(g.kind->rack || g.kind->pump)) return;
+    const bool pump = g.kind->pump;
+    for (const wchar_t* name : (pump ? PUMP_JOINTS : RACK_JOINTS)) {
+        if ((g_joint = jointwriter::joint_by_name(g.transform, name)) == nullptr) continue;
+        for (const wchar_t* c = name; *c != 0; ++c) g_joint_name += (char)*c;
+        break;
+    }
+    if (g_joint == nullptr) { say("this gun has none of the part joints the table names: no move for it"); return; }
+    g_parent = joint_parent().ptr(g_joint);
+    for (const auto& f : FOLLOW)
+        if (g.id == f.gun) g_follow = jointwriter::joint_by_name(g.transform, f.joint);
+    g_travel = pump ? PUMP_TRAVEL : SLIDE_TRAVEL;
+    // the rest: the joint's bind place when the engine gives it (an empty gun's slide is drawn locked back, so the place
+    // at the first look can be the pulled one: the old build's worn fault of 2026-11-01), else the place now
+    Vec3 now{}, bind{};
+    const bool have_now = local_of(g_joint, now);
+    const bool have_bind = joint_base_local_position().value(g_joint, &bind, sizeof bind) && std::isfinite(bind.x);
+    if (have_bind) { g_rest = bind; g_rest_ok = g_rest_from_bind = true; }
+    else if (have_now) { g_rest = now; g_rest_ok = true; }
+    if (g_follow != nullptr) {
+        Vec3 fb{};
+        if (joint_base_local_position().value(g_follow, &fb, sizeof fb) && std::isfinite(fb.x)) g_follow_rest = fb;
+        else if (!local_of(g_follow, g_follow_rest)) g_follow = nullptr;
+    }
+    if (g_lines++ < MAX_LINES)
+        LOGI("%s partmove: %s: the %s is the joint %s%s; its rest %.4f %.4f %.4f (%s), now %.4f %.4f %.4f; travel %.1f cm along %s%s", TAG,
+             g.kind->name, kind_word(*g.kind), g_joint_name.c_str(), g_parent != nullptr ? "" : " (no parent joint: the gun's own axes)",
+             g_rest.x, g_rest.y, g_rest.z, g_rest_from_bind ? "the bind place" : have_now ? "as it stood at the first look" : "NOT READ",
+             now.x, now.y, now.z, length(g_travel) * 100.0f, "the parent's -z", g_follow != nullptr ? "; a second joint follows it" : "");
+}
+
+float travel_length(const char* move) {
+    const float own = puppet::track_view(move).travel;
+    return own > 0.0f ? own : length(g_travel);
+}
+Vec3 travel_for(const char* move) {
+    const float len = length(g_travel);
+    return len > 1e-6f ? scaled(g_travel, travel_length(move) / len) : g_travel;
+}
+} // namespace
+
+float pulled() { return g_p; }
+
+void pose() {
+    const auto& g = gun::now();
+    if (g.generation != g_generation) { g_generation = g.generation; look(g); }
+    g_lag_local = {0, 0, 0};
+    const float now = now_s();
+    const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
+    g_last = now;
+    if (g_joint == nullptr || !g_rest_ok || g.kind == nullptr || !ready::now().hands_are_players) { g_driving = g_wrote = g_pulling = false; g_by = "none"; return; }
+
+    // where the joint stands before anything is written this frame: the game's own place for it, unless it is still
+    // what this file wrote last frame (then the game did not put it back, and its own place is not known this frame)
+    Vec3 read{};
+    const bool have_read = local_of(g_joint, read);
+    const Vec3 tr_rack = travel_for(MOVE_RACK);
+    const float len2 = dot(tr_rack, tr_rack);
+    const bool put_back = have_read && (!g_wrote || length(read - g_written) > SAME_M);
+    if (put_back && len2 > 1e-9f) g_game_p = std::clamp(dot(read - g_rest, tr_rack) / len2, 0.0f, 1.0f);
+    if (g_wrote) { ++g_driven_frames; if (put_back) ++g_put_back_frames; }
+
+    // the source: the app's slider, else the hand's pull, else home
+    std::string zone, move;
+    float step = 0.0f;
+    const char* by = "none";
+    const char* live = "";               // the move whose travel applies
+    bool hold = false;                   // the part is held where pulled says (written every frame)
+    if (puppet::part_step(zone, move, step) && move == move_of(*g.kind, part_of_row(zone))) {
+        const int steps = std::max(1, puppet::track_view(move.c_str()).steps);
+        g_p = std::clamp(step / (float)steps, 0.0f, 1.0f);
+        g_pulling = false;
+        by = "app";
+        live = move == MOVE_RACK_LEFT ? MOVE_RACK_LEFT : MOVE_RACK;
+        hold = true;
+    } else {
+        const leftgrip::Part docked = puppet::on() ? leftgrip::Part::NONE : leftgrip::docked();
+        const char* m = move_of(*g.kind, docked);
+        Pose gun{};
+        Vec3 hand{};
+        const bool lt = bridge::flag(bridge::S_L_TRIGGER);
+        if (m[0] != 0 && lt && gun_world(gun) && leftgrip::real_left_hand(hand)) {
+            // the controller along the part's travel line, in the gun's own frame (moving the whole gun pulls nothing)
+            const Vec3 tr = travel_for(m);
+            const float len = length(tr);
+            const Vec3 line = rotate(parent_turn(gun), scaled(tr, 1.0f / std::max(len, 1e-6f)));
+            const float u = dot(hand - gun.p, line);
+            if (!g_pulling) { g_pulling = true; g_u0 = u; g_p0 = g_driving ? g_p : g_game_p; say("the hand's pull is live (LT on the docked part), from %.0f %% pulled", g_p0 * 100.0f); }
+            g_p = std::clamp(g_p0 + (u - g_u0) / std::max(len, 1e-6f), 0.0f, 1.0f);
+            by = "hand";
+            live = m;
+            hold = true;
+        } else if (g_pulling) {
+            g_pulling = false;
+            say("the pull was let go at %.0f %%: the part runs home", g_p * 100.0f);
+        }
+    }
+    if (!hold) {
+        if (g_driving) {   // home: toward where the game has it, the whole travel in SLAM_S
+            const float stepd = dt / SLAM_S;
+            if (std::fabs(g_p - g_game_p) <= stepd) { g_p = g_game_p; g_driving = false; }
+            else { g_p += g_p > g_game_p ? -stepd : stepd; by = "home"; }
+        } else {
+            g_p = g_game_p;   // nobody pulls: the hand on the part rides the game's own slide
+        }
+    } else {
+        g_driving = true;
+    }
+    if (std::string(by) != g_by && g_lines < MAX_LINES) {
+        if (std::string(by) == "app") say("the app's slider has the part (%.0f %% pulled)", g_p * 100.0f);
+        else if (std::string(by) == "none" && g_driven_frames != 0) {
+            LOGI("%s partmove: the part is the game's again; while it was driven (%llu frames) the game had put its joint back before %llu of them", TAG, g_driven_frames, g_put_back_frames);
+            g_driven_frames = g_put_back_frames = 0;
+        }
+    }
+    g_by = by;
+
+    g_wrote = false;
+    if (!g_driving) return;
+    const Vec3 tr = travel_for(live[0] != 0 ? live : MOVE_RACK);
+    const Vec3 want = g_rest + scaled(tr, g_p);
+    jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_joint, want);
+    if (g_follow != nullptr) jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_follow, g_follow_rest + scaled(tr, g_p));
+    g_written = want;
+    g_wrote = true;
+    if (have_read) g_lag_local = want - read;
+}
+
+bool hand_shift(leftgrip::Part part, Vec3& world_dp, Quat& world_dq, bool ride) {
+    world_dp = {0, 0, 0};
+    world_dq = {0, 0, 0, 1};
+    const auto& g = gun::now();
+    if (g.kind == nullptr || g_joint == nullptr || !g_rest_ok) return false;
+    const char* move = move_of(*g.kind, part);
+    if (move[0] == 0) return false;
+    Pose gun{};
+    if (!gun_world(gun)) return false;
+    Vec3 key_pos{};
+    Quat key_rot{0, 0, 0, 1};
+    puppet::track_hand(move, g_p * (float)std::max(1, puppet::track_view(move).steps), key_pos, key_rot);
+    const Quat pq = parent_turn(gun);
+    // ride: the whole travel so far (a kept hold is in the gun hand's frame); else none (the zone the hand was placed from
+    // already sits on the part as drawn: leftgrip.cpp adds joint_lag() to its anchor)
+    world_dp = rotate(pq, ride ? scaled(travel_for(move), g_p) : Vec3{0, 0, 0}) + rotate(gun.q, key_pos);
+    world_dq = qnorm(qmul(qmul(gun.q, key_rot), conjugate(gun.q)));
+    return std::isfinite(world_dp.x) && std::isfinite(world_dq.w);
+}
+bool hand_shift_row(const std::string& window_row, Vec3& world_dp, Quat& world_dq, bool ride) {
+    return hand_shift(part_of_row(window_row), world_dp, world_dq, ride);
+}
+
+Vec3 joint_lag(MO* joint) {
+    Pose gun{};
+    if (joint == nullptr || joint != g_joint || !g_wrote || !gun_world(gun)) return {0, 0, 0};
+    return rotate(parent_turn(gun), g_lag_local);
+}
+
+bool live_move(std::string& move, std::string& spot, float& frame, int& steps) {
+    const auto& g = gun::now();
+    if (g.kind == nullptr) return false;
+    // the magazine's move: the app's slider, or in play the step on its guided way in
+    float s = 0.0f;
+    std::string m;
+    if (puppet::move_step(m, s) && m == MOVE_MAG) { move = m; spot = "magazine in hand"; frame = s; steps = std::max(1, puppet::track_view(MOVE_MAG).steps); return true; }
+    if (!puppet::on() && (s = reload::path_step()) >= 0.0f) { move = MOVE_MAG; spot = "magazine in hand"; frame = s; steps = std::max(1, puppet::track_view(MOVE_MAG).steps); return true; }
+    // a part's move: the part the hand is docked on
+    const leftgrip::Part docked = leftgrip::docked();
+    const char* pm = move_of(*g.kind, docked);
+    if (pm[0] == 0) return false;
+    move = pm;
+    spot = spot_of(docked);
+    steps = std::max(1, puppet::track_view(pm).steps);
+    frame = g_p * (float)steps;
+    return true;
+}
+
+std::string state_json() {
+    const auto& g = gun::now();
+    char buf[256];
+    std::snprintf(buf, sizeof buf, ",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"game_p\":%.4f,\"travel\":%.4f,\"by\":\"%s\",\"bind\":%s}",
+                  g_joint_name.c_str(), g_joint != nullptr && g_rest_ok ? "true" : "false", g_p, g_game_p, length(g_travel), g_by, g_rest_from_bind ? "true" : "false");
+    std::string out = buf, rows;
+    if (g.kind != nullptr && g_joint != nullptr) {
+        for (const char* row : {"part", "slide-left", "grip"}) {
+            const char* m = move_of(*g.kind, part_of_row(row));
+            if (m[0] == 0) continue;
+            std::snprintf(buf, sizeof buf, "%s{\"row\":\"%s\",\"move\":\"%s\",\"title\":\"%s\"}", rows.empty() ? "" : ",", row, m, title(*g.kind));
+            rows += buf;
+        }
+    }
+    return out + ",\"partmoves\":[" + rows + "]";
+}
+
+} // namespace vr8::partmove

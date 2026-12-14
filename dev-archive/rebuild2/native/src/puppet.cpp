@@ -26,6 +26,7 @@
 
 #include "fireclip.h"
 #include "handpose.h"
+#include "partmove.h"
 
 namespace vr8::puppet {
 
@@ -54,8 +55,8 @@ struct Said {                              // evp.json as last read
 // Tefa: the magazine "going in through the handle at first"; one straight line could not both come up from the
 // hand's side and run straight inside the well.
 constexpr int MAX_KEYS = 64;
-struct Key { float at = 0.0f; Vec3 pos{0, 0, 0}; };
-struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; float finish = -1.0f; };
+struct Key { float at = 0.0f; Vec3 pos{0, 0, 0}; Vec3 rot{0, 0, 0}; };   // rot: 2026-12-14, degrees about the gun's x y z (a part move's hand)
+struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; float finish = -1.0f; float travel = 0.0f; };
 
 Said g_said;
 bool g_fresh = false;                      // the file is younger than STALE_S
@@ -177,6 +178,7 @@ bool read_track(const json::Value* m, Track& tr) {
             key.at = num(k.get("at"), -1.0f);
             if (key.at < 0.0f || key.at > (float)tr.steps || !floats(k.get("pos"), a, 3)) continue;
             key.pos = {a[0], a[1], a[2]};
+            if (floats(k.get("rot"), b, 3)) key.rot = {b[0], b[1], b[2]};
             tr.keys.push_back(key);
         }
         std::sort(tr.keys.begin(), tr.keys.end(), [](const Key& x, const Key& y) { return x.at < y.at; });
@@ -187,6 +189,7 @@ bool read_track(const json::Value* m, Track& tr) {
     tr.ok = tr.keys.size() >= 2;
     const float fin = num(m->get("finish"), -1.0f);           // FINISH FROM HERE (2026-12-06): inside the move only
     tr.finish = fin > 0.0f && fin < (float)tr.steps ? fin : -1.0f;
+    tr.travel = std::clamp(num(m->get("travel"), 0.0f), 0.0f, 0.5f);
     return tr.ok;
 }
 
@@ -262,6 +265,10 @@ bool target_now(Pose& out) {
         if (!leftgrip::zone_place(g_said.zone, c, r)) return false;
         out.q = g_zone_turn_ok ? qnorm(qmul(gun.q, g_zone_turn)) : gun.q;
         out.p = c - rotate(out.q, g_c2t_ok ? g_c2t : Vec3{0, 0, 0});
+        // 2026-12-14 (RE8-140): a part with no kept hold: the keys' place on the part (the zone itself rides the part's joint)
+        Vec3 dp{};
+        Quat dq{0, 0, 0, 1};
+        if (partmove::hand_shift_row(g_said.zone, dp, dq, false)) { out.p = out.p + dp; out.q = qnorm(qmul(dq, out.q)); }
         return finite(out);
     }
     if (g_said.move.empty()) return false;
@@ -358,6 +365,7 @@ void write_state() {
     // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
     out += ",\"gunname\":\"" + (gun::now().kind != nullptr ? std::string(gun::now().kind->name) : gun::now().id) +
            "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
+    out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
     const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
@@ -377,11 +385,54 @@ TrackView track_view(const char* move) {
     v.ok = tr.ok;
     v.steps = tr.steps;
     v.finish = tr.finish;
+    v.travel = tr.travel;
     return v;
 }
 Vec3 track_point(const char* move, float step) {
     const Track tr = track_of(move);
     return tr.ok ? track_at(tr, std::clamp(step, 0.0f, (float)tr.steps)) : Vec3{0, 0, 0};
+}
+bool track_hand(const char* move, float step, Vec3& pos, Quat& rot) {
+    pos = {0, 0, 0};
+    rot = {0, 0, 0, 1};
+    const Track tr = track_of(move);
+    if (!tr.ok) return false;
+    step = std::clamp(step, 0.0f, (float)tr.steps);
+    pos = track_at(tr, step);
+    auto turn = [](const Key& k) { return handpose::euler_deg_to_quat(k.rot.x, k.rot.y, k.rot.z); };
+    if (step <= tr.keys.front().at) { rot = turn(tr.keys.front()); return true; }
+    for (size_t i = 1; i < tr.keys.size(); ++i) {
+        const Key& a = tr.keys[i - 1];
+        const Key& b = tr.keys[i];
+        if (step > b.at) continue;
+        const float span = b.at - a.at, k = span > 1e-4f ? (step - a.at) / span : 1.0f;
+        const Quat qa = turn(a);
+        Quat qb = turn(b);
+        if (qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w < 0.0f) qb = {-qb.x, -qb.y, -qb.z, -qb.w};
+        rot = qnorm({qa.x + (qb.x - qa.x) * k, qa.y + (qb.y - qa.y) * k, qa.z + (qb.z - qa.z) * k, qa.w + (qb.w - qa.w) * k});
+        return true;
+    }
+    rot = turn(tr.keys.back());
+    return true;
+}
+void track_keys(const char* move, std::vector<int>& frames) {
+    frames.clear();
+    const Track tr = track_of(move);
+    if (!tr.ok) return;
+    for (const auto& k : tr.keys) frames.push_back((int)std::lround(k.at));
+}
+bool part_step(std::string& zone, std::string& move, float& step) {
+    if (!g_on || g_said.have_pose || g_said.zone.empty() || g_said.move.empty()) return false;
+    zone = g_said.zone;
+    move = g_said.move;
+    step = g_said.step;
+    return true;
+}
+bool move_step(std::string& move, float& step) {
+    if (!g_on || g_said.have_pose || !g_said.zone.empty() || g_said.move.empty()) return false;
+    move = g_said.move;
+    step = g_said.step;
+    return true;
 }
 float track_nearest(const char* move, const Vec3& off, float& dist_m) {
     const Track tr = track_of(move);

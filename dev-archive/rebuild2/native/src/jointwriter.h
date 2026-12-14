@@ -28,6 +28,7 @@ enum class Owner : int {
     SleepHands,          // sleephands.cpp: an arm held where it was while its controller is asleep
     SpineStill,          // spinestill.cpp: the lower spine's turn toward the view taken out again
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
+    PartMove,            // partmove.cpp: a gun's moving part (slide, pump, bolt) as far as it is pulled (2026-12-14, RE8-140)
     Reload,              // reload.cpp: the magazine's joints; the left hand while it seats a magazine (2026-12-02)
     LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
