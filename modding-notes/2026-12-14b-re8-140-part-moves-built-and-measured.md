@@ -102,3 +102,21 @@ the front grip zone, LT, back in 2 cm steps): pulled 0.25, 0.50, 0.75, 1.00, the
   were seen; the write itself is the tab's old code with a new name).
 - livecheck said "crashed after 422 s" when the game was closed by its own window close (tools/close-game.sh): the
   close, not a crash.
+
+## RE8-136, the same session: the zone spheres with the hand inside (b232, b233; installed as b234 = b233, test console out)
+
+- **The solid sphere's material has no opacity** `[measured 2026-12-14, simulator, pictures, n=1 ball]`: its 25 variables
+  read live (tools/sim/q_ballmat.lua): BaseColor, Metallic, Roughness, Translucency, AlphaTestRef, the dirt set; no
+  opacity or blend. Tried live on a drawn ball: BaseColor's alpha 0.3, ForceAlphaTest on, AlphaTestRef 0.2,
+  Translucency 1: the ball stayed solid each time (Translucency only lets light through: a dark patch). So an OPACITY
+  SLIDER cannot come from this material. Not tried: another alpha map on it with the alpha test (a dotted look).
+- **b232, the no-material twin: not good enough** `[verified-live 2026-12-14, simulator, picture]`: the swap worked (hand on
+  the part: the twin; hand away: the solid one), but the no-material squares look hides the gun too. pool.cpp's
+  "see-through" for that look meant less than it says.
+- **b233, the ball turned INSIDE OUT: works** `[verified-live 2026-12-14, simulator, picture re8-136-inside-out-sphere.jpg,
+  n=1]`: each of the first eight spheres (six zones, pouch, well) has a twin with the same material and colour, one axis
+  mirrored, so its near half faces away and is not drawn. While the left hand (the controller, or the app's hand) is
+  inside a zone, that zone's twin is shown instead: the gun and both hands are seen in front of the sphere's far half.
+  Hand away: solid again. Off: zones.json `"_visual": {"see_through": false}`.
+- Not established: how it reads worn (the far half behind the gun in stereo); the pouch's sphere (reload.cpp asks its
+  solid one only); the twin's rim looked lighter than its middle in the picture (lit from inside).

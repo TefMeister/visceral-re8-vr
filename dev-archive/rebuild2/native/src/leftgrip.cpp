@@ -413,7 +413,8 @@ void pose() {
         int n = 0;
         for (const auto& z : seen) {
             if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
-            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) pool::ball(pool::ZONE_FIRST + n, z.centre, z.zone.r, colour_of(z.part));
+            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part)))
+                pool::ball(pool::ball_slot(pool::ZONE_FIRST + n, hand_inside(z.centre, z.zone.r)), z.centre, z.zone.r, colour_of(z.part));
             ++n;                                  // a zone keeps its own sphere whichever rows are open
         }
     }
@@ -485,6 +486,13 @@ bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
         num_of("x", offset.x); num_of("y", offset.y); num_of("z", offset.z); num_of("r", radius_m);
     }
     return any && radius_m > 0.0f;
+}
+bool hand_inside(const Vec3& centre, float radius_m) {
+    const json::Value* v = g_zone_file.get("_visual");
+    const json::Value* st = v != nullptr ? v->get("see_through") : nullptr;
+    if (st != nullptr && st->kind == json::Value::BOOL && !st->b) return false;
+    Vec3 hand{};
+    return real_left(hand) && dist(hand, centre) < radius_m;
 }
 bool sphere_wanted(const char* window_key) { return spheres_on() || (!g_open_key.empty() && g_open_key == window_key); }
 bool spheres_on() {

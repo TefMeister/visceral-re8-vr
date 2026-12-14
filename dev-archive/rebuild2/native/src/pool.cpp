@@ -656,7 +656,10 @@ void pose() {
     for (BallObj& b : g_ball) {
         if (b.stage != Stage::READY || !b.shown || b.asked_frame != g_frame || !is_managed(b.transform)) continue;
         const float s = b.radius / SPHERE_HALF_M;
-        jointwriter::ask_transform(Owner::Pool, b.transform, b.centre, Quat{0, 0, 0, 1}, Vec3{s, s, s});
+        // 2026-12-14 (RE8-136): a see-through twin is the same coloured ball turned INSIDE OUT (one axis mirrored): its near
+        // half is then facing away and not drawn, so the hand and the gun inside show against its far half
+        const bool inside_out = &b >= &g_ball[THRU_FIRST];
+        jointwriter::ask_transform(Owner::Pool, b.transform, b.centre, Quat{0, 0, 0, 1}, Vec3{inside_out ? -s : s, s, s});
     }
     for (Copy& c : g_copy) {
         if (c.stage != Stage::READY || !c.shown || c.asked_frame != g_frame || !is_managed(c.transform)) continue;

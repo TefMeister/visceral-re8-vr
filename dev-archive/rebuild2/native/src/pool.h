@@ -35,7 +35,13 @@ enum Ball : int {
     POUCH = 6,                           // reload.cpp: the ammo pouch spot at the left hip
     WELL = 7,                            // reload.cpp: where a magazine goes in
     WALL_FIRST = 8, WALL_COUNT = 16,     // wall.cpp: the hand wall's shapes as rows of spheres
-    BALLS = 24,
+    // 2026-12-14 (RE8-136, Tefa: the zone spheres "see-through while the left hand is inside one"): a SEE-THROUGH TWIN for
+    // each of the first eight (the six zones, the pouch, the well): the same ball with NO material (the game's squares
+    // look, which the hand and the gun show through). The solid ball's material has no opacity of any kind [measured
+    // 2026-12-14, simulator: BaseColor's alpha, ForceAlphaTest, AlphaTestRef and Translucency each tried live, the ball
+    // stayed solid], and a material is set once per object, so see-through is another object, not a setting.
+    THRU_FIRST = 24, THRU_COUNT = 8,
+    BALLS = 32,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
@@ -49,6 +55,8 @@ enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL
 
 // asked every frame the sphere should show: its middle in the world, its radius in metres and its group's colour
 void ball(int index, const Vec3& centre, float radius_m, Colour colour);
+// the slot to ask for a zone's sphere: its solid one, or its see-through twin when `see_through` (slots 0..7 only)
+inline int ball_slot(int solid_slot, bool see_through) { return see_through && solid_slot >= 0 && solid_slot < THRU_COUNT ? THRU_FIRST + solid_slot : solid_slot; }
 
 // THE SECOND MAGAZINE of the gun in hand. want_mag_copy(): called every frame a part may need it soon (the copy is
 // made once per gun, in the background of play); mag_copy(): asked every frame it should show, the magazine's place
