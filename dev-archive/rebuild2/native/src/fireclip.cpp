@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 #include "bridge.h"
 #include "gun.h"
@@ -50,7 +51,22 @@ unsigned g_slow_clip = 0;
 // the gun's firing clip, for kick.h
 constexpr float TRIGGER_S = 0.15f;         // a clip starting on the gun this soon after the trigger went down is its shot
 constexpr float TRIGGER_DOWN = 0.5f;
-unsigned g_shot_id = 0, g_seen_gid = 0, g_shot_gun_generation = ~0u;
+constexpr float LOOP_BACK_FRAMES = 0.5f;   // the clip's frame this far back = it went round again (F-442)
+// RE8-163 (2026-12-14, Tefa: PLAY SLOW "doesn't alway work, right now the last shot i did was just super quick" and it
+// "shakes the gun for a few frames before the actual muzzle flash and gunshot, but doesn't include the recoil"): the LEMI
+// has TWO firing clips (1 and 2, 42 frames) and a short clip 5 (10 frames) that can start before the shot; FIRE and PLAY
+// SLOW took the first change after arming, so they sometimes caught clip 5 [log 2026-12-14 14:10:29: "clip 5 (10 frames)
+// runs at 5 %", over 0.04 s later]. Now the shot's clips are a SET, learned from the trigger, and a clip shorter than
+// SHOT_MIN_FRAMES is never taken for the shot while none is learned.
+std::set<unsigned> g_shot_ids;
+unsigned g_seen_gid = 0, g_shot_gun_generation = ~0u;
+constexpr float SHOT_MIN_FRAMES = 20.0f;
+bool is_shot_clip(unsigned id, float frames) {
+    if (id == 0) return false;
+    if (g_shot_ids.count(id)) return true;
+    return frames >= SHOT_MIN_FRAMES && g_shot_ids.empty();
+}
+float g_last_slow_set = -1.0f;   // the scale this part last set (a "before" that reads this is ours, not the game's)
 bool g_trigger_was = false, g_shot_now = false;
 float g_trigger_at = -100.0f, g_shot_frame = 0.0f;
 
@@ -118,6 +134,7 @@ Call& scene_set_scale() { static Call c("via.Scene", "set_TimeScale", 1); return
 float time_scale(float scale) {
     MO* scene = scene_now();
     if (scene == nullptr) return -1.0f;
+    g_last_slow_set = scale < 0.999f ? scale : -1.0f;
     scene_set_scale().set_float(scene, scale);
     return floatish(scene_get_scale(), scene, -1.0f);
 }
@@ -178,21 +195,39 @@ std::string body_list() {
 void frame() {
     find_motions();
     {   // which clip is this gun's shot, and is it on the gun now (kick.h)
-        if (gun::now().generation != g_shot_gun_generation) { g_shot_gun_generation = gun::now().generation; g_shot_id = 0; g_seen_gid = 0; }
+        if (gun::now().generation != g_shot_gun_generation) { g_shot_gun_generation = gun::now().generation; g_shot_ids.clear(); g_seen_gid = 0; }
         const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
         if (trigger && !g_trigger_was) g_trigger_at = now_s();
         g_trigger_was = trigger;
         MO* l0 = layer(g_gun_motion, 0);
         const unsigned id0 = id_of(l0);
         if (id0 != g_seen_gid) {
-            if (g_shot_id == 0 && g_seen_gid != 0 && id0 != 0 && now_s() - g_trigger_at < TRIGGER_S) {
-                g_shot_id = id0;
+            if (g_seen_gid != 0 && id0 != 0 && now_s() - g_trigger_at < TRIGGER_S && !g_shot_ids.count(id0) && end_of(l0) >= SHOT_MIN_FRAMES) {
+                g_shot_ids.insert(id0);
                 LOGI("%s fireclip: this gun's firing clip is %u (it started with the trigger)", TAG, id0);
             }
             g_seen_gid = id0;
         }
-        g_shot_now = l0 != nullptr && id0 != 0 && id0 == g_shot_id;
-        if (g_shot_now) g_shot_frame = floatish(get_frame(), l0, 0.0f);
+        // F-442 (2026-12-14, Tefa: "both fire and play slow make the gun shake for some time after pressing the button ...
+        // pressed RT in the Hand poser tab and the gun won't stop shaking"): the gun's firing clip stays on its layer and
+        // plays round again with no trigger, and the kick replayed every round [measured 2026-12-14: the right hand swinging
+        // ~±11 mm and ~±3 deg along the kick's one line with the robot still; kick.json all zero = still at once]. A round
+        // of the clip is a shot only once: a clip that comes back to its start is a new shot only with a fresh trigger.
+        static bool was_on = false, run = false;
+        static float run_last = 0.0f;
+        const bool on = l0 != nullptr && id0 != 0 && g_shot_ids.count(id0) > 0;
+        if (!on) {
+            run = false;
+        } else {
+            const float f = floatish(get_frame(), l0, 0.0f);
+            const bool fresh = now_s() - g_trigger_at < TRIGGER_S;
+            if (!was_on) run = true;                                   // the clip just came on
+            else if (f + LOOP_BACK_FRAMES < run_last) run = fresh;     // round again: a shot only with a new trigger
+            run_last = f;
+            g_shot_frame = f;
+        }
+        was_on = on;
+        g_shot_now = on && run;
     }
     const bool want = puppet::fire_on();
     const int seq = puppet::fire_seq();
@@ -213,6 +248,7 @@ void frame() {
     if (seq != g_seq_done) {   // FIRE pressed (again): armed for the next shot
         g_seq_done = seq;
         if (g_st == St::HELD) give_back("FIRE pressed again");
+        if (g_st == St::SLOW) slow_end("FIRE pressed again");   // RE8-163: the game's speed was left at the slow one
         g_st = St::IDLE;
         set_state(St::ARMED, "FIRE: the next shot is held on its first frame");
         g_armed_at = now_s();
@@ -221,23 +257,30 @@ void frame() {
         return;
     }
     if (g_st == St::ARMED) {
-        if (gl != nullptr && gid != 0 && gid != g_gun_id_before && slow_pct > 0.0f && slow_pct < 100.0f) {
+        const bool shot_clip = gl != nullptr && gid != g_gun_id_before && is_shot_clip(gid, end_of(gl));
+        if (gl != nullptr && gid != 0 && gid != g_gun_id_before && !shot_clip) {   // a short clip before the shot: wait on
+            LOGI("%s fireclip: armed: clip %u (%.0f frames) is not the shot, still waiting", TAG, gid, end_of(gl));
+            g_gun_id_before = gid;
+            return;
+        }
+        if (shot_clip && slow_pct > 0.0f && slow_pct < 100.0f) {
             // PLAY SLOW: the shot runs, the whole game slowed, until its clip ends
             g_slow = std::max(SLOW_MIN, slow_pct / 100.0f);
             g_scale_before = floatish(scene_get_scale(), scene_now(), 1.0f);
-            if (!(g_scale_before > 0.01f)) g_scale_before = 1.0f;
+            if (!(g_scale_before > 0.01f) || std::fabs(g_scale_before - g_last_slow_set) < 0.001f) g_scale_before = 1.0f;
             const float now_scale = time_scale(g_slow);
             g_slow_since = now_s();
             g_slow_clip = gid;
+            g_shot_ids.insert(gid);   // the kick rides the slowed shot too
             g_gun_hold = LayerHold{false, 1.0f, end_of(gl), gid};
             g_st = St::SLOW;
             LOGI("%s fireclip: armed -> slow: the gun's clip %u (%.0f frames) runs at %.0f %% (the time scale was %.2f, now reads %.2f)", TAG,
                  gid, g_gun_hold.end, g_slow * 100.0f, g_scale_before, now_scale);
             return;
         }
-        if (gl != nullptr && gid != 0 && gid != g_gun_id_before) {
+        if (shot_clip) {
             g_gun_hold = {true, speed_of(gl), end_of(gl), gid};
-            g_shot_id = gid;
+            g_shot_ids.insert(gid);
             catch_body();
             g_frames_held = 0;
             g_st = St::HELD;

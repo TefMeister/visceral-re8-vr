@@ -287,8 +287,21 @@ Pose spare_off() { return {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0,
 
 // the left controller in the pouch spot (room space, as the bridge hands it over)
 bool pouch_room(Vec3& spot) {
-    const Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
-    const Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1), bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
+    Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1), bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    // RE8-155 (2026-12-14, Tefa: "is there a way for me to fly around, so the xr simulator and the EVP app think that the
+    // headset is still on Ethan's shoulders? ... the ammo pouch follows the HMD position ... i can't set the shoulder holsters
+    // and the ammo pouch reliably"): while the app's fly switch is on, the head the pouch hangs from is held where it was when
+    // flying began (the body does not follow a flying head either; puppet.py holds the hands the same way)
+    static bool held = false;
+    static Vec3 held_at{};
+    static Quat held_q{0, 0, 0, 1};
+    if (puppet::fly()) {
+        if (!held && std::isfinite(hmd.x)) { held = true; held_at = hmd; held_q = hq; }
+        if (held) { hmd = held_at; hq = held_q; }
+    } else {
+        held = false;
+    }
     Vec3 f = rotate(hq, Vec3{0, 0, -1});
     f.y = 0.0f;
     const float len = std::sqrt(f.x * f.x + f.z * f.z);
