@@ -298,6 +298,13 @@ void frame() {
         if (now_s() - g_slow_since > SLOW_GIVE_UP_S) { set_state(St::IDLE, "the slow shot ran too long"); return; }
         const float s = floatish(scene_get_scale(), scene_now(), g_slow);
         if (std::fabs(s - g_slow) > 0.001f) time_scale(g_slow);   // the game set it back: slow again
+        // 2026-12-16: at 16 % the speed read 2.00 right after it was set (twice; at 5 % always 0.05): one line a second
+        // into each slow shot says what it reads by then
+        static float said_for = -1.0f;
+        if (now_s() - g_slow_since > 1.0f && said_for != g_slow_since) {
+            said_for = g_slow_since;
+            LOGI("%s fireclip: a second into the slow shot the time scale reads %.2f (wanted %.2f), clip frame %.1f", TAG, s, g_slow, g_frame);
+        }
         if (MO* l = gl) g_frame = floatish(get_frame(), l, g_frame);
         return;
     }
@@ -315,6 +322,10 @@ void frame() {
 
 bool shot(float& frame) {
     if (g_st == St::HELD) { frame = g_frame; return true; }   // FIRE holds it: the slider's frame
+    // 2026-12-16 (Tefa, b239: "play slow still has that jitter in the beginning for the whole arm and gun"; the kick "don't
+    // align" with the flash): the log had the kick over 0.1-0.3 s into every slow shot, the shot itself running 13 s
+    // [measured, 9 slow shots]. During PLAY SLOW the kick follows the slowed clip's own frame, the whole shot long.
+    if (g_st == St::SLOW) { frame = g_frame; return true; }
     if (!g_shot_now) return false;
     frame = g_shot_frame;
     return true;

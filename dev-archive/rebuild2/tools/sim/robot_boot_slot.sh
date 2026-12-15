@@ -12,6 +12,9 @@ if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is
 SAVES="$(ls -d /c/Steam/userdata/*/1196590/remote/win64_save 2>/dev/null | head -1)"
 if [ -n "$SAVES" ]; then KEEP="/d/claude video game stuff/save-backups/village-robot-starts/$(date +%Y-%m-%d_%H-%M-%S)"; mkdir -p "$KEEP" && cp -a "$SAVES/." "$KEEP/" && echo "saves copied away first"; fi
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
+# 2026-12-16: VR Bench's start was refused (another session's game lock) and the game started anyway: the robot's hands
+# never reached it and they hung down. Without VR Bench on, the game is not started.
+if [ ! -f "$(cygpath -u "$LOCALAPPDATA")/VRBench/enabled" ]; then echo "NOT STARTED: VR Bench did not switch on (the line above says why), so the robot's hands could not reach the game."; exit 4; fi
 powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
 nap 8; n=0; until grep -aq "textures have been setup" "$G/re2_framework_log.txt" 2>/dev/null || [ $n -ge 60 ]; do nap 2; n=$((n+1)); done
 # 2026-12-13 (Tefa: "for the evp test let me drive all the menus into gameplay. keyboard still is not responding"):

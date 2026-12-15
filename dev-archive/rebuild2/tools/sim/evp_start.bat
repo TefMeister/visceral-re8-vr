@@ -14,6 +14,8 @@ python "%SIM%puppet.py" hold village >nul
 echo Starting Village on the pretend headset. Drive the menus yourself into play (Load Game, your save).
 echo The robot's hands and the app come on by themselves once a gun is in hand.
 "%ProgramFiles%\Git\bin\bash.exe" "%SIM%robot_boot_slot.sh" you || (echo No gun in hand after 10 minutes: press a key here once you are in play. & pause)
+rem 2026-12-16: the start stopped before the game (VR Bench did not switch on): nothing more to do
+tasklist /FI "IMAGENAME eq re8.exe" | "%SystemRoot%\System32\find.exe" /I "re8.exe" >nul || (echo The game was not started: read the lines above. & pause & exit /b 1)
 echo Starting the robot's hands...
 start "Robot hands (close to stop them)" /min python "%SIM%puppet.py" run
 "%SystemRoot%\System32\timeout.exe" /t 2 /nobreak >nul
