@@ -207,6 +207,20 @@ lost-finger rule works at the Church save by Tefa's eye; every size and limit is
   fault above lives. Sizes are Tefa's to dial; a FLAT palm (thin tubes fanned from the wrist to each knuckle) is the
   better shape and belongs with stage 2. `[hypothesis]`
 
+## Tefa's third look (b249, worn, about 23:20): the twitch is gone
+
+Tefa: "no twitching, but i think fingers also need to separate, not just curl". `[reported]` The recording of that
+look (179 s, 5,808 frames with a finger near or bent): 2 frame-to-frame reversals over 1 degree on one finger, 0 on the
+other seven that bent `[measured 2026-12-16, worn, b249, n=1 look]`. F-465 fixed on Tefa's word. So the nearest-shape
+fault WAS what Tefa saw (the robot only showed it with the hands deep in each other; real hands resting are that deep
+because the palm and forearm shapes are fat).
+
+**RE8-170, Tefa's idea, not built:** fingers SEPARATE (spread sideways) when touched from the side. Today a touch from
+the side bends nothing (the vote's "along" is near zero). What it would take: a second number per finger, a turn about
+the knuckle's OTHER line (which local axis that is must be asked of the game, per joint), fed by the part of the way
+out that lies ACROSS the bend, with its own small limit and its own slider; the neighbours of the same hand must then
+count too (a finger spread into its neighbour), which today's sums do not look at (only the other arm). Fable work.
+
 ## The questions that were asked
 
 1. Bend first, push second: a finger gives way (opens or closes) before the whole hand is stopped. Is that the feel
