@@ -132,6 +132,7 @@ void on_prepare_rendering() {
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
+    if (!switches::off("fingerwall")) fingerwall::pose();   // 2026-12-16 (RE8-164 stage 3): last frame's finger bends, as extra turns
     jointwriter::flush();
     if (!switches::off("bodyposer")) bodyposer::after_flush();   // the hands against their targets, with the lengths in
     if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them

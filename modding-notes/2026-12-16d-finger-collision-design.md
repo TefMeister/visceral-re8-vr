@@ -107,7 +107,35 @@ millisecond.
 - Not established: the thicknesses against Tefa's eye (no shapes are drawn yet: stage 2); the cost (not timed: a few
   hundred tube tests); a body whose joints have other names (Rose, a cutscene body).
 
-## Questions for Tefa
+## Tefa's answers (2026-12-16, the same evening)
+
+"10 finger gives way 11 yes i think so 12 ok": bend first and push second; the bend one frame late is acceptable; the
+order other hand, then body and gun, then the world, then enemies.
+
+## Stage 3 built the same evening: the bend, against the other arm (b243 installed)
+
+- **`jointwriter::ask_extra_turn(joint, turn)`** (new): an extra turn multiplied into the ONE write a joint gets,
+  whoever asked for it (the pose, the rest hold); a joint nobody asked for is written as "what it holds x extra", with
+  what was written remembered so a frame drawn twice does not add it twice, and put back once when the extra stops.
+  Rule 3 (one write per joint) stands.
+- **`fingerwall.cpp`**: one number per finger (degrees about the joints' own bending line, local z; shared 1 / 0.8 / 0.6
+  from the knuckle out). After the flush: a finger inside the other arm has it moved by 0.6 degrees per millimetre of
+  depth (at most 5 a frame, 50 in all), in the direction that carries the touched point OUT: worked out from the
+  knuckle's bending line in the world crossed with the arm to the touched point, against the way out; a touch from
+  the side (under 0.25 along that movement) bends nothing. With more than 2 mm of air it runs back, only as fast as
+  the air allows. `pose()` asks last frame's numbers as extra turns before the flush. Switch "fingerbend".
+- **Proven on the simulator** `[verified-live 2026-12-16, simulator, b243, n=1 run]`, the same hand places as stage 1's
+  proof: where the thumbs had been 8.6 / 15.0 / 8.3 mm inside each other their gap now reads 0.0 at every step, with
+  the left thumb's bend 11.3 -> 24.9 -> 34.8 -> 45.2 degrees and the right thumb's -12.5 -> -26.1 -> -31.9 -> -46.3
+  (the two thumbs giving way in opposite directions, each by its own geometry); the left index finger, 19.9 mm inside
+  before, reads 0.0 with 14.5 degrees. Three readings in a row at the last place were the same to a tenth (no
+  flicker). Hands apart again: every bend back to 0.0. The joint writer: 0 refused.
+- **Not established:** how it LOOKS (no usable picture: the hands were low in a dark room; nothing was seen by an
+  eye); 45 degrees on a thumb may look wrong, and BEND_MAX is the first guess; fast hands; a hand held by a pose file
+  (the robot's hands had none for these spots, so the "nobody asked" path was the one proven; the "rides on the pose's
+  write" path was not run); the gun hand's trigger finger while firing.
+
+## The questions that were asked
 
 1. Bend first, push second: a finger gives way (opens or closes) before the whole hand is stopped. Is that the feel
    you want, or should the hand stop the moment a fingertip touches?

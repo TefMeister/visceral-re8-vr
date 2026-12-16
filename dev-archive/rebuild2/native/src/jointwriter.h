@@ -75,6 +75,12 @@ void ask_bone_place(Owner owner, MO* joint, const Vec3& local_position, MO* ik);
 // for a part that runs BEFORE every part that reads that target (plugin.cpp's order). false = could not be written.
 bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation);
 
+// 2026-12-16 (fingerwall.h, RE8-164 stage 3): AN EXTRA TURN on top of a joint's local rotation, whoever has the joint
+// this frame: rule 3 stays whole (still one WRITE per joint), the extra is multiplied in at that one write
+// (asked rotation x extra). A joint nobody asked for is written as "what it holds now x extra"; what was written is
+// remembered so a frame drawn twice does not add the extra twice, and the frame the extra stops the joint is put
+// back once. One extra per joint per frame (a second is ignored).
+void ask_extra_turn(MO* joint, const Quat& extra);
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 
 } // namespace vr8::jointwriter

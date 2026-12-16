@@ -86,6 +86,22 @@ const char* owner_name(Owner owner) {
     }
 }
 
+namespace {
+struct ExtraKept { Quat base, out; };
+std::map<MO*, Quat> g_extra;               // this frame's extra turns
+std::map<MO*, ExtraKept> g_extra_kept;     // joints nobody else asked for: what they held, what we wrote
+Quat qmul_(Quat a, Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+bool same_turn(Quat a, Quat b) { return std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > 0.999999f; }
+} // namespace
+
+void ask_extra_turn(MO* joint, const Quat& extra) {
+    if (joint == nullptr || !finite4(extra)) return;
+    g_extra.emplace(joint, extra);
+}
+
 void ask_local_rotation(Owner owner, MO* joint, const Quat& rotation) {
     if (joint == nullptr || !finite4(rotation)) return;
     g_asks.push_back({owner, What::LocalRotation, joint, {}, rotation, {}});
@@ -207,9 +223,36 @@ void flush() {
                      owner_name(ask.owner), owner_name(it->second));
             continue;
         }
+        if (ask.what == What::LocalRotation) {   // 2026-12-16: an extra turn rides on the one write (ask_extra_turn)
+            if (auto ex = g_extra.find(ask.target); ex != g_extra.end()) {
+                Ask with = ask;
+                with.rotation = qmul_(ask.rotation, ex->second);
+                if (write(with)) ++g_written;
+                g_extra.erase(ex);
+                g_extra_kept.erase(ask.target);
+                continue;
+            }
+        }
         if (write(ask)) ++g_written;
     }
     g_asks.clear();
+    // extra turns on joints nobody asked for: what the joint holds now x extra (not twice on a frame drawn twice)
+    for (const auto& [joint, extra] : g_extra) {
+        Quat held{};
+        if (!read_local_rotation(joint, held)) continue;
+        auto kept = g_extra_kept.find(joint);
+        const Quat base = kept != g_extra_kept.end() && same_turn(held, kept->second.out) ? kept->second.base : held;
+        const Quat out = qmul_(base, extra);
+        if (set_local_rotation().set_value(joint, &out)) { ++g_written; g_extra_kept[joint] = {base, out}; }
+    }
+    // the extra stopped: a joint still holding what we wrote is put back once
+    for (auto it = g_extra_kept.begin(); it != g_extra_kept.end();) {
+        if (g_extra.count(it->first) != 0) { ++it; continue; }
+        Quat held{};
+        if (read_local_rotation(it->first, held) && same_turn(held, it->second.out)) set_local_rotation().set_value(it->first, &it->second.base);
+        it = g_extra_kept.erase(it);
+    }
+    g_extra.clear();
 
     const float now = now_s();
     if (now - g_last_report >= REPORT_EVERY_S) {

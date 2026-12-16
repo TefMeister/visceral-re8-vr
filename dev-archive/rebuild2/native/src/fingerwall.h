@@ -10,7 +10,18 @@
 #pragma once
 #include <string>
 
+// STAGE 3 (2026-12-16, Tefa the same day: "finger gives way"; one frame late: "yes i think so"): THE BEND, against the
+// other arm only. Each finger has one number: degrees of extra bend about its joints' own bending line (local z), the
+// same on its three joints (shared 1 / 0.8 / 0.6 from the knuckle out). After the flush, a finger that is inside the
+// other arm has that number moved the way that carries its nearest point OUT (worked out from the knuckle's bending
+// line in the world and the way out: so it opens or closes by geometry, not by a rule), by its depth; a finger with air
+// around it lets the number run back to zero only as fast as the air allows. The number is DRAWN in the next frame, as
+// an extra turn on top of whoever has the finger's joints (jointwriter::ask_extra_turn: the pose, the rest hold, or the
+// game's own): one frame late by design. A finger that is hit from the side (the way out is across its bending line)
+// is not bent: that is the hand's push (stage 4).
+// Switch "fingerbend" in off.txt (the measuring stays).
 namespace vr8::fingerwall {
+void pose();                 // PrepareRendering post, before jointwriter::flush(): last frame's bend asked for
 void after_flush();          // after jointwriter::flush(): measures, changes nothing
 std::string state_json();    // for evp_state.json: ,"fingers":{...}
 } // namespace vr8::fingerwall
