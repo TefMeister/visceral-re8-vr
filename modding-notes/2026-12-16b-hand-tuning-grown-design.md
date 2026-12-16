@@ -174,3 +174,21 @@ Not designed further here: it needs the live game for 1 and 2. GATE: FLAT (the s
 3. The magazine in the hand and the spare: tuned per gun, with COPY TO EVERY GUN. Yes?
 4. Clicking a spot in the list shows its fingers on the hand wherever the hand is. Yes? And do you want poses for a free
    left hand (gun out, away from it) and for empty hands (no gun)?
+
+## Step A built the same day: the hand band (app only; enhanced-vr-presence, no mod change, no game run)
+
+- `app/HandBand.cs` (new), `Link.SetKeyValue` / `KeyValues` (Tracks.cs); the six nudges, the six turn buttons and the
+  TUNE line are out of TabMoves.cs; the window is 60 px taller. Q / E step the ticked band sliders on every tab.
+- **Proof with NO game** `[verified-numerically 2026-12-16; the app's own window against a stand-in game folder, n=1 each]`
+  (`enhanced-vr-presence/tools/look_handband.py`: a stand-in state file, the app's buttons pressed by messages, its
+  saves sent to a test folder with the new `--setups` switch; the real saves' checksums the same before and after):
+  - the magazine's move, frame 10 (no key): the down / up slider pressed: tracks.json got a key at 10 with `pos`
+    [-0.0008, 0.088, -0.0192]: the number asked for, the other two as drawn there; tilt / turn / roll grey;
+  - the LEMI's "slide, right" row, HAND ON, frame 10: down / up and roll pressed: `{"at":10,"pos":[0,0.088,0],"rot":[0,0,-43]}`;
+    the band's line read back "down/up 88 ... roll -43", the frame's mark amber, the two sliders' undo lit.
+  - Pictures: `pictures-2026-12-16/re8-154-hand-band-part-move.jpg`, `...-magazine-move.jpg`. Self-test: 84 checks pass (4 new).
+- **Not established:** anything with the game running (the hand in the picture following a slider: the mod reads the
+  same keys as before, so it should, but it was not looked at); a real mouse drag; Q / E; how the band reads at
+  Tefa's screen; the VR face (the band hides with the timeline there).
+- **To mend at the next simulator run:** `tools/sim/partapp.py` presses the old nudge and turn buttons by their words;
+  it must press the band's sliders instead (look_handband.py's `press`).
