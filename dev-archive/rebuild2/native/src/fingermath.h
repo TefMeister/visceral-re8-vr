@@ -1,0 +1,109 @@
+// fingermath.h -- rebuild 2 (2026-12-16, RE8-164 stage 1; design: modding-notes/2026-12-16d-finger-collision-design.md):
+// EACH FINGER BONE AS ITS OWN SHAPE. No game call in here: plain numbers in, plain numbers out, so
+// tests/fingertest.cpp runs the shipped sums with no game (tools/build.sh), as wallmath.h's are.
+//
+// Tefa, 2026-12-15: "each individual finger's joint has it's own collision with the rest of the body, weapons and the
+// game world".
+//
+// THE SHAPES. Every shape is a TUBE WITH ROUND ENDS: a line from a to b and a radius (a ball is a tube with a == b).
+//   a finger   three tubes: knuckle joint -> middle joint -> last joint -> the tip (the tip is not a joint: it is the
+//              last bone carried on by TIP_K of its own length)
+//   the palm   one tube from the wrist to the middle finger's knuckle
+//   a forearm  one tube from the elbow to the wrist
+// A hand is 5 fingers x 3 tubes + the palm + the forearm = 17 shapes.
+// STAGE 1 ONLY MEASURES: for each finger of one hand, the smallest gap (surface to surface, metres; negative = inside)
+// to any shape of the OTHER arm, and which shape that was. Nothing is pushed or bent here.
+#pragma once
+#include <cmath>
+
+namespace vr8::fingermath {
+
+struct V { float x, y, z; };
+inline V operator+(V a, V b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+inline V operator-(V a, V b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline V operator*(V a, float k) { return {a.x * k, a.y * k, a.z * k}; }
+inline float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float len(V a) { return std::sqrt(dot(a, a)); }
+
+struct Tube { V a, b; float r; };
+
+constexpr int FINGERS = 5, BONES = 3;            // index, middle, ring, little, thumb; knuckle, middle, tip bone
+constexpr int SHAPES = FINGERS * BONES + 2;      // + the palm (15) + the forearm (16)
+constexpr int PALM = FINGERS * BONES, FOREARM = PALM + 1;
+constexpr float TIP_K = 0.8f;                    // the tip bone's length, in lengths of the bone before it
+
+struct Sizes { float knuckle_r, middle_r, tip_r, thumb_r, palm_r, arm_r; };   // metres
+struct Arm { Tube shape[SHAPES]; };
+struct Gaps {
+    float gap[FINGERS];       // the smallest gap of that finger to the other arm (negative = inside)
+    int with[FINGERS];        // the other arm's shape it was measured to (0..16)
+    V at[FINGERS], normal[FINGERS];   // the point on the finger's own line nearest the other shape; the way out of it
+};
+
+// the two points, one on each tube's middle line, that are nearest each other (Ericson, Real-Time Collision Detection 5.1.9)
+inline void nearest_points(const Tube& p, const Tube& q, V& on_p, V& on_q) {
+    const V d1 = p.b - p.a, d2 = q.b - q.a, r = p.a - q.a;
+    const float a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+    float s = 0.0f, t = 0.0f;
+    const float EPS = 1e-10f;
+    auto clamp01 = [](float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; };
+    if (a <= EPS && e <= EPS) { on_p = p.a; on_q = q.a; return; }
+    if (a <= EPS) { t = clamp01(f / e); }
+    else {
+        const float c = dot(d1, r);
+        if (e <= EPS) { s = clamp01(-c / a); }
+        else {
+            const float b = dot(d1, d2), denom = a * e - b * b;
+            s = denom > EPS ? clamp01((b * f - c * e) / denom) : 0.0f;
+            t = (b * s + f) / e;
+            if (t < 0.0f) { t = 0.0f; s = clamp01(-c / a); }
+            else if (t > 1.0f) { t = 1.0f; s = clamp01((b - c) / a); }
+        }
+    }
+    on_p = p.a + d1 * s;
+    on_q = q.a + d2 * t;
+}
+inline float gap(const Tube& p, const Tube& q, V& on_p, V& on_q) {
+    nearest_points(p, q, on_p, on_q);
+    return len(on_p - on_q) - p.r - q.r;
+}
+
+// one arm's 17 shapes from its joints. finger[f][0..2] = that finger's knuckle, middle and last joint, in the order
+// index, middle, ring, little, thumb.
+inline Arm build(const V finger[FINGERS][BONES], V wrist, V elbow, const Sizes& s) {
+    Arm arm{};
+    for (int f = 0; f < FINGERS; ++f) {
+        const bool thumb = f == FINGERS - 1;
+        const V tip = finger[f][2] + (finger[f][2] - finger[f][1]) * TIP_K;
+        arm.shape[f * BONES + 0] = {finger[f][0], finger[f][1], thumb ? s.thumb_r : s.knuckle_r};
+        arm.shape[f * BONES + 1] = {finger[f][1], finger[f][2], thumb ? s.thumb_r : s.middle_r};
+        arm.shape[f * BONES + 2] = {finger[f][2], tip, thumb ? s.thumb_r : s.tip_r};
+    }
+    arm.shape[PALM] = {wrist, finger[1][0], s.palm_r};
+    arm.shape[FOREARM] = {elbow, wrist, s.arm_r};
+    return arm;
+}
+
+// each finger of `me` against every shape of `other`
+inline Gaps measure(const Arm& me, const Arm& other) {
+    Gaps out{};
+    for (int f = 0; f < FINGERS; ++f) {
+        out.gap[f] = 1e9f;
+        out.with[f] = -1;
+        for (int b = 0; b < BONES; ++b)
+            for (int o = 0; o < SHAPES; ++o) {
+                V pm{}, po{};
+                const float g = gap(me.shape[f * BONES + b], other.shape[o], pm, po);
+                if (g >= out.gap[f]) continue;
+                out.gap[f] = g;
+                out.with[f] = o;
+                out.at[f] = pm;
+                const V n = pm - po;
+                const float l = len(n);
+                out.normal[f] = l > 1e-5f ? n * (1.0f / l) : V{0, 1, 0};
+            }
+    }
+    return out;
+}
+
+} // namespace vr8::fingermath

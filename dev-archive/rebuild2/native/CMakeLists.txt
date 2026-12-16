@@ -28,6 +28,7 @@ add_library(visceral_re8 SHARED
     src/partmove.cpp
     src/magtune.cpp
     src/approach.cpp
+    src/fingerwall.cpp
     src/fingers.cpp
     src/handpose.cpp
     src/fireclip.cpp
@@ -67,6 +68,13 @@ add_executable(walltest EXCLUDE_FROM_ALL tests/walltest.cpp)
 target_include_directories(walltest PRIVATE src)
 if(MSVC)
     target_compile_options(walltest PRIVATE /utf-8 /W4)
+endif()
+
+# the finger shapes' SHIPPED sums (src/fingermath.h) against cases worked out by hand, no game (2026-12-16, RE8-164)
+add_executable(fingertest EXCLUDE_FROM_ALL tests/fingertest.cpp)
+target_include_directories(fingertest PRIVATE src)
+if(MSVC)
+    target_compile_options(fingertest PRIVATE /utf-8 /W4)
 endif()
 
 # the lean fix's SHIPPED sums (src/leanmath.h) run over the recorded lean lines of a kept log, no game

@@ -7,6 +7,7 @@
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "approach.h"
+#include "fingerwall.h"
 #include "leftgrip.h"
 #include "magtune.h"
 #include "paths.h"
@@ -389,6 +390,7 @@ void write_state() {
     // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
     out += ",\"gunname\":\"" + (gun::now().kind != nullptr ? std::string(gun::now().kind->name) : gun::now().id) +
            "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
+    out += fingerwall::state_json();   // 2026-12-16 (RE8-164 stage 1): every finger's gap to the other arm
     out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move

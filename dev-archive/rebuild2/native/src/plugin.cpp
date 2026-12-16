@@ -50,6 +50,7 @@
 #include "bodyturn.h"
 #include "approach.h"
 #include "bridge.h"
+#include "fingerwall.h"
 #include "carryarms.h"
 #include "doors.h"
 #include "doorsounds.h"
@@ -134,6 +135,7 @@ void on_prepare_rendering() {
     jointwriter::flush();
     if (!switches::off("bodyposer")) bodyposer::after_flush();   // the hands against their targets, with the lengths in
     if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them
+    if (!switches::off("fingerwall")) fingerwall::after_flush();   // 2026-12-16 (RE8-164 stage 1): the finger shapes measured, before the state file
     if (!switches::off("puppet")) puppet::after_flush();   // the state file for the app
     measure();
 }
