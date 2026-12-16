@@ -6,7 +6,9 @@
 #include "gun.h"
 #include "json_mini.h"
 #include "jointwriter.h"
+#include "approach.h"
 #include "leftgrip.h"
+#include "magtune.h"
 #include "paths.h"
 #include "ready.h"
 #include "reload.h"
@@ -47,6 +49,8 @@ struct Said {                              // evp.json as last read
     float fire_frame = 0.0f;
     float fire_slow = 0.0f;       // 2026-12-11: PLAY SLOW, percent (0 = a held shot, not a slow one)
     std::string move, cmd, zone;
+    std::string show_hand, show_spot;   // 2026-12-16 (RE8-150): "l" / "r" and the spot whose pose that hand is to show
+    Vec3 near_dir{0, 0, 0};             // 2026-12-16 (RE8-153): the side the app's hand comes into a zone from (the gun's axes)
     float step = 0.0f;
     int cmd_seq = -1;
     Pose pose;
@@ -149,6 +153,9 @@ void read_said(float now) {
     s.fire_seq = (int)num(v.get("fire_seq"), 0.0f);
     s.fire_frame = num(v.get("fire_frame"), 0.0f);
     s.fire_slow = num(v.get("fire_slow"), 0.0f);
+    if (const json::Value* sh = v.get("show_spot"); sh != nullptr) { s.show_hand = text(sh->get("hand")); s.show_spot = text(sh->get("spot")); }
+    float nd[3];
+    if (floats(v.get("near_dir"), nd, 3)) s.near_dir = {nd[0], nd[1], nd[2]};
     float f[7];
     if (floats(v.get("pose"), f, 7)) { s.pose = {{f[0], f[1], f[2]}, qnorm({f[3], f[4], f[5], f[6]})}; s.have_pose = true; }
     g_said = s;
@@ -265,9 +272,26 @@ bool target_now(Pose& out) {
         if (!leftgrip::zone_place(g_said.zone, c, r)) return false;
         out.q = g_zone_turn_ok ? qnorm(qmul(gun.q, g_zone_turn)) : gun.q;
         out.p = c - rotate(out.q, g_c2t_ok ? g_c2t : Vec3{0, 0, 0});
-        // 2026-12-14 (RE8-140): a part with no kept hold: the keys' place on the part (the zone itself rides the part's joint)
         Vec3 dp{};
         Quat dq{0, 0, 0, 1};
+        if (approach::row_of_move(g_said.move) == g_said.zone) {
+            // 2026-12-16 (RE8-153, approach.h): HAND APPROACH: the hand on the line from the zone's edge (frame 0) to its
+            // middle (the last frame), coming from "near_dir" (the gun's axes; none said: from the gun's left), and
+            // shifted by the move's keys at that frame as a real hand that deep in the zone is
+            const Track tr = track_of(g_said.move);
+            const float steps = (float)std::max(1, tr.steps), step = std::clamp(g_said.step, 0.0f, steps);
+            Vec3 dir = length(g_said.near_dir) > 0.01f ? g_said.near_dir : Vec3{1, 0, 0};
+            dir = scaled(dir, 1.0f / length(dir));
+            out.p = out.p + rotate(gun.q, scaled(dir, r * (1.0f - step / steps)));
+            Vec3 key_pos{};
+            Quat key_rot{0, 0, 0, 1};
+            if (tr.ok && track_hand(g_said.move.c_str(), step, key_pos, key_rot)) {
+                out.p = out.p + rotate(gun.q, key_pos);
+                out.q = qnorm(qmul(qnorm(qmul(qmul(gun.q, key_rot), conjugate(gun.q))), out.q));
+            }
+            return finite(out);
+        }
+        // 2026-12-14 (RE8-140): a part with no kept hold: the keys' place on the part (the zone itself rides the part's joint)
         if (partmove::hand_shift_row(g_said.zone, dp, dq, false)) { out.p = out.p + dp; out.q = qnorm(qmul(dq, out.q)); }
         return finite(out);
     }
@@ -365,6 +389,8 @@ void write_state() {
     // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
     out += ",\"gunname\":\"" + (gun::now().kind != nullptr ? std::string(gun::now().kind->name) : gun::now().id) +
            "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
+    out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
+    out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
@@ -454,6 +480,11 @@ float track_nearest(const char* move, const Vec3& off, float& dist_m) {
 // LEARN the puppet's hand as that part's hold (leftgrip.cpp "the hand as it came, kept")
 bool lg() { return g_on && g_said.lg && (g_said.zone.empty() || leftgrip::has_hold(g_said.zone)); }
 bool fly() { return g_fly; }
+bool show_spot(int side, std::string& spot) {   // side: 0 = left, 1 = right (handpose.h's Hand)
+    if (!g_fresh || g_said.show_spot.empty() || g_said.show_hand != (side == 0 ? "l" : "r")) return false;
+    spot = g_said.show_spot;
+    return true;
+}
 bool fire_on() { return g_fresh && g_said.fire; }
 int fire_seq() { return g_said.fire_seq; }
 float fire_frame() { return g_said.fire_frame; }

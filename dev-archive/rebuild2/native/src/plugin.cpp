@@ -48,6 +48,7 @@
 // count (rule 8).
 #include "base.h"
 #include "bodyturn.h"
+#include "approach.h"
 #include "bridge.h"
 #include "carryarms.h"
 #include "doors.h"
@@ -124,6 +125,7 @@ void on_prepare_rendering() {
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
+    if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them

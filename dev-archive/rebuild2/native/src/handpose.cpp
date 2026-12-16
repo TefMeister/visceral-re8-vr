@@ -8,6 +8,7 @@
 #include <map>
 #include <vector>
 
+#include "approach.h"
 #include "bridge.h"
 #include "gun.h"
 #include "json_mini.h"
@@ -163,8 +164,10 @@ std::vector<std::string> left_chain(std::string& spot) {
     if (mag_in_hand) { spot = "magazine in hand"; return {spot}; }
     const leftgrip::Part in = leftgrip::hand_in();
     if (in != leftgrip::Part::NONE) { spot = std::string("ready at ") + area_name(in); return {spot, "ready"}; }
-    spot.clear();
-    return {};
+    // 2026-12-16 (RE8-150): two more spots. A spot with no pose file changes nothing (the hand is let go, as before).
+    if (reload::in_pouch()) { spot = "ready at pouch"; return {spot}; }   // the hand inside the ammo pouch's sphere, nothing held
+    spot = "free";                                                         // a gun out, the left hand away from it
+    return {spot};
 }
 
 // ---- the hands --------------------------------------------------------------------------------------------------
@@ -268,7 +271,9 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
         std::string move, move_spot;
         float frame = 0.0f;
         int steps = 0;
-        if (partmove::live_move(move, move_spot, frame, steps) && move_spot == spot) {
+        // (2026-12-16, RE8-153: or the hand is coming into a zone: the move on how deep it is, approach.h)
+        if ((partmove::live_move(move, move_spot, frame, steps) && move_spot == spot) ||
+            (!switches::off("approach") && approach::live_move(move, move_spot, frame, steps) && move_spot == spot)) {
             std::vector<int> ats;
             puppet::track_keys(move.c_str(), ats);
             const PoseFile* lo = nullptr;
@@ -399,21 +404,32 @@ void pose() {
     if (player.transform == nullptr) stand_down = "no player";
     else if (!player.hands_are_players) stand_down = "a cutscene, a resting controller, or no bridge";
     else if (bridge::flag(bridge::S_GAME_ARMS)) stand_down = "the game's own arms";
-    else if (g.transform == nullptr) stand_down = "no gun in hand";
     if (stand_down != nullptr) {
         for (int s = 0; s < HANDS; ++s) { let_go((Hand)s, stand_down); g_hand[s].spot.clear(); }
+        return;
+    }
+    // 2026-12-16 (RE8-150): the app SHOWS a spot: that hand takes that spot's pose now, wherever it is (Enhanced VR
+    // Presence's spot list; evp.json "show_spot"; gone with the app). Fingers only, as every pose here.
+    std::string shown;
+    if (g.transform == nullptr) {   // no gun out: each hand's own "empty hand" pose ("no gun @ empty hand", then "any gun @ ...")
+        for (int s = 0; s < HANDS; ++s) {
+            const std::string spot = puppet::show_spot(s, shown) ? shown : "empty hand";
+            run_hand((Hand)s, "no gun", {spot}, spot, "", player.transform);
+        }
         return;
     }
     const std::string gun = g.kind != nullptr ? g.kind->name : g.id;
 
     std::string lspot;
-    const auto lchain = left_chain(lspot);
+    auto lchain = left_chain(lspot);
+    if (puppet::show_spot(LEFT, shown)) { lspot = shown; lchain = {shown}; }
     run_hand(LEFT, gun, lchain, lspot, "", player.transform);
 
     const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
     std::vector<std::string> rchain;
     std::string rspot;
     if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
+    if (puppet::show_spot(RIGHT, shown)) { rspot = shown; rchain = {shown}; }
     run_hand(RIGHT, gun, rchain, rspot, gun, player.transform);
 }
 

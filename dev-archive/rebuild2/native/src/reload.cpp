@@ -10,6 +10,7 @@
 #include "gun.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
+#include "magtune.h"
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
@@ -282,8 +283,10 @@ void place_well(const Pose& gun_pose, const Pose& seat) {
 }
 
 Pose default_hold() { return {{DEFAULT_HOLD[0], DEFAULT_HOLD[1], DEFAULT_HOLD[2]}, from_ypr(DEFAULT_HOLD[3], DEFAULT_HOLD[4], DEFAULT_HOLD[5])}; }
-const Pose& hold() { static Pose d = default_hold(); return g_hold_ok ? g_hold : d; }
-Pose spare_off() { return {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}; }
+const Pose& base_hold() { static Pose d = default_hold(); return g_hold_ok ? g_hold : d; }
+// 2026-12-16 (RE8-151 / RE8-152, magtune.h): the measured hold and the built-in second place, each times the app's shift
+Pose hold() { const auto h = magtune::held(g_gun_id, {base_hold().p, base_hold().q}); return {h.p, h.q}; }
+Pose spare_off() { const auto s = magtune::spare(g_gun_id, {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}); return {s.p, s.q}; }
 
 // the left controller in the pouch spot (room space, as the bridge hands it over)
 bool pouch_room(Vec3& spot) {
@@ -392,6 +395,7 @@ void capture_rest(const Pose& gun_pose) {
 }
 } // namespace
 
+bool in_pouch() { return g_in_pouch && managed(); }
 bool mag_seated() { return g_st == St::SEATED || !managed(); }
 
 bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q) {
@@ -510,6 +514,7 @@ void frame() {
     }
     Pose pulled{};
     const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
+    magtune::fade(have_pulled ? dist(mul(pulled, base_hold()).p, seat.p) / std::max(0.01f, g_pull_m) : 1.0f);   // the seat wins at the seat
     const Pose in_hand = have_pulled ? mul(pulled, hold()) : have_hand ? mul(hand, hold()) : seat;   // where a magazine in the hand is
     place_well(gun_pose, seat);
     const float d_seat = dist(in_hand.p, seat.p);                    // how far a released magazine has been pulled

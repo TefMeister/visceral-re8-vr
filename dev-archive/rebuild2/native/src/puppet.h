@@ -78,6 +78,9 @@ float track_nearest(const char* move, const Vec3& off, float& dist_m);   // the 
 bool track_hand(const char* move, float step, Vec3& pos, Quat& rot);
 void track_keys(const char* move, std::vector<int>& frames);
 bool part_step(std::string& zone, std::string& move, float& step);
+// 2026-12-16 (RE8-150): the app shows a spot's pose on a hand wherever that hand is (evp.json "show_spot": {"hand": "l" |
+// "r", "spot": "<name>"}); side 0 = left, 1 = right. false = it shows none for that hand (or the app is gone).
+bool show_spot(int side, std::string& spot);
 bool move_step(std::string& move, float& step);   // the app's move and step while the hand is on a move with no zone (the magazine's)
 
 } // namespace vr8::puppet

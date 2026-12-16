@@ -54,6 +54,7 @@ float well_dist();
 bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q);
 void puppet_take();
 void puppet_seat(const char* why);
+bool in_pouch();       // 2026-12-16 (RE8-150): the real left hand is inside the ammo pouch's sphere (for the hand's pose there)
 float path_step();     // 2026-12-14 (RE8-140): the step on the magazine's guided way in while it is on it (pushed, or finished by the game); -1 = not on it
 int state_code();      // for the walk file: 0 seated, 1 released, 2 in the hand, 3 falling, 4 out, 5 going in, 6 on its path (pushed
                        // by the hand), 7 finished by the game (2026-12-06); +10 a spare, +20 the old one in the palm

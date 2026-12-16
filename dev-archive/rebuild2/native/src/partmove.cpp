@@ -110,10 +110,23 @@ const char* move_of(const gun::Kind& k, leftgrip::Part part) {
     default: return "";
     }
 }
+// the hold key's move for a part that has no move of its own (RE8-154 step B); the Grip zones window's row names
+const char* hold_of(leftgrip::Part part) {
+    switch (part) {
+    case leftgrip::Part::SLIDE: return "hold-part";
+    case leftgrip::Part::SLIDE_LEFT: return "hold-slide-left";
+    case leftgrip::Part::GRIP: return "hold-grip";
+    case leftgrip::Part::MAG: return "hold-mag";
+    case leftgrip::Part::MAG_HC: return "hold-mag-hc";
+    default: return "";
+    }
+}
 leftgrip::Part part_of_row(const std::string& row) {
     if (row == "part") return leftgrip::Part::SLIDE;
     if (row == "slide-left") return leftgrip::Part::SLIDE_LEFT;
     if (row == "grip") return leftgrip::Part::GRIP;
+    if (row == "mag") return leftgrip::Part::MAG;          // (no move of its own: only its hold key, hold_of())
+    if (row == "mag-hc") return leftgrip::Part::MAG_HC;
     return leftgrip::Part::NONE;
 }
 const char* spot_of(leftgrip::Part part) {   // handpose.cpp's names for the left hand docked there
@@ -265,11 +278,21 @@ bool hand_shift(leftgrip::Part part, Vec3& world_dp, Quat& world_dq, bool ride) 
     world_dp = {0, 0, 0};
     world_dq = {0, 0, 0, 1};
     const auto& g = gun::now();
-    if (g.kind == nullptr || g_joint == nullptr || !g_rest_ok) return false;
-    const char* move = move_of(*g.kind, part);
-    if (move[0] == 0) return false;
+    if (g.kind == nullptr) return false;
     Pose gun{};
     if (!gun_world(gun)) return false;
+    const char* move = g_joint != nullptr && g_rest_ok ? move_of(*g.kind, part) : "";
+    if (move[0] == 0) {
+        // 2026-12-16 (RE8-154 step B): a part with NO move has a HOLD key: the move "hold-<row>", frame 0 (the app's six
+        // sliders with the hand held on such a row). The hand's place and turn from its kept hold, in the gun's axes.
+        const char* hold = hold_of(part);
+        Vec3 hold_pos{};
+        Quat hold_rot{0, 0, 0, 1};
+        if (hold[0] == 0 || !puppet::track_hand(hold, 0.0f, hold_pos, hold_rot)) return false;
+        world_dp = rotate(gun.q, hold_pos);
+        world_dq = qnorm(qmul(qmul(gun.q, hold_rot), conjugate(gun.q)));
+        return std::isfinite(world_dp.x) && std::isfinite(world_dq.w);
+    }
     Vec3 key_pos{};
     Quat key_rot{0, 0, 0, 1};
     puppet::track_hand(move, g_p * (float)std::max(1, puppet::track_view(move).steps), key_pos, key_rot);
