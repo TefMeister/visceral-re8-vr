@@ -2,7 +2,7 @@
 
 Build PC, Fable, Tefa away ("pc all yours, other sessions are idle"). Village on the OpenXR Simulator, the robot's hands
 (puppet.py), the Church save, the LEMI. Design: `2026-12-16b-hand-tuning-grown-design.md`. Nothing worn, nothing seen by
-Tefa. The mod's source is on the branch **`re8-150-hand-tuning`** (not on main); **b240 is installed** and holds it
+Tefa. The mod's source is on main (built on a side branch first, merged once the proofs below had passed); **b240 is installed** and holds it
 together with the PLAY SLOW kick fix of the night before. The dll with the kick fix alone is kept beside the build
 (`native/kept-builds/`, sha256 6039ece9...).
 
@@ -53,8 +53,7 @@ ran the whole session with them in and plays as before. Switches in off.txt: "ma
 
 The app's side of C, D and E: the band's pin buttons and the two magazine cases writing magtune.json (the mod's
 `magtune` state entry tells the app the fade and the shifts in use); the spot list with SHOW and GO on the Hand poses
-tab (`show_spot`); HAND APPROACH on Grip zones (`near-<row>`, `near_dir`, the key at frame 0 locked at zero). Then merge
-the branch into main.
+tab (`show_spot`); HAND APPROACH on Grip zones (`near-<row>`, `near_dir`, the key at frame 0 locked at zero). 
 
 ## RE8-164, the first measurements: the engine's sphere tests in Village
 
