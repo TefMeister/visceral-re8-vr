@@ -110,6 +110,38 @@ inline Gaps measure(const Arm& me, const Arm& other) {
     return out;
 }
 
+// ---- which way a finger should bend, from EVERYTHING it is inside (2026-12-16 night) ----
+// The first two forms asked only the ONE nearest shape. The per-frame trace (fingertrace.csv, the robot's hand glided
+// slowly through the other) showed what that does: a finger deep between two shapes has the nearest one change from
+// frame to frame, each with the opposite way out, and the bend stepped 3 degrees one way and 3 back: the twitch.
+// Here every pair (one of the finger's bones, one of the other arm's shapes) that overlaps has a say, weighed by its
+// depth: `along` is the net of them (-1..1). Shapes that push opposite ways cancel: the finger holds still (and the
+// hand's push, stage 4, has to clear it).
+struct Knuckle { V at, axis; };                    // the finger's first joint and its bending line, in the world
+struct Turn { float along, lever_m; };
+inline V cross(V a, V b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline Turn turn_of(const Arm& me, const Arm& other, int f, const Knuckle& k, float lever_min_m) {
+    float sum = 0.0f, total = 0.0f, weight = 0.0f, levers = 0.0f;
+    if (me.gone[f]) return {0.0f, 0.0f};
+    for (int b = 0; b < BONES; ++b)
+        for (int o = 0; o < SHAPES; ++o) {
+            if (o < PALM && other.gone[o / BONES]) continue;
+            V pm{}, po{};
+            const float g = gap(me.shape[f * BONES + b], other.shape[o], pm, po);
+            if (g >= 0.0f) continue;
+            total += -g;
+            const V n = pm - po, move = cross(k.axis, pm - k.at);   // the way out; where more bend carries the point
+            const float nl = len(n), l = len(move);
+            if (nl < 1e-5f || l < lever_min_m) continue;            // middle lines crossing, or at the knuckle: no say
+            const float a = dot(move * (1.0f / l), n * (1.0f / nl));
+            sum += -g * a;
+            weight += -g * std::fabs(a);
+            levers += -g * std::fabs(a) * l;
+        }
+    if (total <= 0.0f) return {0.0f, 0.0f};
+    return {sum / total, weight > 0.0f ? levers / weight : 0.0f};
+}
+
 // ---- the bend's rule (stage 3, second form 2026-12-16 after Tefa's first look: "there is twitching") ----
 // One finger's bend for the next frame. gap_mm: its gap now (negative = inside). lever_m: how far its touched point
 // moves for one radian of bend at the knuckle (0 = not known). along: +1 when more bend is the way out, -1 when less
@@ -123,7 +155,8 @@ inline float bend_next(float bend, float gap_mm, float lever_m, float along, flo
     const float mm_per_deg = lever_m * r.lever_k * 1000.0f * 3.14159265f / 180.0f;
     if (gap_mm < 0.0f) {
         if (lever_m < r.lever_min_m || std::fabs(along) <= r.across) return bend;   // touched at the knuckle, or from the side: the hand's push
-        const float step = std::fmin(r.step_max, -gap_mm / mm_per_deg * r.take);
+        const float sure = (std::fabs(along) - r.across) / (1.0f - r.across);   // just past "from the side": a small step, not a full one
+        const float step = std::fmin(r.step_max, -gap_mm / mm_per_deg * r.take) * sure;
         bend += along > 0.0f ? step : -step;
     } else if (gap_mm > r.air_mm && bend != 0.0f) {
         const float per = lever_m >= r.lever_min_m ? mm_per_deg : 2.0f;

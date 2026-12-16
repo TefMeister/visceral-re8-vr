@@ -76,6 +76,24 @@ int main() {
     check(back == 0.0f, "air around it: the bend runs back to nothing");
     check(bend_next(5.0f, -4.0f, 0.07f, 0.1f, 50.0f, rule) == 5.0f && bend_next(5.0f, -4.0f, 0.005f, 1.0f, 50.0f, rule) == 5.0f, "from the side, or at the knuckle: held, not bent");
     check(bend_next(11.9f, -30.0f, 0.07f, 1.0f, 12.0f, rule) == 12.0f, "the thumb's limit");
+    // WHICH WAY, from everything a finger is inside. A finger along +x from a knuckle at the origin, bending about +z
+    // (more bend carries its points toward +y). One fat shape under it: the way out is up, more bend.
+    {
+        const Sizes thin{0.010f, 0.009f, 0.008f, 0.011f, 0.010f, 0.010f};
+        V me_f[FINGERS][BONES], far_f[FINGERS][BONES];
+        for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) { me_f[f][b] = {0.04f * (float)b, 0, 1.0f + (float)f}; far_f[f][b] = {5.0f + (float)b, 5.0f, (float)f}; }
+        for (int b = 0; b < BONES; ++b) me_f[0][b] = {0.04f * (float)b, 0, 0};
+        const Arm me = build(me_f, {-0.1f, 0, 1.0f}, {-0.4f, 0, 1.0f}, thin);
+        const Knuckle k{{0, 0, 0}, {0, 0, 1}};
+        Arm under = build(far_f, {5, 5, 5}, {6, 5, 5}, thin), both = under;
+        under.shape[PALM] = {{0.06f, -0.012f, -0.05f}, {0.06f, -0.012f, 0.05f}, 0.010f};       // crossing under the finger, 12 mm below its line
+        const Turn up = turn_of(me, under, 0, k, 0.015f);
+        check(up.along > 0.9f && near(up.lever_m, 0.06f, 0.005f), "one shape under the finger: more bend is the way out");
+        both.shape[PALM] = under.shape[PALM];
+        both.shape[FOREARM] = {{0.06f, 0.012f, -0.05f}, {0.06f, 0.012f, 0.05f}, 0.010f};       // and the same above it
+        check(std::fabs(turn_of(me, both, 0, k, 0.015f).along) < 0.05f, "squeezed between two shapes: no way wins, the finger holds");
+        check(bend_next(20.0f, -6.0f, 0.06f, turn_of(me, both, 0, k, 0.015f).along, 50.0f, rule) == 20.0f, "and its bend does not move");
+    }
     if (fails == 0) std::printf("fingertest: all checks pass\n");
     return fails == 0 ? 0 : 1;
 }

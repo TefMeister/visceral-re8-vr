@@ -176,6 +176,37 @@ there"; flicker: "yes there was actually ... seconds 7-14 there is twitching"; h
   prologue hand (all five fingers must still count there); where bending cannot clear an overlap the finger now stays
   inside (seen: 4 to 34 mm at the deepest places): that is stage 4's push, not built.
 
+## Tefa's second look (b246, worn, about 22:46) and b249
+
+Tefa: twitch gone? "no still the same thing"; the thumb "a bit too stiff, but this is the stuff i really want to fine
+tune and dial myself on the monitor"; the lost fingers "works really well, just needs the proximity fine tuned"; the
+other fingers "bend just a little too far but i want to tune that myself". `[reported]` So: the share rule of b246 was
+NOT the cure (its sum was right, its claim to be the whole cause was wrong `[disproved]` as the whole cause); the
+lost-finger rule works at the Church save by Tefa's eye; every size and limit is Tefa's to dial (stage 2).
+
+- **A recorder** (`fingerwall.cpp` `trace()`, switch "fingertrace"): every frame with a finger nearer than 8 mm or
+  bent, one line to `fingertrace.csv` in the mod's data folder: the time, then for each hand and finger its gap, the
+  shape measured to, its bend, the way out along the bend, its lever. New file each game start, readable while the
+  game runs, capped at 60,000 lines. `tools/sim` has no reader yet (two throwaway scripts were used).
+- **What the recorder showed on the robot** `[measured 2026-12-16, simulator, b247, n=1 sweep of 90 s]`: the left hand
+  glided slowly through the right: at one place the left middle finger, 15 to 19 mm inside, had its NEAREST shape
+  change between the right thumb's base and middle from frame to frame, each with the opposite way out, and the bend
+  stepped 48 -> 45 -> 48 -> 45 degrees in consecutive frames. Asking only the one nearest shape is the fault.
+- **b248/b249: every shape has a say** (`fingermath.h` `turn_of`): each overlapping pair (one of the finger's bones,
+  one of the other arm's shapes) votes for more or less bend, weighed by its depth; opposite votes cancel and the
+  finger holds. The step is also scaled by how clearly the way out lies along the bend (no full step just past the
+  "from the side" line). `fingertest` has the squeezed finger (two shapes, above and below: no movement).
+- **The same sweep on b248** `[measured 2026-12-16, simulator, n=1]`: the frame-to-frame back-and-forth is gone (the
+  left middle finger's turns fell from 12 to 8, the 8 being the sweep's own legs); one single 3 degree step forward
+  and none back remained near the "from the side" line: b249's scaling is for that (passed the no-game test; not run
+  in the game).
+- **Not established:** that this is what Tefa sees. The robot never showed Tefa's swing with hands RESTING; it showed
+  this one with hands deep in each other. b249's recorder is on: Tefa's next look writes the file that says.
+- A thought not acted on: the palm tube (30 mm radius) and forearm (40 mm) are far fatter than a real hand's back
+  (about 13 mm from its middle), so a hand resting on the other is 15+ mm "inside" from the start, which is where the
+  fault above lives. Sizes are Tefa's to dial; a FLAT palm (thin tubes fanned from the wrist to each knuckle) is the
+  better shape and belongs with stage 2. `[hypothesis]`
+
 ## The questions that were asked
 
 1. Bend first, push second: a finger gives way (opens or closes) before the whole hand is stopped. Is that the feel

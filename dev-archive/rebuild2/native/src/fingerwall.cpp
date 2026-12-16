@@ -4,11 +4,13 @@
 #include "base.h"
 #include "fingermath.h"
 #include "jointwriter.h"
+#include "paths.h"
 #include "ready.h"
 #include "switches.h"
 
 #include <cmath>
 #include <cstdio>
+#include <share.h>
 #include <string>
 
 namespace vr8::fingerwall {
@@ -55,7 +57,18 @@ bool g_inside[2][FINGERS]{};
 float g_said_at[2][FINGERS]{};
 int g_lines = 0;
 float g_bend[2][FINGERS]{};                // degrees, drawn next frame
-bool g_gone[2][FINGERS]{};                 // fingers that are not there (fingermath.h: GONE_M)
+bool g_gone[2][FINGERS]{};
+float g_along[2][FINGERS]{}, g_lever[2][FINGERS]{};   // the last bend sum's inputs, for the trace
+// ---- the trace (2026-12-16 night: the twitch Tefa still sees on b246 is not understood; the state file's 4 readings a
+// second cannot show it). EVERY frame with a finger nearer than TRACE_NEAR_MM or bent, one line to fingertrace.csv in
+// the data folder: the time, then for each hand and finger its gap (mm), the shape it was measured to, its bend
+// (degrees), the way out along the bend (-1..1) and its lever (mm). A new file each game start; capped. Switch
+// "fingertrace" in off.txt.
+constexpr float TRACE_NEAR_MM = 8.0f;
+constexpr int TRACE_MAX_LINES = 60000, TRACE_FLUSH_LINES = 90;
+FILE* g_trace = nullptr;
+bool g_trace_tried = false;
+int g_trace_lines = 0;                 // fingers that are not there (fingermath.h: GONE_M)
 Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
 
 // ---- the two fingers Ethan loses (Tefa 2026-12-16: "on left hand Ethan has two last fingers bitten off but they still
@@ -149,7 +162,7 @@ void pose() {
 
 namespace {
 // the finger's number for the next frame, from this frame's gap (fingerwall.h)
-void bend_one(int s, int f, const Gaps& g) {
+void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     float& bend = g_bend[s][f];
     if (g.with[f] < 0) { bend += bend > 0.0f ? -std::fmin(BEND.back_max, bend) : std::fmin(BEND.back_max, -bend); return; }   // a finger that is not there, or nothing to touch
     float lever = 0.0f, along = 0.0f;
@@ -157,12 +170,41 @@ void bend_one(int s, int f, const Gaps& g) {
     Quat kq{};
     if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
         const Vec3 axis = rotate(kq, Vec3{0, 0, 1});                     // the knuckle's bending line in the world
-        const V arm = g.at[f] - knuckle;                                 // from the knuckle to the finger's touched point
-        const V move{axis.y * arm.z - axis.z * arm.y, axis.z * arm.x - axis.x * arm.z, axis.x * arm.y - axis.y * arm.x};   // where +bend carries it, a radian
-        lever = len(move);
-        if (lever > 1e-4f) along = dot(move * (1.0f / lever), g.normal[f]);   // +1: more bend is the way out; -1: less bend is
+        const Knuckle k{knuckle, V{axis.x, axis.y, axis.z}};
+        if (g.gap[f] < 0.0f) {                                           // inside: every shape it is inside has a say (fingermath.h)
+            const Turn t = turn_of(me, other, f, k, BEND.lever_min_m);
+            lever = t.lever_m;
+            along = t.along;                                             // +1: more bend is the way out; -1: less bend is
+        } else lever = len(cross(k.axis, g.at[f] - knuckle));            // air: only how fast it may run back
     }
+    g_along[s][f] = along;
+    g_lever[s][f] = lever;
     bend = bend_next(bend, g.gap[f] * 1000.0f, lever, along, BEND_MAX[f], BEND);
+}
+
+void trace() {
+    if (switches::off("fingertrace") || g_trace_lines >= TRACE_MAX_LINES) return;
+    bool worth = false;
+    for (int s = 0; s < 2; ++s)
+        for (int f = 0; f < FINGERS; ++f)
+            if (g_gaps[s].with[f] >= 0 && (g_gaps[s].gap[f] * 1000.0f < TRACE_NEAR_MM || g_bend[s][f] != 0.0f)) worth = true;
+    if (!worth) return;
+    if (g_trace == nullptr) {
+        if (g_trace_tried) return;
+        g_trace_tried = true;
+        g_trace = _wfsopen(paths::data(L"fingertrace.csv").c_str(), L"w", _SH_DENYNO);   // readable while the game runs
+        if (g_trace == nullptr) return;
+        std::fprintf(g_trace, "t");
+        for (const char* side : {"L", "R"})
+            for (int f = 0; f < FINGERS; ++f) std::fprintf(g_trace, ",%s%d_gap,%s%d_with,%s%d_bend,%s%d_along,%s%d_lever", side, f, side, f, side, f, side, f, side, f);
+        std::fprintf(g_trace, "\n");
+    }
+    std::fprintf(g_trace, "%.4f", now_s());
+    for (int s = 0; s < 2; ++s)
+        for (int f = 0; f < FINGERS; ++f)
+            std::fprintf(g_trace, ",%.2f,%d,%.2f,%.2f,%.1f", g_gaps[s].with[f] < 0 ? 999.0f : g_gaps[s].gap[f] * 1000.0f, g_gaps[s].with[f], g_bend[s][f], g_along[s][f], g_lever[s][f] * 1000.0f);
+    std::fprintf(g_trace, "\n");
+    if (++g_trace_lines % TRACE_FLUSH_LINES == 0) std::fflush(g_trace);
 }
 } // namespace
 
@@ -186,7 +228,8 @@ void after_flush() {
     for (int s = 0; s < 2; ++s) for (int f = 0; f < FINGERS; ++f) g_gone[s][f] = arm[s].gone[f];
     if (!switches::off("fingerbend"))
         for (int s = 0; s < 2; ++s)
-            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s]);
+            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], arm[1 - s]);
+    trace();
     const float now = now_s();
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
