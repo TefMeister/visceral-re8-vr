@@ -1,6 +1,7 @@
 // fingertest.cpp -- the shipped finger sums (src/fingermath.h) against cases worked out by hand. No game. tools/build.sh.
 #include "../src/fingermath.h"
 #include <cstdio>
+#include <initializer_list>
 
 using namespace vr8::fingermath;
 static int fails = 0;
@@ -41,6 +42,40 @@ int main() {
     for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) fr[f][b].y = 0.018f;
     const Gaps g2 = measure(left, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s));
     check(near(g2.gap[1], 0.018f - 0.040f), "inside: negative by the overlap");
+    // a finger that is not there: touches nothing, and nothing touches it
+    V fg[FINGERS][BONES];
+    for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) fg[f][b] = fr[f][b];
+    fg[1][1] = fg[1][0]; fg[1][2] = fg[1][0];                            // the middle finger folded to a point
+    const Arm holed = build(fg, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s);
+    check(holed.gone[1] && !holed.gone[0], "a finger folded to a point is gone");
+    check(measure(holed, left).with[1] == -1, "a gone finger touches nothing");
+    const Gaps g3 = measure(left, holed);
+    for (int f = 0; f < FINGERS; ++f) check(g3.with[f] < 3 || g3.with[f] > 5, "nothing touches a gone finger");
+
+    // THE BEND, both hands answering the same overlap (the twitch Tefa saw on b243). A toy pair of fingers: the gap is
+    // start + mm_true x (bend of one + bend of the other). Whatever the lever's error (the real movement 0.5 to 2 x the
+    // guessed one), the gap must settle between 0 and the air kept, and never swing in again once it is out.
+    const BendRule rule{0.35f, 3.0f, 2.0f, 0.25f, 2.0f, 1.25f, 0.015f, 0.25f};
+    for (float err : {0.5f, 1.0f, 2.0f})
+        for (float start : {-3.0f, -12.0f, -40.0f}) {
+            const float lever = 0.07f, guessed = lever * 1.25f * 1000.0f * 3.14159265f / 180.0f, real = guessed * err;
+            float a = 0, b = 0, gap_mm = start;
+            int swings = 0;
+            bool out = false;
+            for (int i = 0; i < 400; ++i) {
+                a = bend_next(a, gap_mm, lever, 1.0f, 50.0f, rule);
+                b = bend_next(b, gap_mm, lever, 1.0f, 50.0f, rule);
+                gap_mm = start + real * (a + b);
+                if (gap_mm >= 0.0f) out = true; else if (out) { ++swings; out = false; }
+            }
+            check(gap_mm > -0.05f && gap_mm <= 2.6f && swings == 0, "two fingers on one overlap settle without a swing");
+        }
+    // the old rule's failure, kept as a case: hands apart again, the bend runs all the way back
+    float back = 30.0f;
+    for (int i = 0; i < 100; ++i) back = bend_next(back, 150.0f, 0.07f, 1.0f, 50.0f, rule);
+    check(back == 0.0f, "air around it: the bend runs back to nothing");
+    check(bend_next(5.0f, -4.0f, 0.07f, 0.1f, 50.0f, rule) == 5.0f && bend_next(5.0f, -4.0f, 0.005f, 1.0f, 50.0f, rule) == 5.0f, "from the side, or at the knuckle: held, not bent");
+    check(bend_next(11.9f, -30.0f, 0.07f, 1.0f, 12.0f, rule) == 12.0f, "the thumb's limit");
     if (fails == 0) std::printf("fingertest: all checks pass\n");
     return fails == 0 ? 0 : 1;
 }

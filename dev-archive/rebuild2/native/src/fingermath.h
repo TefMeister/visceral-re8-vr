@@ -33,7 +33,8 @@ constexpr int PALM = FINGERS * BONES, FOREARM = PALM + 1;
 constexpr float TIP_K = 0.8f;                    // the tip bone's length, in lengths of the bone before it
 
 struct Sizes { float knuckle_r, middle_r, tip_r, thumb_r, palm_r, arm_r; };   // metres
-struct Arm { Tube shape[SHAPES]; };
+struct Arm { Tube shape[SHAPES]; bool gone[FINGERS]; };   // gone: a finger that is not there (Ethan's left hand after the bite)
+constexpr float GONE_M = 0.012f;                 // a finger whose two first bones together are shorter than this is not there
 struct Gaps {
     float gap[FINGERS];       // the smallest gap of that finger to the other arm (negative = inside)
     int with[FINGERS];        // the other arm's shape it was measured to (0..16)
@@ -78,6 +79,7 @@ inline Arm build(const V finger[FINGERS][BONES], V wrist, V elbow, const Sizes& 
         arm.shape[f * BONES + 0] = {finger[f][0], finger[f][1], thumb ? s.thumb_r : s.knuckle_r};
         arm.shape[f * BONES + 1] = {finger[f][1], finger[f][2], thumb ? s.thumb_r : s.middle_r};
         arm.shape[f * BONES + 2] = {finger[f][2], tip, thumb ? s.thumb_r : s.tip_r};
+        arm.gone[f] = len(finger[f][1] - finger[f][0]) + len(finger[f][2] - finger[f][1]) < GONE_M;
     }
     arm.shape[PALM] = {wrist, finger[1][0], s.palm_r};
     arm.shape[FOREARM] = {elbow, wrist, s.arm_r};
@@ -90,8 +92,10 @@ inline Gaps measure(const Arm& me, const Arm& other) {
     for (int f = 0; f < FINGERS; ++f) {
         out.gap[f] = 1e9f;
         out.with[f] = -1;
+        if (me.gone[f]) continue;                                      // a finger that is not there touches nothing
         for (int b = 0; b < BONES; ++b)
             for (int o = 0; o < SHAPES; ++o) {
+                if (o < PALM && other.gone[o / BONES]) continue;       // and nothing touches it
                 V pm{}, po{};
                 const float g = gap(me.shape[f * BONES + b], other.shape[o], pm, po);
                 if (g >= out.gap[f]) continue;
@@ -104,6 +108,29 @@ inline Gaps measure(const Arm& me, const Arm& other) {
             }
     }
     return out;
+}
+
+// ---- the bend's rule (stage 3, second form 2026-12-16 after Tefa's first look: "there is twitching") ----
+// One finger's bend for the next frame. gap_mm: its gap now (negative = inside). lever_m: how far its touched point
+// moves for one radian of bend at the knuckle (0 = not known). along: +1 when more bend is the way out, -1 when less
+// is, near 0 when the way out is across the bend.
+// WHY IT IS A SHARE: both hands' fingers see the SAME overlap and both answer it. The first form gave each one more
+// than the whole overlap a frame (a fixed 0.6 degrees a millimetre), so two fingers together threw each other out past
+// the air they keep, ran back, and went in again: a slow swing. Here each takes `take` of what would clear the overlap,
+// worked out from its own lever, so two fingers together still take less than the whole.
+struct BendRule { float take, step_max, air_mm, back_take, back_max, lever_k, lever_min_m, across; };
+inline float bend_next(float bend, float gap_mm, float lever_m, float along, float max_deg, const BendRule& r) {
+    const float mm_per_deg = lever_m * r.lever_k * 1000.0f * 3.14159265f / 180.0f;
+    if (gap_mm < 0.0f) {
+        if (lever_m < r.lever_min_m || std::fabs(along) <= r.across) return bend;   // touched at the knuckle, or from the side: the hand's push
+        const float step = std::fmin(r.step_max, -gap_mm / mm_per_deg * r.take);
+        bend += along > 0.0f ? step : -step;
+    } else if (gap_mm > r.air_mm && bend != 0.0f) {
+        const float per = lever_m >= r.lever_min_m ? mm_per_deg : 2.0f;
+        const float back = std::fmin(std::fmin(r.back_max, (gap_mm - r.air_mm) / per * r.back_take), std::fabs(bend));
+        bend += bend > 0.0f ? -back : back;
+    }
+    return bend > max_deg ? max_deg : bend < -max_deg ? -max_deg : bend;
 }
 
 } // namespace vr8::fingermath

@@ -135,6 +135,47 @@ order other hand, then body and gun, then the world, then enemies.
   (the robot's hands had none for these spots, so the "nobody asked" path was the one proven; the "rides on the pose's
   write" path was not run); the gun hand's trigger finger while firing.
 
+## Tefa's first look at the bend (b243, worn, 2026-12-16 about 22:10 to 22:20) and what b246 changes
+
+Tefa: "they do give way in a natural way! i still do need to fine tune them by hand on the monitor with evp"; "thumb
+does bend way too far both in and out, other fingers seem to be fine"; "is there a way to not have the left hand's
+invisible fingers have collision? on left hand Ethan has two last fingers bitten off but they still count as being
+there"; flicker: "yes there was actually ... seconds 7-14 there is twitching"; hands apart, fingers return cleanly:
+"yes". `[reported]`
+
+- **The twitch.** The clip (60 pictures a second, read at 30): the right hand's fingers resting on the back of the
+  left hand swing slowly up and down, about a third of a second a swing, far more than a millimetre. The log of that
+  run has the same finger going "inside" again about once a second. **Cause, worked out and shown in a sum
+  `[verified-numerically]`:** both hands' fingers see the SAME overlap and both answered it, each with a fixed 0.6
+  degrees a millimetre (about 1.1 to 1.5 times the whole overlap each, by the finger's lever), so together they threw
+  each other out past the 2 mm of air, ran back (3 degrees a frame) and went in again. The simulator proof of b243 did
+  not show it: there only one of the two fingers could bend at each place. That this is the WHOLE cause of what Tefa
+  saw is a `[hypothesis]` until Tefa looks again (real hands also shake a millimetre or two, which the robot's do not).
+- **The new rule** (`fingermath.h` `bend_next`, plain numbers, tested with no game): each finger takes 0.35 of the
+  angle that would clear its overlap, worked out from its own lever (the knuckle's bending line crossed with the arm
+  to the touched point, x 1.25 for the two joints after it), at most 3 degrees a frame; back 0.25 of the spare air
+  beyond 2 mm, at most 2 a frame; nearer the knuckle than 1.5 cm, or touched from the side: held (stage 4's push).
+  Two fingers together take 0.7 of the overlap: never past it. `tests/fingertest.cpp` runs two fingers on one overlap
+  with the lever wrong by half and by double, from 3, 12 and 40 mm inside: the gap settles between 0 and the air kept
+  with no swing back in.
+- **The thumb:** its limit is 12 degrees each way (the other fingers keep 50). First guess again.
+- **The lost fingers.** Asked live at the Church save: the left ring and little finger's joints keep scale 1 and their
+  full lengths, and every material reads "on", so neither can say it. The left hand is its own object under the
+  player, `pl1000HandL` (mesh ch01_0060_LHand), with mesh PARTS: part 0 off, part 1 on, parts 2 and 3 off
+  `[measured 2026-12-16, simulator, n=1 save]`. Rule built: while part 0 is off, the left ring and little finger are
+  "gone": they touch nothing and nothing touches them (checked once a second; the log says it once). That part 0 is
+  the prologue's whole hand is a `[hypothesis]`: no prologue save was looked at, and parts 2 and 3 are not understood.
+  `fingermath.h` also calls a finger gone when its bones fold to a point (for a game that hides one that way).
+  `tools/sim/q_fingers_gone.lua` is the question file.
+- **Proven on the simulator** `[verified-live 2026-12-16, simulator, b245, n=1 run]`: the state file's `l_gone` read
+  0,0,1,1,0 and the left ring and little finger measured nothing at every place; at five hand places 12 readings each
+  (3.6 s) were the same to a tenth on every finger's gap and bend; a thumb stopped at 12.0; hands apart, all bends 0.
+  b246 = b245 with the test console out and a gone finger's gap printed as 999 mm (that print was not run).
+- **Not established:** the twitch gone to Tefa's eye (the robot's hands do not shake; the state file is read 4 times a
+  second, too slow to see a swing: the proof of no swing is the sum, not the run); the thumb's 12 degrees by eye; the
+  prologue hand (all five fingers must still count there); where bending cannot clear an overlap the finger now stays
+  inside (seen: 4 to 34 mm at the deepest places): that is stage 4's push, not built.
+
 ## The questions that were asked
 
 1. Bend first, push second: a finger gives way (opens or closes) before the whole hand is stopped. Is that the feel

@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 namespace vr8::fingerwall {
 
@@ -20,13 +21,14 @@ constexpr float REACH_M = 0.60f;           // hands further apart than this are 
 constexpr float SAY_AGAIN_S = 1.0f;        // one log line per finger per touch, not one per frame
 constexpr int MAX_LINES = 300;
 // ---- the bend (stage 3) ----
-constexpr float BEND_GAIN = 0.6f;          // degrees of bend per millimetre inside, a frame
-constexpr float BEND_STEP_MAX = 5.0f;      // at most this many degrees a frame (a hand slapped in does not snap a finger)
-constexpr float BEND_MAX = 50.0f;          // a finger gives way this far, then the rest is the hand's push (stage 4)
-constexpr float BEND_AIR_MM = 2.0f;        // air a finger keeps before it starts to run back
-constexpr float BEND_BACK_GAIN = 0.4f;     // degrees back per millimetre of air beyond that, a frame
-constexpr float BEND_BACK_MAX = 3.0f;
-constexpr float BEND_ACROSS = 0.25f;       // the way out is this much or less along the bend's own movement: not bent
+// take 0.35 of what clears the overlap a frame (two fingers answering the same overlap: 0.7 together, never past it);
+// at most 3 degrees a frame; 2 mm of air kept before running back; back 0.25 of the spare air, at most 2 degrees a
+// frame; the touched point moves 1.25 x the knuckle's own lever (the two joints after it add to it); nearer the
+// knuckle than 1.5 cm a bend cannot clear it; the way out 0.25 or less along the bend's movement: not bent
+constexpr BendRule BEND{0.35f, 3.0f, 2.0f, 0.25f, 2.0f, 1.25f, 0.015f, 0.25f};
+// a finger gives way this far, then the rest is the hand's push (stage 4). The thumb far less (Tefa 2026-12-16 on b243,
+// 50 degrees: "thumb does bend way too far both in and out", "other fingers seem to be fine")
+constexpr float BEND_MAX[FINGERS] = {50.0f, 50.0f, 50.0f, 50.0f, 12.0f};
 constexpr float BEND_SHARE[BONES] = {1.0f, 0.8f, 0.6f};
 constexpr float BEND_ASK_MIN = 0.2f;       // under this the finger is left alone
 
@@ -53,7 +55,48 @@ bool g_inside[2][FINGERS]{};
 float g_said_at[2][FINGERS]{};
 int g_lines = 0;
 float g_bend[2][FINGERS]{};                // degrees, drawn next frame
+bool g_gone[2][FINGERS]{};                 // fingers that are not there (fingermath.h: GONE_M)
 Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
+
+// ---- the two fingers Ethan loses (Tefa 2026-12-16: "on left hand Ethan has two last fingers bitten off but they still
+// count as being there") ----
+// The joints stay, full size (asked live at the Church save: scale 1, full lengths), so the bones cannot say it. The
+// left hand is its own object under the player, pl1000HandL, whose mesh has parts: at the Church save part 0 is OFF and
+// part 1 ON (parts 2 and 3 off). [measured 2026-12-16, simulator, n=1 save] Part 0 = the whole hand of the prologue is
+// a [hypothesis] (no prologue save was looked at): while part 0 is off, the left ring and little finger are not there.
+const char* const LEFT_HAND_OBJECT = "pl1000HandL";
+constexpr int WHOLE_HAND_PART = 0;
+constexpr int LOST_FINGERS[] = {2, 3};     // ring, little
+constexpr float LOST_CHECK_S = 1.0f;
+constexpr int MAX_CHILDREN = 64;
+MO* g_left_hand_mesh = nullptr;
+bool g_lost = false;
+float g_lost_checked = -100.0f;
+Call& get_child() { static Call c("via.Transform", "get_Child", 0); return c; }
+Call& get_next() { static Call c("via.Transform", "get_Next", 0); return c; }
+Call& get_game_object() { static Call c("via.Transform", "get_GameObject", 0); return c; }
+Call& get_name() { static Call c("via.GameObject", "get_Name", 0); return c; }
+Call& parts_enable() { static Call c("via.render.Mesh", "getPartsEnable", 1); return c; }
+
+void check_lost(MO* transform) {
+    const float now = now_s();
+    if (now - g_lost_checked < LOST_CHECK_S) return;
+    g_lost_checked = now;
+    if (!is_managed(g_left_hand_mesh)) {
+        g_left_hand_mesh = nullptr;
+        MO* child = get_child().ptr(transform);
+        for (int n = 0; child != nullptr && n < MAX_CHILDREN && g_left_hand_mesh == nullptr; ++n) {
+            MO* go = get_game_object().ptr(child);
+            if (go != nullptr && read_string(get_name().ptr(go)) == LEFT_HAND_OBJECT) g_left_hand_mesh = component(go, "via.render.Mesh");
+            child = get_next().ptr(child);
+        }
+    }
+    bool whole = true;
+    const bool lost = g_left_hand_mesh != nullptr && parts_enable().value(g_left_hand_mesh, &whole, sizeof whole, {(void*)(uintptr_t)WHOLE_HAND_PART}) && !whole;
+    if (lost != g_lost)
+        LOGI("%s fingerwall: the left hand's ring and little finger %s", TAG, lost ? "are not there (the whole hand's mesh part is off): they touch nothing and nothing touches them" : "are there again");
+    g_lost = lost;
+}
 
 Call& joint_position() { static Call c("via.Joint", "get_Position", 0); return c; }
 bool at(MO* joint, V& out) {
@@ -108,43 +151,39 @@ namespace {
 // the finger's number for the next frame, from this frame's gap (fingerwall.h)
 void bend_one(int s, int f, const Gaps& g) {
     float& bend = g_bend[s][f];
-    const float gap_mm = g.gap[f] * 1000.0f;
-    if (gap_mm < 0.0f) {
-        V knuckle{};
-        Quat kq{};
-        if (!at(g_finger[s][f][0], knuckle) || !joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) || !std::isfinite(kq.w)) return;
+    if (g.with[f] < 0) { bend += bend > 0.0f ? -std::fmin(BEND.back_max, bend) : std::fmin(BEND.back_max, -bend); return; }   // a finger that is not there, or nothing to touch
+    float lever = 0.0f, along = 0.0f;
+    V knuckle{};
+    Quat kq{};
+    if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
         const Vec3 axis = rotate(kq, Vec3{0, 0, 1});                     // the knuckle's bending line in the world
         const V arm = g.at[f] - knuckle;                                 // from the knuckle to the finger's touched point
-        V move{axis.y * arm.z - axis.z * arm.y, axis.z * arm.x - axis.x * arm.z, axis.x * arm.y - axis.y * arm.x};   // where +bend carries it
-        const float l = len(move);
-        if (l < 1e-4f) return;
-        const float along = dot(move * (1.0f / l), g.normal[f]);         // +1: more bend is the way out; -1: less bend is
-        if (std::fabs(along) <= BEND_ACROSS) return;                     // hit from the side: the hand's push, not a bend
-        const float step = std::fmin(BEND_STEP_MAX, -gap_mm * BEND_GAIN);
-        bend += along > 0.0f ? step : -step;
-    } else if (gap_mm > BEND_AIR_MM && bend != 0.0f) {
-        const float back = std::fmin(std::fmin(BEND_BACK_MAX, (gap_mm - BEND_AIR_MM) * BEND_BACK_GAIN), std::fabs(bend));
-        bend += bend > 0.0f ? -back : back;
+        const V move{axis.y * arm.z - axis.z * arm.y, axis.z * arm.x - axis.x * arm.z, axis.x * arm.y - axis.y * arm.x};   // where +bend carries it, a radian
+        lever = len(move);
+        if (lever > 1e-4f) along = dot(move * (1.0f / lever), g.normal[f]);   // +1: more bend is the way out; -1: less bend is
     }
-    bend = bend > BEND_MAX ? BEND_MAX : bend < -BEND_MAX ? -BEND_MAX : bend;
+    bend = bend_next(bend, g.gap[f] * 1000.0f, lever, along, BEND_MAX[f], BEND);
 }
 } // namespace
 
 void after_flush() {
     g_have = false;
     const auto& player = ready::now();
-    if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; }
+    if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; g_left_hand_mesh = nullptr; g_lost_checked = -100.0f; }
     if (player.transform == nullptr || !player.hands_are_players || !find(player.transform)) return;
     Arm arm[2];
     if (!arm_of(0, arm[0]) || !arm_of(1, arm[1])) return;
+    check_lost(player.transform);
+    if (g_lost) for (int f : LOST_FINGERS) arm[0].gone[f] = true;
     if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > REACH_M) {
         for (auto& side : g_inside) for (bool& in : side) in = false;
-        for (auto& side : g_bend) for (float& b : side) b += b > 0.0f ? -std::fmin(BEND_BACK_MAX, b) : std::fmin(BEND_BACK_MAX, -b);   // hands apart: every finger runs back
+        for (auto& side : g_bend) for (float& b : side) b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
         return;
     }
     g_gaps[0] = measure(arm[0], arm[1]);
     g_gaps[1] = measure(arm[1], arm[0]);
     g_have = true;
+    for (int s = 0; s < 2; ++s) for (int f = 0; f < FINGERS; ++f) g_gone[s][f] = arm[s].gone[f];
     if (!switches::off("fingerbend"))
         for (int s = 0; s < 2; ++s)
             for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s]);
@@ -162,20 +201,21 @@ void after_flush() {
 }
 
 std::string state_json() {
-    char text[600];
+    char text[760];
     if (!g_have) {
         std::snprintf(text, sizeof text, ",\"fingers\":{\"near\":false,\"l_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f]}",
                       g_bend[0][0], g_bend[0][1], g_bend[0][2], g_bend[0][3], g_bend[0][4], g_bend[1][0], g_bend[1][1], g_bend[1][2], g_bend[1][3], g_bend[1][4]);
         return text;
     }
-    const auto& l = g_gaps[0];
-    const auto& r = g_gaps[1];
+    Gaps l = g_gaps[0], r = g_gaps[1];
+    for (int f = 0; f < FINGERS; ++f) { if (l.with[f] < 0) l.gap[f] = 0.999f; if (r.with[f] < 0) r.gap[f] = 0.999f; }   // a finger that is not there: 999 mm, not the sum's own huge number
     std::snprintf(text, sizeof text,
                   ",\"fingers\":{\"near\":true,\"l_mm\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"l_with\":[%d,%d,%d,%d,%d],\"r_mm\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_with\":[%d,%d,%d,%d,%d],"
-                  "\"l_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f]}",
+                  "\"l_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"l_gone\":[%d,%d,%d,%d,%d],\"r_gone\":[%d,%d,%d,%d,%d]}",
                   l.gap[0] * 1000, l.gap[1] * 1000, l.gap[2] * 1000, l.gap[3] * 1000, l.gap[4] * 1000, l.with[0], l.with[1], l.with[2], l.with[3], l.with[4],
                   r.gap[0] * 1000, r.gap[1] * 1000, r.gap[2] * 1000, r.gap[3] * 1000, r.gap[4] * 1000, r.with[0], r.with[1], r.with[2], r.with[3], r.with[4],
-                  g_bend[0][0], g_bend[0][1], g_bend[0][2], g_bend[0][3], g_bend[0][4], g_bend[1][0], g_bend[1][1], g_bend[1][2], g_bend[1][3], g_bend[1][4]);
+                  g_bend[0][0], g_bend[0][1], g_bend[0][2], g_bend[0][3], g_bend[0][4], g_bend[1][0], g_bend[1][1], g_bend[1][2], g_bend[1][3], g_bend[1][4],
+                  g_gone[0][0], g_gone[0][1], g_gone[0][2], g_gone[0][3], g_gone[0][4], g_gone[1][0], g_gone[1][1], g_gone[1][2], g_gone[1][3], g_gone[1][4]);
     return text;
 }
 
