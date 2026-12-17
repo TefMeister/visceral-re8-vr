@@ -66,6 +66,17 @@ Hold glided(const Hold& to) {
     const float t = (now_s() - g_glide_at) / GLIDE_S;
     if (!(t < 1.0f) || switches::off("glide")) return to;
     const float k = t <= 0.0f ? 0.0f : t * t * (3.0f - 2.0f * t);   // smoothstep: no kick at either end
+    {   // 2026-12-17 (b265): the glide's proof: one log line a frame while it runs (about 9 at 90 a second), so the log shows
+        // the hand going on in steps, not in one jump: the time in, the share of the way, how far the start was from the hold
+        static float logged_at = -1.0f;
+        static int lines = 0;
+        if (g_glide_at != logged_at) { logged_at = g_glide_at; lines = 0; }
+        if (lines++ < 16) {
+            const Vec3 d{to.p.x - g_glide_from.p.x, to.p.y - g_glide_from.p.y, to.p.z - g_glide_from.p.z};
+            LOGI("%s leftgrip: glide %.3f s in: %.2f of the way (the hand started %.1f mm from its hold)", TAG, now_s() - g_glide_at, k,
+                 std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 1000.0f);
+        }
+    }
     Quat a = g_glide_from.q, b = to.q;
     if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f) b = {-b.x, -b.y, -b.z, -b.w};
     const Quat q{a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, a.w + (b.w - a.w) * k};
@@ -300,7 +311,11 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     if (!tf_rotation().value(g.transform, &gq, sizeof gq)) return Part::NONE;
     gq = qnorm(gq);
     Part best = Part::NONE;
-    float best_n = 1.0f;
+    // 2026-12-17 (b264, Tefa: "can it just be that the one that is closest to the center of any activation zone wins?"):
+    // the hand must be inside a zone (distance <= its radius), and of the zones it is inside, the one whose CENTRE is
+    // nearest wins. Before: the zone it was relatively deepest in (distance / radius), which on the LEMI handed a hand
+    // half way into the big right-slide zone to the small left-slide zone it overlaps.
+    float best_d = 1e9f;
     auto consider = [&](Part p, bool have_anchor, Vec3 anchor) {
         const Zone z = zone_of(kind, p);
         if (!z.on) return;
@@ -309,8 +324,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         const float d = hand != nullptr ? dist(centre, *hand) : -1.0f;
         seen.push_back({p, z, d, centre, true});
         if (hand == nullptr || !z.fitted) return;
-        const float n = d / z.r;
-        if (n <= best_n) { best_n = n; best = p; }
+        if (d <= z.r && d < best_d) { best_d = d; best = p; }
     };
     // 2026-12-01 23:4x: each anchor read FIRST into its own variable. b199/b200 wrote consider(p, joint_at(j, a), a):
     // the arguments are evaluated right to left here, so each zone was measured around the PREVIOUS anchor (the

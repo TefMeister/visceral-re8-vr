@@ -118,22 +118,19 @@ BendRule rule(float air_m = -1.0f) { BendRule r = BEND; r.air_mm = air_m >= 0.0f
 // SHOW THE SHAPES (wall.txt's switch, the Collision tab): every finger joint and tip, the palm's and the forearm's middle,
 // as spheres of the shape's own radius (pool.h FINGER_FIRST..). The places are this frame's drawn joints, so the pool
 // puts them where the hand was one picture ago (as the bend itself, one frame late)
-constexpr int SHOWN_PER_ARM = FINGERS * (BONES + 1) + 2;
+constexpr int SHOWN_PER_ARM = SHAPES;   // b264: one stretched ball a shape (was a ball a joint)
 static_assert(2 * SHOWN_PER_ARM <= pool::FINGER_COUNT, "pool.h FINGER_COUNT is too small for the finger shapes");
+// 2026-12-17 (b264, Tefa: "do the collision markers have to be round spheres, or can it be something that covers the
+// surface?" -> stretched balls, "yes please that would be ideal!"): each of the 17 shapes an arm drawn as ONE ball
+// stretched along its bone, the shape's own thickness, so the marker IS the tube the sums use
 void draw(const Arm arm[2]) {
     int n = 0;
-    auto one = [&](V c, float r) { pool::ball(pool::FINGER_FIRST + n++, Vec3{c.x, c.y, c.z}, r, pool::Colour::FINGER); };
-    for (int s = 0; s < 2; ++s) {
-        for (int f = 0; f < FINGERS; ++f) {
-            if (arm[s].gone[f]) { n += BONES + 1; continue; }   // a finger that is not there is not drawn
-            for (int b = 0; b < BONES; ++b) one(arm[s].shape[f * BONES + b].a, arm[s].shape[f * BONES + b].r);
-            one(arm[s].shape[f * BONES + BONES - 1].b, arm[s].shape[f * BONES + BONES - 1].r);   // the tip
+    for (int s = 0; s < 2; ++s)
+        for (int k = 0; k < SHAPES; ++k, ++n) {
+            if (k < PALM && arm[s].gone[k / BONES]) continue;   // a finger that is not there is not drawn
+            const Tube& t = arm[s].shape[k];
+            pool::tube(pool::FINGER_FIRST + n, Vec3{t.a.x, t.a.y, t.a.z}, Vec3{t.b.x, t.b.y, t.b.z}, t.r, pool::Colour::FINGER);
         }
-        const Tube& palm = arm[s].shape[PALM];
-        const Tube& fore = arm[s].shape[FOREARM];
-        one((palm.a + palm.b) * 0.5f, palm.r);
-        one((fore.a + fore.b) * 0.5f, fore.r);
-    }
 }
 FILE* g_trace = nullptr;
 bool g_trace_tried = false;

@@ -83,6 +83,8 @@ struct BallObj {
     unsigned asked_frame = 0;
     Vec3 centre{};
     float radius = 0.0f;
+    Quat turn{0, 0, 0, 1};         // 2026-12-17 (b264): a TUBE is a ball stretched along its own y axis, turned onto the tube's line
+    float stretch = 1.0f;          // the y size in radii (1 = a ball)
     int model = 0;                 // which of SPHERE_MESHES is being tried
     float tried_since = -1.0f, tried_at = -1.0f;
     float set_at = -1.0f;          // when the model went on (CHECK: is the part ready yet)
@@ -643,6 +645,28 @@ void ball(int index, const Vec3& centre, float radius_m, Colour colour) {
     b.asked_frame = g_frame;
     b.centre = centre;
     b.radius = radius_m;
+    b.turn = Quat{0, 0, 0, 1};
+    b.stretch = 1.0f;
+}
+
+// 2026-12-17 (b264, Tefa: the collision markers need not be round): a tube with round ends drawn as ONE ball stretched
+// from end to end (an egg shape the length of the tube plus a radius at each end, the tube's own thickness), turned so
+// its y axis lies along a -> b
+void tube(int index, const Vec3& a, const Vec3& b, float radius_m, Colour colour) {
+    const Vec3 mid{(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f};
+    ball(index, mid, radius_m, colour);
+    if (index < 0 || index >= BALLS || !(radius_m > 0.0f)) return;
+    const Vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+    const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (!(len > 1e-5f) || !std::isfinite(len)) return;   // a point: the ball as it is
+    const Vec3 u{d.x / len, d.y / len, d.z / len};
+    // the shortest turn taking (0, 1, 0) onto u
+    Quat q{u.z, 0.0f, -u.x, 1.0f + u.y};
+    if (q.w < 1e-5f) q = Quat{1.0f, 0.0f, 0.0f, 0.0f};    // u straight down: half a turn about x
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    BallObj& o = g_ball[index];
+    o.turn = Quat{q.x / n, q.y / n, q.z / n, q.w / n};
+    o.stretch = (len * 0.5f + radius_m) / radius_m;
 }
 
 void want_mag_copy() { g_copy_wanted_frame = g_frame; }
@@ -672,7 +696,7 @@ void pose() {
         // 2026-12-14 (RE8-136): a see-through twin is the same coloured ball turned INSIDE OUT (one axis mirrored): its near
         // half is then facing away and not drawn, so the hand and the gun inside show against its far half
         const bool inside_out = &b >= &g_ball[THRU_FIRST];
-        jointwriter::ask_transform(Owner::Pool, b.transform, b.centre, Quat{0, 0, 0, 1}, Vec3{inside_out ? -s : s, s, s});
+        jointwriter::ask_transform(Owner::Pool, b.transform, b.centre, b.turn, Vec3{inside_out ? -s : s, s * b.stretch, s});
     }
     for (Copy& c : g_copy) {
         if (c.stage != Stage::READY || !c.shown || c.asked_frame != g_frame || !is_managed(c.transform)) continue;

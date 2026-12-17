@@ -6,6 +6,7 @@
 #include "switches.h"
 
 #include <cerrno>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -91,6 +92,45 @@ MO* weapon_change() {
     return nullptr;
 }
 
+// 2026-12-17 (b265, Tefa: "i do need ammo as well though to tune the mag insert, is there a way to spawn one box of ammo
+// with each gun that is summoned?"): with each gun the picker summons, a box of ITS OWN rounds goes into the case, made
+// the way the gun itself is (createItemCore + addItem). One box = AMMO_BOX_MAGS magazines' worth, given only while the
+// case holds less than that of those rounds (so clicking a gun again does not fill the case with boxes).
+constexpr int AMMO_BOX_MAGS = 2;
+void give_ammo_box(MO* im, MO* inv, MO* gun, const char* name) {
+    uint32_t bullet = 0;
+    int mag = 0, have = 0;
+    MO* work = nullptr;
+    if (!call(gun, "getBulletItemID", {}, nullptr, &bullet, sizeof bullet) || bullet == 0) {
+        LOGI("%s gunpick: %s: no bullet item of its own (a melee weapon or a launcher read differently): no ammo box", TAG, name);
+        return;
+    }
+    if (call(gun, "get_work", {}, &work) && is_managed(work)) call(work, "getMaxIncludeStackSize", {}, nullptr, &mag, sizeof mag);
+    if (mag <= 0) call(gun, "getMaxIncludeStackSize", {}, nullptr, &mag, sizeof mag);
+    const int box = std::max(1, mag) * AMMO_BOX_MAGS;
+    if (call(inv, "getTotalStackSize", {arg_u32(bullet), arg_bool(false), arg_bool(false)}, nullptr, &have, sizeof have) && have >= box) {
+        LOGI("%s gunpick: %s: the case holds %d of its rounds already (a box is %d): no box given", TAG, name, have, box);
+        return;
+    }
+    MO* core = nullptr;
+    MO* bwork = nullptr;
+    if (!call(im, "createItemCore(System.UInt32, System.Int32, System.UInt32, System.Int32)", {arg_u32(bullet), arg_i32(box), arg_u32(0), arg_i32(0)}, &core) ||
+        !is_managed(core) || !call(core, "get_work", {}, &bwork) || !is_managed(bwork)) {
+        LOGW("%s gunpick: %s: its ammo box (item %u) could not be made: none given", TAG, name, bullet);
+        return;
+    }
+    int in_box = -1;
+    call(bwork, "get_stackSize", {}, nullptr, &in_box, sizeof in_box);
+    if (in_box > 0 && in_box < box) call(bwork, "set_stackSize", {arg_i32(box)});
+    if (!call(inv, "addItem(app.ItemCore.InstanceWork, System.Boolean, System.Boolean, System.Boolean)", {bwork, arg_bool(false), arg_bool(false), arg_bool(false)})) {
+        LOGW("%s gunpick: %s: its ammo box was made but the case would not take it (full?)", TAG, name);
+        return;
+    }
+    int after = -1;
+    call(inv, "getTotalStackSize", {arg_u32(bullet), arg_bool(false), arg_bool(false)}, nullptr, &after, sizeof after);
+    LOGI("%s gunpick: %s: an ammo box given (item %u, %d rounds asked, the box says %d; the case now holds %d, had %d)", TAG, name, bullet, box, in_box, after, have);
+}
+
 // made by the request gate (RULE 5, gate.h): on the main thread, at UpdateBehavior pre, never without a player
 void give_and_equip(uint32_t id) {
     const char* name = name_of(id);
@@ -118,6 +158,7 @@ void give_and_equip(uint32_t id) {
     }
     MO* item = item_core(inv, id);
     if (item == nullptr) { LOGW("%s gunpick: gun %u (%s): not found in the case after all (findItems): nothing asked", TAG, id, name); return; }
+    give_ammo_box(im, inv, item, name);
     char who[64];
     std::snprintf(who, sizeof who, "gun %u (%s)", id, name);
     equip_item(item, who);

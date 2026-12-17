@@ -426,6 +426,15 @@ void pose() {
 
     std::string lspot;
     auto lchain = left_chain(lspot);
+    {   // 2026-12-17 (b265): while the app's HAND APPROACH walks the hand into one zone, THAT zone owns the hand. In play the
+        // zone whose centre is nearest wins (leftgrip.cpp, Tefa's rule), but the approach's path into the LEMI's right-slide
+        // zone runs past the small left-slide zone's centre, which then took the fingers for 5 frames out of 6 [measured
+        // b264, simulator]: the zone being tuned could not be tuned.
+        std::string am, aspot;
+        float af = 0.0f;
+        int as = 0;
+        if (puppet::on() && !switches::off("approach") && approach::live_move(am, aspot, af, as) && !aspot.empty()) { lspot = aspot; lchain = {aspot}; }
+    }
     g_at[LEFT] = lspot;
     if (puppet::show_spot(LEFT, shown)) { lspot = shown; lchain = {shown}; }
     run_hand(LEFT, gun, lchain, lspot, "", player.transform);

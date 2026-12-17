@@ -90,3 +90,26 @@ collision markers have to be round spheres, or can it be something that covers t
 - 12 (markers other than round balls): asked; answer in the reply (a ball can be stretched along its bone into a
   sausage, since the pool's place call takes a scale on each axis [inferred-static, jointwriter.h ask_transform]; a
   colour painted on the skin's own surface is another kind of work).
+
+## Later the same night: Tefa's answers built, and the app tested by robot (b264, b265) [verified-live 2026-12-17, simulator, n=1 each]
+
+Tefa: *"yes please that would be ideal! tonight i would like you to really test evp out yourself as much as possible"*;
+*"i do need ammo as well though to tune the mag insert, is there a way to spawn one box of ammo with each gun that is
+summoned?"*
+
+| What | Build | Result |
+| --- | --- | --- |
+| Collision markers as STRETCHED balls: each of the 17 shapes an arm is one ball stretched along its bone (`pool::tube`) | b264 | every finger bone, both palms and both forearms covered in pink sausages; picture `pictures-2026-12-17/re8-178-stretched-markers.jpg` |
+| Overlapping zones: inside a zone, the nearest CENTRE wins (leftgrip `nearest()`) | b264 | works as asked; found: HAND APPROACH into the LEMI's right-slide zone runs past the small left-slide zone's centre, which then won 5 frames of 6 |
+| While the app's HAND APPROACH runs, the approached zone owns the hand (handpose) | b265 | "ready at slide" at frames 0, 10 ... 60; "free" again after HAND FREE |
+| The spare on the band (SPARE case) | b264 | AMMO with the magazine in gave a spare (state code 10); the band picked SPARE by itself; 41 mm reached magtune.json and the game's read-back. The left / right sign against the eye: NOT checked |
+| The camera row | b264 + app c7f7777 | GO: 0.400 and 0.800 m from the gun on the side asked (your left, above); ▲ stops short of the top; To Ethan's eyes back home |
+| The LG glide (answer 9), now logged frame by frame | b265 | HAND ON the slide: 0.00, 0.07, 0.21, 0.40, 0.59, 0.77, 0.92, 1.00 of the way over 0.097 s (8 frames), from 137 mm away |
+| A box of the gun's own ammo with each summoned gun (gunpick `give_ammo_box`: two magazines' worth, only while the case holds less) | b265 | W870: a box of 8 shells; M1911: 14 handgun rounds (the case went 10 -> 24); the W870 summoned again: "holds 8 already, no box" |
+| Regression | b265 | the magazine zone's blue ball in place; the finger bend still answers (the left thumb to its 12-degree limit, gap 0-6 mm) |
+
+Left as found: fingerwall.txt's show switch back to 0, no magtune.json (both test files moved out), b265 installed, game, app,
+robot hands and VR Bench closed.
+
+Not established: anything worn; the spare's sign by eye; the stretched markers' look in the headset; a full case refusing
+a gun or a box.

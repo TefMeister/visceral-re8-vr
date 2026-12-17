@@ -59,6 +59,8 @@ enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL
 
 // asked every frame the sphere should show: its middle in the world, its radius in metres and its group's colour
 void ball(int index, const Vec3& centre, float radius_m, Colour colour);
+// the same slot as a TUBE from a to b, this thick: one ball stretched along the line (2026-12-17, b264)
+void tube(int index, const Vec3& a, const Vec3& b, float radius_m, Colour colour);
 // the slot to ask for a zone's sphere: its solid one, or its see-through twin when `see_through` (slots 0..7 only)
 inline int ball_slot(int solid_slot, bool see_through) { return see_through && solid_slot >= 0 && solid_slot < THRU_COUNT ? THRU_FIRST + solid_slot : solid_slot; }
 
