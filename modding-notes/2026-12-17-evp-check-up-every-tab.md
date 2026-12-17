@@ -68,3 +68,24 @@ gun tubes); RE8-164 stage 5 (the world) is big.
   its signature and the slot type live (`engine-mcp.py game re` puts the REFramework connector's game half in; not in
   rebuild 2 yet), or Andyalpa's `getQuickSlotItem` / `itemSlotNo2QuickSlotNo` route (re8_vr_holster.lua lines 2490-2590).
   Step B only logs; nothing else changed. Step C (putting away) is Fable work (b178 used Andyalpa's stow-to-bare-hands).
+
+## Tefa's answers to the hand-tuning questions (2026-12-17, late), verbatim
+
+*"7 yes 8 yes 9 glide 10 no 11 yes, i need everything to be a zone that saves the pose, so hand in no activation zone is also a
+tunable zone 12 no, just one pose per just a free hand is enough 13 that makes sense. is there a way for me to actually see the
+collision area, like a colour that sits on top of the skin and clothing, and guns, like grip zone spheres, but like an area that i
+can precicely place on hands and weapons, and maybe also the game world's walls and objects, to make the collision really
+precise?"*
+
+- 7 (the band's six sliders, two rows of three): yes, keep.
+- 8 (the hand across a zone: frame 0 at the edge, the last frame in the middle): yes.
+- 9 (LG takes hold): GLIDE in, about a tenth of a second, not snap (a small mod change, RE8-153's step E).
+- 10 (magazine in hand and spare tuned per gun with COPY TO EVERY GUN): NO. Not yet clear which part: one setting for every
+  gun, or per gun without the copy button. ASKED AGAIN before step C is built.
+- 11 (a spot click shows its fingers): yes, and EVERY place the hand can be is a zone that saves its pose: a hand in no
+  activation zone (the free hand) is a tunable zone too.
+- 12 (extra poses for a free hand and empty hands): no extra: ONE pose for the free hand is enough.
+- 13 (proximity): "that makes sense" to two offered meanings (the gap a bent finger keeps, 2 mm, or how far the hands
+  start being checked, 60 cm): ASKED AGAIN.
+- New idea RE8-178 (see the collision): coloured see-through shapes over hands, fingers, clothing and guns, each placed
+  precisely like a grip zone sphere, and the game world's walls and objects shown too.
