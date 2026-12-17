@@ -51,3 +51,20 @@ the spot list with SHOW / GO), E (RE8-153 HAND APPROACH). A build plan for all t
 proposals). Then: RE8-164 stage 2 (finger shapes + sliders on Collision), RE8-160 weapon holsters, RE8-166 the camera row,
 RE8-174 the gun picker (this session). FABLE: RE8-170 fingers spreading sideways, RE8-164 stage 4 (the push between body and
 gun tubes); RE8-164 stage 5 (the world) is big.
+
+## Later the same evening: the gun picker, the weapon holsters (b252-b257)
+
+- **RE8-174, GUN IN HAND (b252 + the app's Weapon tab)** [verified-live 2026-12-17, simulator, n=3 guns]: twelve buttons; the
+  command `gun:<item id>`; gunpick.cpp puts the gun in the case if missing (createItemCore + addItem) and asks the weapon
+  change for it (set_RequestedItem + equipWeapon with the item core): M1911, W870 and LEMI in hand in about 1.5 s each.
+  Given guns come with 0 rounds (AMMO fills them).
+- **RE8-160 step A, the four weapon holster spots (b253)** [verified-live, simulator]: right / left shoulder, right / left
+  hip at b178's numbers as `holster.<spot>_*` bridge values (holsters.txt, on the skip list); the Holsters tab lists them
+  beside the pouch with no app change; right hand in / out registers; the open row's yellow ball shows at the hip.
+- **RE8-160 step B, RG in a spot draws its quick-slot gun (b254-b257): NOT WORKING** [measured]: the RG press in a spot
+  reaches the request gate every time. `app.QuickSlotName`'s Up / Down / Right / Left read as addresses 32 bytes apart
+  (875256512 ... / -1003791616 ..., not literal fields, no small number one pointer in), and `getItemFromQuickSlot(n,
+  false)` FAILED (not "empty": the call itself) for every n in 0..7: its first argument is not a plain number. Next: read
+  its signature and the slot type live (`engine-mcp.py game re` puts the REFramework connector's game half in; not in
+  rebuild 2 yet), or Andyalpa's `getQuickSlotItem` / `itemSlotNo2QuickSlotNo` route (re8_vr_holster.lua lines 2490-2590).
+  Step B only logs; nothing else changed. Step C (putting away) is Fable work (b178 used Andyalpa's stow-to-bare-hands).
