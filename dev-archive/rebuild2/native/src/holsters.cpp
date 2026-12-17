@@ -1,8 +1,12 @@
 // holsters.cpp -- see holsters.h
 #define _CRT_SECURE_NO_WARNINGS   // plain C file calls, as gamevalues.cpp
 #include "holsters.h"
+#include <windows.h>   // IsBadReadPtr (the quick slot number one pointer in)
 
 #include "bridge.h"
+#include "gate.h"
+#include "gun.h"
+#include "gunpick.h"
 #include "leftgrip.h"
 #include "paths.h"
 #include "pool.h"
@@ -20,6 +24,65 @@ bool g_read_ok = false;
 float g_read_at = -1000.0f;
 int g_in = -1;                             // the spot the right controller is in, -1 = none
 float g_in_d = -1.0f;                      // its distance from that spot's middle (m)
+bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
+
+// the game's number for a quick slot by its name ("Up" ...): a static field of the slot enum, looked up once
+int slot_number(const char* name) {
+    for (const char* type : {"app.InventoryManager.QuickEquipSlotNo", "app.QuickSlotName"}) {
+        auto* td = API::get()->tdb()->find_type(type);
+        auto* f = td != nullptr ? td->find_field(name) : nullptr;
+        // 2026-12-17 (b254 on the simulator: "the quick slot enum was not found" for all four): an enum's names are LITERAL
+        // fields with no storage, so get_data_raw gives nothing; their number is the field's init data (Lua's get_data(nil)).
+        void* data = f == nullptr ? nullptr : f->is_literal() ? f->get_init_data() : f->get_data_raw(nullptr);
+        if (data == nullptr) continue;
+        int32_t v = *(const int32_t*)data;
+        // b255 / b256 read numbers like 875256512 / -1003791616 (addresses, 32 apart per name): the storage holds a pointer.
+        // A quick slot is a small number, so the int one pointer further in is taken when it is one; else this type is no use.
+        if (v < 0 || v > 64) {
+            const int32_t* inner = *(const int32_t* const*)data;
+            if (inner != nullptr && !IsBadReadPtr(inner, sizeof(int32_t)) && *inner >= 0 && *inner <= 64) v = *inner;
+            else { LOGI("%s holsters: quick slot %s in %s reads %d, no small number one pointer in either", TAG, name, type, v); continue; }
+        }
+        LOGI("%s holsters: quick slot %s is number %d (%s)", TAG, name, v, type);
+        return v;
+    }
+    return -1;
+}
+
+// made by the request gate (RULE 5): the gun of spot s's quick slot, drawn
+void draw_from(int s) {
+    const Spot& sp = TABLE[s];
+    const int slot = slot_number(sp.slot);
+    MO* inv = gunpick::active_inventory();
+    static bool probed = false;
+    if (slot < 0 && inv != nullptr && !probed) {   // which number is which slot: what the game hands back for 0..7, once
+        probed = true;
+        for (int n = 0; n < 8; ++n) {
+            MO* g = nullptr;
+            const bool ok = gunpick::call(inv, "getItemFromQuickSlot", {(void*)(intptr_t)n, (void*)(uintptr_t)0}, &g);
+            LOGI("%s holsters: getItemFromQuickSlot(%d) %s %s", TAG, n, ok ? "gives" : "failed:", ok && is_managed(g) ? type_name(gunpick::as_item_core(g)).c_str() : "nothing");
+        }
+    }
+    if (slot < 0 || inv == nullptr) { LOGW("%s holsters: RG in %s: %s: nothing done", TAG, sp.key, slot < 0 ? "the quick slot enum was not found" : "no inventory"); return; }
+    MO* got = nullptr;
+    if (!gunpick::call(inv, "getItemFromQuickSlot", {(void*)(intptr_t)slot, (void*)(uintptr_t)0}, &got) || !is_managed(got)) {
+        LOGI("%s holsters: RG in %s: quick slot %s (%d) is empty: nothing done", TAG, sp.key, sp.slot, slot);
+        return;
+    }
+    MO* item = gunpick::as_item_core(got);
+    auto* td = item != nullptr ? item->get_type_definition() : nullptr;
+    if (td == nullptr || !td->is_derived_from("app.WeaponGunCore")) {
+        LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a gun: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
+        return;
+    }
+    if (item == gun::now().core) {   // [inferred] the case's item and the gun in hand's core are one object (b252's log: app.WeaponGunCore)
+        LOGI("%s holsters: RG in %s: quick slot %s's gun is in the hand already (putting it away is step C): nothing done", TAG, sp.key, sp.slot);
+        return;
+    }
+    char who[96];
+    std::snprintf(who, sizeof who, "holsters: RG in %s: quick slot %s holds %s", sp.key, sp.slot, type_name(item).c_str());
+    gunpick::equip_item(item, who);
+}
 
 Quat qnorm(Quat q) {
     const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
@@ -105,6 +168,14 @@ void frame() {
         g_in = best;
         g_in_d = best >= 0 ? best_d : -1.0f;
     }
+    // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
+    const bool rg = bridge::flag(bridge::S_R_GRIP);
+    if (rg && !g_rg_was && g_in >= 0) {
+        const int s = g_in;
+        LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);
+        gate::ask(gate::Kind::GunPick, [s]() { draw_from(s); });
+    }
+    g_rg_was = rg;
     if (g_in != was) {
         static int told = 0;
         if (told++ < 200) {

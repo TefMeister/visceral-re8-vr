@@ -13,6 +13,7 @@
 
 namespace vr8::gunpick {
 
+// (defined after the anonymous namespace, declared in gunpick.h: call, as_item_core, equip_item)
 namespace {
 constexpr float OWNED_EVERY_S = 1.0f;      // "guns" for the state file: at most once a second
 
@@ -49,24 +50,12 @@ API::Method* method(MO* o, const char* name, uint32_t params) {
     return nullptr;
 }
 
-// called through REFramework's checked invoke; false when missing or it threw. The result's pointer in *ptr, its first
-// bytes in out.
-bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr = nullptr, void* out = nullptr, size_t size = 0) {
-    API::Method* m = method(o, name, (uint32_t)args.size());
-    if (m == nullptr) return false;
-    auto r = m->invoke(o, args);
-    if (r.exception_thrown) return false;
-    if (ptr != nullptr) *ptr = (MO*)r.ptr;
-    if (out != nullptr && size <= r.bytes.size()) std::memcpy(out, r.bytes.data(), size);
-    return true;
-}
-
 void* arg_u32(uint32_t v) { return (void*)(uintptr_t)v; }
 void* arg_i32(int32_t v) { return (void*)(intptr_t)v; }
 void* arg_bool(bool v) { return (void*)(uintptr_t)(v ? 1 : 0); }
 
 MO* inventory_manager() { return API::get()->get_managed_singleton("app.InventoryManager"); }
-MO* inventory() {
+MO* inventory_of_game() {
     MO* inv = nullptr;
     MO* im = inventory_manager();
     if (im == nullptr || !call(im, "get_activeInventory", {}, &inv) || !is_managed(inv)) return nullptr;
@@ -88,11 +77,7 @@ MO* item_core(MO* inv, uint32_t id) {
     if (!call(list, "get_Count", {}, nullptr, &count, sizeof count) || count <= 0) return nullptr;
     MO* item = nullptr;
     if (!call(list, "get_Item", {arg_i32(0)}, &item) || !is_managed(item)) return nullptr;
-    auto* td = item->get_type_definition();
-    if (td != nullptr && td->is_derived_from("app.ItemCore")) return item;
-    MO* inner = field_obj(item, "<Item>k__BackingField");
-    if (inner == nullptr) inner = field_obj(item, "Item");
-    return inner != nullptr ? inner : item;
+    return as_item_core(item);
 }
 
 MO* weapon_change() {
@@ -110,7 +95,7 @@ MO* weapon_change() {
 void give_and_equip(uint32_t id) {
     const char* name = name_of(id);
     MO* im = inventory_manager();
-    MO* inv = inventory();
+    MO* inv = active_inventory();
     if (im == nullptr || inv == nullptr) { LOGW("%s gunpick: gun %u (%s): no inventory (not in play?): nothing done", TAG, id, name); return; }
     const int had = has(inv, id);
     if (had < 0) { LOGW("%s gunpick: gun %u (%s): the case could not be asked (hasItem): nothing done", TAG, id, name); return; }
@@ -133,14 +118,43 @@ void give_and_equip(uint32_t id) {
     }
     MO* item = item_core(inv, id);
     if (item == nullptr) { LOGW("%s gunpick: gun %u (%s): not found in the case after all (findItems): nothing asked", TAG, id, name); return; }
-    MO* wc = weapon_change();
-    if (wc == nullptr) { LOGW("%s gunpick: gun %u (%s): no player or no weapon change part (PlayerUpdaterFPS): nothing asked", TAG, id, name); return; }
-    if (!call(wc, "set_RequestedItem", {item})) { LOGW("%s gunpick: gun %u (%s): set_RequestedItem refused", TAG, id, name); return; }
-    const bool equip = call(wc, "equipWeapon", {item, arg_bool(true)});
-    LOGI("%s gunpick: gun %u (%s): asked the weapon change for it (%s, equipWeapon %s)", TAG, id, name,
-         type_name(item).c_str(), equip ? "called" : "missing or threw");
+    char who[64];
+    std::snprintf(who, sizeof who, "gun %u (%s)", id, name);
+    equip_item(item, who);
 }
 } // namespace
+
+// called through REFramework's checked invoke; false when missing or it threw. The result's pointer in *ptr, its first
+// bytes in out.
+bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr, void* out, size_t size) {
+    API::Method* m = method(o, name, (uint32_t)args.size());
+    if (m == nullptr) return false;
+    auto r = m->invoke(o, args);
+    if (r.exception_thrown) return false;
+    if (ptr != nullptr) *ptr = (MO*)r.ptr;
+    if (out != nullptr && size <= r.bytes.size()) std::memcpy(out, r.bytes.data(), size);
+    return true;
+}
+
+MO* active_inventory() { return inventory_of_game(); }
+
+MO* as_item_core(MO* item) {
+    if (!is_managed(item)) return nullptr;
+    auto* td = item->get_type_definition();
+    if (td != nullptr && td->is_derived_from("app.ItemCore")) return item;
+    MO* inner = field_obj(item, "<Item>k__BackingField");
+    if (inner == nullptr) inner = field_obj(item, "Item");
+    return inner != nullptr ? inner : item;
+}
+
+bool equip_item(MO* item, const char* who) {
+    MO* wc = weapon_change();
+    if (wc == nullptr) { LOGW("%s gunpick: %s: no player or no weapon change part (PlayerUpdaterFPS): nothing asked", TAG, who); return false; }
+    if (!call(wc, "set_RequestedItem", {item})) { LOGW("%s gunpick: %s: set_RequestedItem refused", TAG, who); return false; }
+    const bool equip = call(wc, "equipWeapon", {item, arg_bool(true)});
+    LOGI("%s gunpick: %s: asked the weapon change for it (%s, equipWeapon %s)", TAG, who, type_name(item).c_str(), equip ? "called" : "missing or threw");
+    return true;
+}
 
 bool pick(const std::string& id_text) {
     if (switches::off("gunpick")) { LOGI("%s gunpick: switched off in off.txt: \"gun:%s\" not done", TAG, id_text.c_str()); return false; }
@@ -162,7 +176,7 @@ void frame() {
     const float now = now_s();
     if (now - g_owned_at < OWNED_EVERY_S) return;
     g_owned_at = now;
-    MO* inv = inventory();
+    MO* inv = active_inventory();
     g_owned_ok = inv != nullptr;
     g_owned.clear();
     if (!g_owned_ok) return;

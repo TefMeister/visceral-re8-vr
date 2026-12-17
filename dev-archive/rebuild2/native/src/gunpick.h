@@ -19,10 +19,19 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace vr8::gunpick {
 // the app's command text after "gun:" (a decimal item id); true = a good id, asked of the gate
 bool pick(const std::string& id_text);
+// 2026-12-17 (RE8-160 step B, the holsters): the same route for an item someone else found. Call ONLY from a request the
+// gate makes. item: an app.ItemCore (or a wrapper with one in <Item>k__BackingField); who: for the log line.
+// true = the weapon change was asked (set_RequestedItem, then equipWeapon(item, true)).
+bool equip_item(MO* item, const char* who);
+MO* active_inventory();      // app.InventoryManager -> get_activeInventory, nullptr when not in play
+// a method by full signature or bare name + parameter count, up the parents; false when missing or it threw
+bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr = nullptr, void* out = nullptr, size_t size = 0);
+MO* as_item_core(MO* item);  // the app.ItemCore inside a wrapper (findItems, a quick slot), else the object itself
 // once a second at most: which known guns the case holds (UpdateBehavior pre)
 void frame();
 // for evp_state.json: ,"guns":[97158149, ...] (the item ids owned, as last looked at)

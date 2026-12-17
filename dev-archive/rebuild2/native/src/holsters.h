@@ -10,7 +10,13 @@
 // the MCP Game Bridge as holster.<key>_right / _up / _fwd / _size (metres), so Enhanced VR Presence's Holsters tab lists
 // the four beside the pouch with no change of its own. The open row's sphere is drawn (zones_open.json key = <key>). The
 // RIGHT controller in a spot is tracked (in / out, the log and evp_state "holsters"), the ground for step B.
-// NOT IN STEP A: the right grip in a spot drawing that slot's gun (step B) and putting the held one away (step C).
+// STEP B (2026-12-17): the RIGHT GRIP PRESSED (its edge, the bridge's S_R_GRIP as leftgrip.cpp reads S_L_GRIP) while the
+// right controller is in a spot asks the request gate to draw that spot's quick-slot gun: the active inventory's
+// getItemFromQuickSlot(slot, false) (b178's call; the slot number from app.InventoryManager.QuickEquipSlotNo, else
+// app.QuickSlotName, by its name), then gunpick.cpp's equip route (proven b252: set_RequestedItem + equipWeapon). An
+// empty slot, a slot holding no gun (the knife, medicine) or the gun already in hand: one log line, nothing done.
+// NOT IN STEP B: putting the held gun away (step C: b178 needed Andyalpa's stow-to-bare-hands; set_RequestedItem(nil) is
+// only a guess).
 // Switch "holsters" in off.txt. [NOT built into the mod; syntax-checked only in a scratch folder, 2026-12-17]
 #pragma once
 #include "base.h"
