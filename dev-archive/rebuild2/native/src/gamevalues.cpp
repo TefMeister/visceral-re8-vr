@@ -3,6 +3,7 @@
 #include "gamevalues.h"
 
 #include "base.h"
+#include "holsters.h"
 #include "paths.h"
 #include "switches.h"
 
@@ -21,7 +22,7 @@ namespace vr8::gamevalues {
 namespace {
 
 constexpr const char* HOST = "Visceral RE8";
-constexpr int FILE_MAX = 8;                  // no tuning file has more numbers than this
+constexpr int FILE_MAX = 16;                 // no tuning file has more numbers than this (holsters.txt: 16)
 constexpr float CM = 0.01f;                  // a file number in cm, handed out in metres
 constexpr float PLAIN = 1.0f;                // a file number handed out as it is
 
@@ -31,6 +32,18 @@ constexpr float PLAIN = 1.0f;                // a file number handed out as it i
 struct File { const wchar_t* name; int count; float fallback[FILE_MAX]; };
 const File RELOAD{L"reload.txt", 6, {7.0f, 8.0f, -20.0f, -62.0f, 2.0f, 15.0f}};
 const File WALL{L"wall.txt", 5, {1.0f, 4.5f, 4.0f, 7.0f, 0.0f}};
+// 2026-12-17 (RE8-160): the four weapon holster spots, right / up / forward / size in cm each, holsters.h's TABLE order
+namespace HS = vr8::holsters;
+constexpr File holster_file() {
+    File f{HS::FILE_NAME, HS::SPOTS * 4, {}};
+    for (int s = 0; s < HS::SPOTS; ++s) {
+        f.fallback[s * 4 + 0] = HS::TABLE[s].right_cm; f.fallback[s * 4 + 1] = HS::TABLE[s].up_cm;
+        f.fallback[s * 4 + 2] = HS::TABLE[s].fwd_cm; f.fallback[s * 4 + 3] = HS::TABLE[s].size_cm;
+    }
+    return f;
+}
+const File HOLSTERS = holster_file();
+static_assert(HS::SPOTS * 4 <= FILE_MAX, "holsters.txt has more numbers than FILE_MAX");
 
 // One registered value: number `index` of `file`, times `scale`, kept inside lo..hi (the file's own units: the same
 // limits its owner clamps to, so the bridge never shows a number the game is not using).
@@ -40,6 +53,23 @@ Value VALUES[] = {
     {"holster.pouch_up", &RELOAD, 3, CM, -120.0f, 0.0f, "the ammo pouch: metres above the head (negative = below it) [kept]"},
     {"holster.pouch_fwd", &RELOAD, 4, CM, -60.0f, 60.0f, "the ammo pouch: metres in front of the head [kept]"},
     {"holster.pouch_size", &RELOAD, 5, CM, 5.0f, 40.0f, "the ammo pouch: its radius, metres: the left hand takes a spare magazine inside it [kept]"},
+    // 2026-12-17 (RE8-160): the weapon holsters (holsters.txt); the Holsters tab makes one row per <spot>_right it finds
+    {"holster.right_shoulder_right", &HOLSTERS, 0, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the right shoulder holster: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.right_shoulder_up", &HOLSTERS, 1, CM, HS::UP_LO, HS::UP_HI, "the right shoulder holster: metres above the head (negative = below it) [kept]"},
+    {"holster.right_shoulder_fwd", &HOLSTERS, 2, CM, HS::FWD_LO, HS::FWD_HI, "the right shoulder holster: metres in front of the head [kept]"},
+    {"holster.right_shoulder_size", &HOLSTERS, 3, CM, HS::SIZE_LO, HS::SIZE_HI, "the right shoulder holster: its radius, metres: the right hand is in it inside this [kept]"},
+    {"holster.right_hip_right", &HOLSTERS, 4, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the right hip holster: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.right_hip_up", &HOLSTERS, 5, CM, HS::UP_LO, HS::UP_HI, "the right hip holster: metres above the head (negative = below it) [kept]"},
+    {"holster.right_hip_fwd", &HOLSTERS, 6, CM, HS::FWD_LO, HS::FWD_HI, "the right hip holster: metres in front of the head [kept]"},
+    {"holster.right_hip_size", &HOLSTERS, 7, CM, HS::SIZE_LO, HS::SIZE_HI, "the right hip holster: its radius, metres: the right hand is in it inside this [kept]"},
+    {"holster.left_hip_right", &HOLSTERS, 8, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the left hip holster: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.left_hip_up", &HOLSTERS, 9, CM, HS::UP_LO, HS::UP_HI, "the left hip holster: metres above the head (negative = below it) [kept]"},
+    {"holster.left_hip_fwd", &HOLSTERS, 10, CM, HS::FWD_LO, HS::FWD_HI, "the left hip holster: metres in front of the head [kept]"},
+    {"holster.left_hip_size", &HOLSTERS, 11, CM, HS::SIZE_LO, HS::SIZE_HI, "the left hip holster: its radius, metres: the right hand is in it inside this [kept]"},
+    {"holster.left_shoulder_right", &HOLSTERS, 12, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the left shoulder holster: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.left_shoulder_up", &HOLSTERS, 13, CM, HS::UP_LO, HS::UP_HI, "the left shoulder holster: metres above the head (negative = below it) [kept]"},
+    {"holster.left_shoulder_fwd", &HOLSTERS, 14, CM, HS::FWD_LO, HS::FWD_HI, "the left shoulder holster: metres in front of the head [kept]"},
+    {"holster.left_shoulder_size", &HOLSTERS, 15, CM, HS::SIZE_LO, HS::SIZE_HI, "the left shoulder holster: its radius, metres: the right hand is in it inside this [kept]"},
     {"reload.well", &RELOAD, 0, CM, 2.0f, 30.0f, "a magazine goes in within this many metres of the well (only when zones.json names no well) [kept]"},
     {"reload.pull", &RELOAD, 1, CM, 2.0f, 30.0f, "a released magazine is out of the gun when pulled this many metres [kept]"},
     // 2026-12-11 (b226): the hand wall as collide.* with the tags Enhanced VR Presence's Collision tab builds its rows from

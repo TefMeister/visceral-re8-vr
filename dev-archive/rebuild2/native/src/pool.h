@@ -41,7 +41,8 @@ enum Ball : int {
     // 2026-12-14, simulator: BaseColor's alpha, ForceAlphaTest, AlphaTestRef and Translucency each tried live, the ball
     // stayed solid], and a material is set once per object, so see-through is another object, not a setting.
     THRU_FIRST = 24, THRU_COUNT = 8,
-    BALLS = 32,
+    HOLSTER_FIRST = 32, HOLSTER_COUNT = 4,   // 2026-12-17 (RE8-160): holsters.cpp: the four weapon holster spots, in TABLE's order
+    BALLS = 36,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches

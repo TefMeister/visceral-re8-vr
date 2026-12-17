@@ -72,6 +72,7 @@
 #include "pool.h"
 #include "puppet.h"
 #include "gunpick.h"
+#include "holsters.h"
 #include "reload.h"
 #include "leanrec.h"
 #include "ready.h"
@@ -95,6 +96,7 @@ void on_update() {
     if (switches::off("frame")) return;
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
     if (!switches::off("puppet")) gunpick::frame();  // 2026-12-17 (RE8-174): which known guns the case holds, once a second
+    holsters::frame();                             // 2026-12-17 (RE8-160): the four holster spots, the right hand in / out
     if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
@@ -128,6 +130,7 @@ void on_prepare_rendering() {
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
+    if (!switches::off("leftgrip")) holsters::pose();   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
     if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be

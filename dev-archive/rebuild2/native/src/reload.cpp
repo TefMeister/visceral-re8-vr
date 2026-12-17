@@ -8,6 +8,7 @@
 #include "bridge.h"
 #include "gate.h"
 #include "gun.h"
+#include "holsters.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
 #include "magtune.h"
@@ -289,29 +290,8 @@ Pose hold() { const auto h = magtune::held(g_gun_id, {base_hold().p, base_hold()
 Pose spare_off() { const auto s = magtune::spare(g_gun_id, {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}); return {s.p, s.q}; }
 
 // the left controller in the pouch spot (room space, as the bridge hands it over)
-bool pouch_room(Vec3& spot) {
-    Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
-    Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1), bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
-    // RE8-155 (2026-12-14, Tefa: "is there a way for me to fly around, so the xr simulator and the EVP app think that the
-    // headset is still on Ethan's shoulders? ... the ammo pouch follows the HMD position ... i can't set the shoulder holsters
-    // and the ammo pouch reliably"): while the app's fly switch is on, the head the pouch hangs from is held where it was when
-    // flying began (the body does not follow a flying head either; puppet.py holds the hands the same way)
-    static bool held = false;
-    static Vec3 held_at{};
-    static Quat held_q{0, 0, 0, 1};
-    if (puppet::fly()) {
-        if (!held && std::isfinite(hmd.x)) { held = true; held_at = hmd; held_q = hq; }
-        if (held) { hmd = held_at; hq = held_q; }
-    } else {
-        held = false;
-    }
-    Vec3 f = rotate(hq, Vec3{0, 0, -1});
-    f.y = 0.0f;
-    const float len = std::sqrt(f.x * f.x + f.z * f.z);
-    f = len < 1e-4f ? Vec3{0, 0, -1} : scaled(f, 1.0f / len);
-    const Vec3 right{-f.z, 0, f.x};
-    spot = hmd + scaled(right, g_pouch[0]) + Vec3{0, g_pouch[1], 0} + scaled(f, g_pouch[2]);
-    return std::isfinite(spot.x);
+bool pouch_room(Vec3& spot) {   // RE8-155's rule, shared with the weapon holsters since 2026-12-17 (holsters.h)
+    return holsters::body_spot(g_pouch[0], g_pouch[1], g_pouch[2], spot);
 }
 // 2026-12-13 (RE8-144, Tefa: the AMMO trip "comes back with no ammo in hand", and "with LG already held, when not gripping any
 // part of a weapon, should automatically put ammo in hand"): the hand coming INTO the pouch with LG already held counts as a
