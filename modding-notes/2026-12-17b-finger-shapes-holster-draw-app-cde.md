@@ -1,0 +1,79 @@
+# 2026-12-17b: finger shapes shown and tunable (RE8-164 stage 2), the holster draw (RE8-160 B), the app's C / D / E, and the plan for RE8-178
+
+/lm, Build PC, Opus, the OpenXR Simulator with the robot's hands (`puppet.py`), the Church save. Tefa's goal: "let's focus
+on actually finishing the whole app". The session's reader (one background helper) read the game's type list for the
+quick slot and drafted the app side of steps C, D and E as patches in scratch; each was applied, built and self-tested
+here. Builds b258 to b262 (builds store: RE8-164 / RE8-153).
+
+## Tefa's answers this session builds on (note 2026-12-17, last section)
+
+7 yes (the band's six sliders), 8 yes (frame 0 at a zone's edge), 9 GLIDE, 10 magazine in hand and spare PER GUN with no
+copy button, 11 yes and every place the hand can be is a zone that saves its pose (the free hand too), 12 one pose for
+the free hand, 13 every collision shape has its own gap and the check reach goes to 1 m. New idea RE8-178 (see the
+collision).
+
+## What was built and what it does
+
+| ID | What | Build | Proven |
+| --- | --- | --- | --- |
+| RE8-164 stage 2 | the finger shapes drawn: a pink ball on every finger joint and tip, the palm and the forearm, both hands (44), over the skin and the sleeve; switch `collide.show_fingers` | b258-b261 | [verified-live 2026-12-17, simulator, n=1] picture `pictures-2026-12-17/re8-164-finger-shapes-shown.jpg` |
+| RE8-164 stage 2 | `fingerwall.txt` as 16 bridge values, so the Collision tab builds the sliders by itself: six radii (knuckle, middle, tip, thumb, palm, forearm), the two bend limits, each kind's own AIR (the gap kept; where two shapes meet the larger counts), the reach (1 m), the show switch | b258-b260 | a slider reached the file and the mod's log (tip 8 -> 15 -> 8 mm) [verified-live, n=1]; the per-kind air sums checked with no game (fingertest, 5 new checks) |
+| RE8-164 | cost of the 44 shapes | b261 | shown 14.00 ms frame / 10.31 ms GPU (p50), hidden 13.91 / 10.25: about 0.1 ms or less, within the noise [measured, 8 s each, n=1] |
+| RE8-160 step B | RG in a holster spot draws its quick-slot gun | b259, b260 | right hip (slot Right) drew the M1897 from the LEMI; right shoulder (slot Up) drew the LEMI back; Down empty; Left the knife, not a gun, nothing done; the same gun already in hand is caught by its item number [verified-live 2026-12-17, simulator, n=1 each, n=2 for the hip] |
+| RE8-153 | LG GLIDES onto its hold over 0.10 s (smoothstep), switch `glide` | b261 | not yet driven |
+| RE8-151/152 | the app: MAGAZINE IN HAND / SPARE on the band, pins AUTO / MAGAZINE IN HAND / SPARE, magtune.json per gun, no copy button; the mod's state names the gun for a spare, the turns, a read count | app 06638c8, b260 | the app's self-test only (117 checks) |
+| RE8-150 | the app: the spot list on Hand poses (click = SHOW, FOLLOW THE HAND, GO); the mod's state: lspot_at / rspot_at / show | app 06638c8, b261 | the app's self-test only |
+| RE8-153 | the app: HAND APPROACH on Grip zones; the mod: frame 0 a hair inside the edge (0.995), the app hand's shift / turn / side in the state | app 06638c8, b262 | the app's self-test only |
+
+### Why the holster draw failed before, and the fix [inferred-static from re8.exe's type list, then verified-live]
+
+`app.Inventory.getItemFromQuickSlot(app.QuickSlotName.Value slot, bool isSafety)` takes a small CLASS object, not a
+number. `app.QuickSlotName` keeps one in each static field Up / Down / Right / Left (the "addresses 32 bytes apart"
+b255 read were those four objects). b259 hands it the object from the static field; its `get_value()` numbers are Up 1,
+Down 2, Right 3, Left 0. The slot's item and the gun in hand's core are NOT one object [measured b259], so "already in
+hand" compares the item number (`ItemCore.get_work().get_itemID()`). The game's gun-change log line does not repeat for
+a gun seen before in the same scene, so a draw back to the LEMI showed only in the state file (`gun: 3046`) and the
+picture. Reader's note: `engine-research/inbox/2026-12-17-reader-quickslot-draw.md`.
+
+### Why the finger shapes did not show at first (two causes, both measured)
+
+1. The shapes are as thick as the fingers or thinner, so a solid ball in the world sits INSIDE the skin and is never
+   seen. They are now drawn over everything (`set_IgnoreDepth`, read back yes): "a colour that sits on top of the skin".
+2. `fingerwall` asks for its balls AFTER the frame's flush (it measures the joints as drawn); the pool placed only balls
+   asked in the same frame, so they were shown and never moved. The pool now places balls asked this frame or the one
+   before (b261).
+
+## RE8-178, "see the collision": the plan
+
+Tefa: *"a colour that sits on top of the skin and clothing, and guns, like grip zone spheres, but like an area that i can
+precicely place on hands and weapons, and maybe also the game world's walls and objects"*.
+
+What the game allows: our balls cannot be see-through (its material has no opacity, measured 2026-12-14); drawn over
+everything is the way to see them on top of skin, sleeve and gun. Each shape is a tube with round ends; it is shown as
+balls along it.
+
+1. **Hands and fingers (built tonight, stage 2):** the 17 shapes an arm shown in pink, sizes and gaps per shape kind on
+   the Collision tab. NEXT (Opus): the tubes shown as rows of balls (now one ball a joint), and PLACING each shape: a list
+   of shapes on the Collision tab like Grip zones' rows; pick one, the hand band's six sliders move and turn it on its
+   bone, two sliders give its size and its gap. Saved in one file for the body (both hands mirrored, a tick to tune a
+   side alone).
+2. **Body and clothing (Opus):** tubes on the body's joints (chest, belly, upper arms, head, thighs), shown in their own
+   colour, placed the same way. RE8-164 stage 4 needs them anyway (a hand laid on the chest stops).
+3. **Guns (Opus):** per gun, tubes and boxes on the gun's own joints (barrel, slide, grip, magazine), placed and sized per
+   gun on the Collision tab, saved per gun like grip zones. This is what a stretched hand meets at the muzzle (the 1 m
+   reach is already in).
+4. **The game world:** the walls' and objects' own collision shapes cannot simply be drawn: they are engine physics data
+   we have never read. What CAN be shown cheaply: a small dot on the nearest world surface to each fingertip and the palm
+   (the engine's `closestSphere`, measured working 2026-12-16), so you see where the world is to the hand. Drawing the
+   real collision shapes of walls and props: **needs Fable** (reading the engine's shape data, unknown ground).
+
+Order: 1 next, then 2 and 3 with RE8-164 stage 4, then the dots of 4. Each a numbered build, tried by Tefa before the next.
+
+## Not established
+
+- Anything worn. Whether the pink balls read well in the headset, their size against the real fingers, the grey rim seen
+  round each ball in the simulator picture.
+- The glide (b261) not driven; the app's C, D and E not yet looked at with the game (only the self-test).
+- The holster draw with the right controller really at the hip in play (the robot's hand was placed there), and
+  putting a gun away (step C: Fable).
+- The shoulder spots' numbers are b178's; Tefa tunes them on the Holsters tab.
