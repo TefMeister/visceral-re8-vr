@@ -60,6 +60,7 @@ constexpr float COLOURS[(int)Colour::COUNT][3] = {
     {0.00f, 0.80f, 0.80f},   // WELL: where a magazine goes in: cyan
     {1.00f, 0.85f, 0.10f},   // HOLSTER: the pouch and holster spots: yellow
     {0.60f, 0.60f, 0.60f},   // WALL: the hand wall's test shapes: grey
+    {1.00f, 0.40f, 0.70f},   // FINGER: the finger shapes (RE8-164 stage 2): pink
 };
 // SOLID AGAINST THE GUN AND HANDS (RE8-114, 2026-12-11) [verified-live 2026-12-11, simulator, Tefa at the monitor: "that
 // works great", it rides the gun as one solid thing, nothing on hands, gun or body looks wrong]: the body, both hands
@@ -436,6 +437,15 @@ void step_ball(int i, float now) {
         return;                                                                   // no holder: asked again later
     }
     switch_on(b.go, b.mesh);                                                      // no material: see the top
+    // 2026-12-17 (RE8-164 stage 2 / RE8-178, b260): the finger shapes are as thick as the fingers or thinner, so a solid
+    // ball in the world sits INSIDE the skin and the sleeve and is never seen [measured b259: 44 made, none visible].
+    // Tefa wants "a colour that sits on top of the skin and clothing": these are drawn over everything instead.
+    if (i >= FINGER_FIRST && i < FINGER_FIRST + FINGER_COUNT) {
+        dyn_ptr(b.mesh, "set_IgnoreDepth", {as_arg(true)});
+        bool over = false;
+        dyn_value(b.mesh, "get_IgnoreDepth", &over, sizeof over);
+        if (i == FINGER_FIRST) LOGI("%s pool: the finger shapes are drawn over everything (read back: %s)", TAG, over ? "yes" : "NO");
+    }
     b.stage = Stage::CHECK;
     b.set_at = now;
 }
@@ -654,7 +664,10 @@ void mag_copy(const Vec3& position, const Quat& rotation, int rounds) {
 void pose() {
     using jointwriter::Owner;
     for (BallObj& b : g_ball) {
-        if (b.stage != Stage::READY || !b.shown || b.asked_frame != g_frame || !is_managed(b.transform)) continue;
+        // 2026-12-17 (b261): "asked this frame or the frame before": fingerwall.cpp asks AFTER the flush (from the joints as
+        // drawn), so its balls carry the last frame's number here; with "this frame only" they were shown and never
+        // placed [measured b259 / b260: 44 made and shown, none seen near the hands]
+        if (b.stage != Stage::READY || !b.shown || b.asked_frame + 1 < g_frame || !is_managed(b.transform)) continue;
         const float s = b.radius / SPHERE_HALF_M;
         // 2026-12-14 (RE8-136): a see-through twin is the same coloured ball turned INSIDE OUT (one axis mirrored): its near
         // half is then facing away and not drawn, so the hand and the gun inside show against its far half

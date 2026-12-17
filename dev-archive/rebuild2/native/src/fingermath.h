@@ -25,7 +25,7 @@ inline V operator*(V a, float k) { return {a.x * k, a.y * k, a.z * k}; }
 inline float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float len(V a) { return std::sqrt(dot(a, a)); }
 
-struct Tube { V a, b; float r; };
+struct Tube { V a, b; float r; float air = 0.0f; };   // air: the gap this shape keeps (2026-12-17, Tefa's question 13)
 
 constexpr int FINGERS = 5, BONES = 3;            // index, middle, ring, little, thumb; knuckle, middle, tip bone
 constexpr int SHAPES = FINGERS * BONES + 2;      // + the palm (15) + the forearm (16)
@@ -33,12 +33,16 @@ constexpr int PALM = FINGERS * BONES, FOREARM = PALM + 1;
 constexpr float TIP_K = 0.8f;                    // the tip bone's length, in lengths of the bone before it
 
 struct Sizes { float knuckle_r, middle_r, tip_r, thumb_r, palm_r, arm_r; };   // metres
+// 2026-12-17 (RE8-164 stage 2, Tefa's question 13): each shape kind's own air, metres, the same order as Sizes. Where two
+// shapes meet, the larger of their two airs is the gap a bent finger keeps (all equal = b249's one number).
+struct Airs { float knuckle, middle, tip, thumb, palm, arm; };
 struct Arm { Tube shape[SHAPES]; bool gone[FINGERS]; };   // gone: a finger that is not there (Ethan's left hand after the bite)
 constexpr float GONE_M = 0.012f;                 // a finger whose two first bones together are shorter than this is not there
 struct Gaps {
     float gap[FINGERS];       // the smallest gap of that finger to the other arm (negative = inside)
     int with[FINGERS];        // the other arm's shape it was measured to (0..16)
     V at[FINGERS], normal[FINGERS];   // the point on the finger's own line nearest the other shape; the way out of it
+    float air[FINGERS];       // the air kept there: the larger of the finger bone's and the other shape's (metres)
 };
 
 // the two points, one on each tube's middle line, that are nearest each other (Ericson, Real-Time Collision Detection 5.1.9)
@@ -71,18 +75,18 @@ inline float gap(const Tube& p, const Tube& q, V& on_p, V& on_q) {
 
 // one arm's 17 shapes from its joints. finger[f][0..2] = that finger's knuckle, middle and last joint, in the order
 // index, middle, ring, little, thumb.
-inline Arm build(const V finger[FINGERS][BONES], V wrist, V elbow, const Sizes& s) {
+inline Arm build(const V finger[FINGERS][BONES], V wrist, V elbow, const Sizes& s, const Airs& air = {}) {
     Arm arm{};
     for (int f = 0; f < FINGERS; ++f) {
         const bool thumb = f == FINGERS - 1;
         const V tip = finger[f][2] + (finger[f][2] - finger[f][1]) * TIP_K;
-        arm.shape[f * BONES + 0] = {finger[f][0], finger[f][1], thumb ? s.thumb_r : s.knuckle_r};
-        arm.shape[f * BONES + 1] = {finger[f][1], finger[f][2], thumb ? s.thumb_r : s.middle_r};
-        arm.shape[f * BONES + 2] = {finger[f][2], tip, thumb ? s.thumb_r : s.tip_r};
+        arm.shape[f * BONES + 0] = {finger[f][0], finger[f][1], thumb ? s.thumb_r : s.knuckle_r, thumb ? air.thumb : air.knuckle};
+        arm.shape[f * BONES + 1] = {finger[f][1], finger[f][2], thumb ? s.thumb_r : s.middle_r, thumb ? air.thumb : air.middle};
+        arm.shape[f * BONES + 2] = {finger[f][2], tip, thumb ? s.thumb_r : s.tip_r, thumb ? air.thumb : air.tip};
         arm.gone[f] = len(finger[f][1] - finger[f][0]) + len(finger[f][2] - finger[f][1]) < GONE_M;
     }
-    arm.shape[PALM] = {wrist, finger[1][0], s.palm_r};
-    arm.shape[FOREARM] = {elbow, wrist, s.arm_r};
+    arm.shape[PALM] = {wrist, finger[1][0], s.palm_r, air.palm};
+    arm.shape[FOREARM] = {elbow, wrist, s.arm_r, air.arm};
     return arm;
 }
 
@@ -101,6 +105,7 @@ inline Gaps measure(const Arm& me, const Arm& other) {
                 if (g >= out.gap[f]) continue;
                 out.gap[f] = g;
                 out.with[f] = o;
+                out.air[f] = std::fmax(me.shape[f * BONES + b].air, other.shape[o].air);
                 out.at[f] = pm;
                 const V n = pm - po;
                 const float l = len(n);

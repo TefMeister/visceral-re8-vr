@@ -63,6 +63,7 @@ struct Said {                              // evp.json as last read
 // hand's side and run straight inside the well.
 constexpr int MAX_KEYS = 64;
 struct Key { float at = 0.0f; Vec3 pos{0, 0, 0}; Vec3 rot{0, 0, 0}; };   // rot: 2026-12-14, degrees about the gun's x y z (a part move's hand)
+constexpr float EDGE_INSIDE = 0.995f;   // HAND APPROACH: frame 0 sits this share of the radius out (2026-12-17, b262)
 struct Track { int steps = DEFAULT_STEPS; std::vector<Key> keys; bool ok = false; float finish = -1.0f; float travel = 0.0f; };
 
 Said g_said;
@@ -285,7 +286,9 @@ bool target_now(Pose& out) {
             const float steps = (float)std::max(1, tr.steps), step = std::clamp(g_said.step, 0.0f, steps);
             Vec3 dir = length(g_said.near_dir) > 0.01f ? g_said.near_dir : Vec3{1, 0, 0};
             dir = scaled(dir, 1.0f / length(dir));
-            out.p = out.p + rotate(gun.q, scaled(dir, r * (1.0f - step / steps)));
+            // 2026-12-17 (b262): a hair inside the edge at frame 0, so leftgrip's "in the zone" (distance / radius <= 1)
+            // never reads it as outside by rounding: the fingers then stay "ready at <zone>" all the way (the reader's catch)
+            out.p = out.p + rotate(gun.q, scaled(dir, r * (1.0f - step / steps) * EDGE_INSIDE));
             Vec3 key_pos{};
             Quat key_rot{0, 0, 0, 1};
             if (tr.ok && track_hand(g_said.move.c_str(), step, key_pos, key_rot)) {
@@ -387,6 +390,12 @@ void write_state() {
     }
     out += ",\"zone\":\"" + (g_on ? g_said.zone : std::string()) + "\",\"zones\":[" + zl + "]";
     // 2026-12-09: the hand poses (handpose.h: where each hand is, the pose file in use) and FIRE (fireclip.h)
+    {   // 2026-12-17 (the app's spot list): the real spots under a shown one, and the show as the mod took it
+        std::string sl, sr;
+        const bool hl = show_spot(0, sl), hr = show_spot(1, sr);
+        out += ",\"lspot_at\":\"" + handpose::spot_at(0) + "\",\"rspot_at\":\"" + handpose::spot_at(1) + "\",\"show\":\"" +
+               (hl ? "l:" + sl : hr ? "r:" + sr : std::string()) + "\"";
+    }
     out += ",\"lspot\":\"" + handpose::spot(0) + "\",\"rspot\":\"" + handpose::spot(1) + "\",\"lpose\":\"" + handpose::pose_file(0) +
            "\",\"rpose\":\"" + handpose::pose_file(1) + "\"" + fireclip::state_json();
     // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
@@ -574,5 +583,7 @@ void pose() {
 }
 
 void after_flush() { write_state(); }
+
+Vec3 near_dir() { return g_on ? g_said.near_dir : Vec3{0, 0, 0}; }   // 2026-12-17: the side in use, for the state file
 
 } // namespace vr8::puppet

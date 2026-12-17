@@ -3,6 +3,7 @@
 #include "gamevalues.h"
 
 #include "base.h"
+#include "fingersettings.h"
 #include "holsters.h"
 #include "paths.h"
 #include "switches.h"
@@ -25,6 +26,7 @@ constexpr const char* HOST = "Visceral RE8";
 constexpr int FILE_MAX = 16;                 // no tuning file has more numbers than this (holsters.txt: 16)
 constexpr float CM = 0.01f;                  // a file number in cm, handed out in metres
 constexpr float PLAIN = 1.0f;                // a file number handed out as it is
+constexpr float MM = 0.001f;                 // a file number in mm, handed out in metres (fingerwall.txt)
 
 // A tuning file as its owner reads it: this many numbers, these when the file or a number is missing. The defaults
 // are the owners' own (reload.cpp WELL_CM, PULL_OUT_CM, POUCH_CM; wall.cpp HAND_CM, ARM_CM, PALM_CM) and matter only
@@ -44,6 +46,17 @@ constexpr File holster_file() {
 }
 const File HOLSTERS = holster_file();
 static_assert(HS::SPOTS * 4 <= FILE_MAX, "holsters.txt has more numbers than FILE_MAX");
+// 2026-12-17 (RE8-164 stage 2): the finger shapes' file; its numbers, ends and sentences are fingersettings.h's table
+namespace FS = vr8::fingersettings;
+constexpr File finger_file() {
+    File f{FS::FILE_NAME, FS::COUNT, {}};
+    for (int i = 0; i < FS::COUNT; ++i) f.fallback[i] = FS::TABLE[i].fallback;
+    return f;
+}
+const File FINGER_FILE = finger_file();
+static_assert(FS::COUNT <= FILE_MAX, "fingerwall.txt has more numbers than FILE_MAX");
+static_assert(FS::COUNT == 16, "VALUES below lists fingerwall.txt's numbers one by one: add a FINGER_VALUE for a new one");
+constexpr float finger_scale(int i) { return FS::TABLE[i].unit == FS::Unit::MM ? MM : FS::TABLE[i].unit == FS::Unit::CM ? CM : PLAIN; }
 
 // One registered value: number `index` of `file`, times `scale`, kept inside lo..hi (the file's own units: the same
 // limits its owner clamps to, so the bridge never shows a number the game is not using).
@@ -78,6 +91,11 @@ Value VALUES[] = {
     {"collide.show", &WALL, 4, PLAIN, 0.0f, 1.0f, "show the shapes: 1 = the wall's shapes are drawn as grey spheres [switch] [kept]"},
     {"collide.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand ball: the radius of the ball round each hand [m 0.01..0.12] [kept]"},
     {"collide.arm", &WALL, 2, CM, 1.0f, 12.0f, "the forearm balls: the radius of the balls along each forearm [m 0.01..0.12] [kept]"},
+    // 2026-12-17 (RE8-164 stage 2): the finger shapes (fingerwall.txt, fingersettings.h's table, in its order)
+#define FINGER_VALUE(i) {FS::TABLE[i].bridge_name, &FINGER_FILE, i, finger_scale(i), FS::TABLE[i].lo, FS::TABLE[i].hi, FS::TABLE[i].help}
+    FINGER_VALUE(0), FINGER_VALUE(1), FINGER_VALUE(2), FINGER_VALUE(3), FINGER_VALUE(4), FINGER_VALUE(5), FINGER_VALUE(6), FINGER_VALUE(7),
+    FINGER_VALUE(8), FINGER_VALUE(9), FINGER_VALUE(10), FINGER_VALUE(11), FINGER_VALUE(12), FINGER_VALUE(13), FINGER_VALUE(14), FINGER_VALUE(15),
+#undef FINGER_VALUE
     {"collide.palm", &WALL, 3, CM, 0.0f, 15.0f, "the palm from the wrist: how far the hand ball's middle sits past the wrist [m 0..0.15] [kept]"},
 };
 
@@ -150,7 +168,7 @@ void start(const char* series) {
     for (Value& v : VALUES) bridge_var_fn(v.name, get_value, set_value, &v, v.help);
     bridge_var_str("mod.series", g_series, sizeof g_series, 0, "which Visceral RE8 this is");
     const bool up = bridge_start(HOST, series) != 0;
-    LOGI("%s gamevalues: the MCP Game Bridge %s, %d values (each a number in reload.txt or wall.txt)", TAG,
+    LOGI("%s gamevalues: the MCP Game Bridge %s, %d values (each a number in a tuning file)", TAG,
          up ? "answers on its pipe" : "did NOT start", (int)(sizeof VALUES / sizeof VALUES[0]));
 }
 

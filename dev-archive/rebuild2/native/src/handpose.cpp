@@ -387,6 +387,9 @@ std::string live_json(int side) {
 
 bool holds(int side) { return side >= 0 && side < HANDS && g_hand[side].holding; }
 const std::string& spot(int side) { return side >= 0 && side < HANDS ? g_hand[side].spot : EMPTY; }
+// 2026-12-17 (the app's spot list, step D): where each hand REALLY is, before a shown spot takes over
+std::string g_at[HANDS];
+const std::string& spot_at(int side) { return side >= 0 && side < HANDS ? g_at[side] : EMPTY; }
 const std::string& pose_file(int side) { return side >= 0 && side < HANDS ? g_hand[side].file : EMPTY; }
 
 void pose() {
@@ -405,7 +408,7 @@ void pose() {
     else if (!player.hands_are_players) stand_down = "a cutscene, a resting controller, or no bridge";
     else if (bridge::flag(bridge::S_GAME_ARMS)) stand_down = "the game's own arms";
     if (stand_down != nullptr) {
-        for (int s = 0; s < HANDS; ++s) { let_go((Hand)s, stand_down); g_hand[s].spot.clear(); }
+        for (int s = 0; s < HANDS; ++s) { let_go((Hand)s, stand_down); g_hand[s].spot.clear(); g_at[s].clear(); }
         return;
     }
     // 2026-12-16 (RE8-150): the app SHOWS a spot: that hand takes that spot's pose now, wherever it is (Enhanced VR
@@ -413,6 +416,7 @@ void pose() {
     std::string shown;
     if (g.transform == nullptr) {   // no gun out: each hand's own "empty hand" pose ("no gun @ empty hand", then "any gun @ ...")
         for (int s = 0; s < HANDS; ++s) {
+            g_at[s] = "empty hand";
             const std::string spot = puppet::show_spot(s, shown) ? shown : "empty hand";
             run_hand((Hand)s, "no gun", {spot}, spot, "", player.transform);
         }
@@ -422,6 +426,7 @@ void pose() {
 
     std::string lspot;
     auto lchain = left_chain(lspot);
+    g_at[LEFT] = lspot;
     if (puppet::show_spot(LEFT, shown)) { lspot = shown; lchain = {shown}; }
     run_hand(LEFT, gun, lchain, lspot, "", player.transform);
 
@@ -429,6 +434,7 @@ void pose() {
     std::vector<std::string> rchain;
     std::string rspot;
     if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
+    g_at[RIGHT] = rspot;
     if (puppet::show_spot(RIGHT, shown)) { rspot = shown; rchain = {shown}; }
     run_hand(RIGHT, gun, rchain, rspot, gun, player.transform);
 }

@@ -137,6 +137,7 @@ bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr, void* out,
 }
 
 MO* active_inventory() { return inventory_of_game(); }
+const char* name_of_item(uint32_t id) { return name_of(id); }
 
 MO* as_item_core(MO* item) {
     if (!is_managed(item)) return nullptr;

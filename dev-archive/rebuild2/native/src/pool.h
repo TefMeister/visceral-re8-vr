@@ -42,7 +42,10 @@ enum Ball : int {
     // stayed solid], and a material is set once per object, so see-through is another object, not a setting.
     THRU_FIRST = 24, THRU_COUNT = 8,
     HOLSTER_FIRST = 32, HOLSTER_COUNT = 4,   // 2026-12-17 (RE8-160): holsters.cpp: the four weapon holster spots, in TABLE's order
-    BALLS = 36,
+    // 2026-12-17 (RE8-164 stage 2): fingerwall.cpp's finger shapes, SHOW THE SHAPES: per arm 5 fingers x (3 joints + the
+    // tip) + the palm + the forearm = 22, both arms 44. Made only once SHOW is on (a part asks first), one a step.
+    FINGER_FIRST = 36, FINGER_COUNT = 44,
+    BALLS = 80,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
@@ -51,7 +54,7 @@ void pose();                  // PrepareRendering post, before jointwriter::flus
 // THE SPHERES' COLOURS BY PART GROUP (RE8-122, Tefa 2026-12-11: "slides, bolts and pump handles are always same
 // colour, drum the same colour ... mag, front grip, parts to be grouped by different colour spheres"). The colour of
 // each group is one row of COLOURS in pool.cpp; every gun uses the same table.
-enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL, COUNT };
+enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL, FINGER, COUNT };
 // moving = the slide, the bolt, the pump handle (any side); holster = the pouch and every holster spot
 
 // asked every frame the sphere should show: its middle in the world, its radius in metres and its group's colour

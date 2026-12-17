@@ -1,7 +1,6 @@
 // holsters.cpp -- see holsters.h
 #define _CRT_SECURE_NO_WARNINGS   // plain C file calls, as gamevalues.cpp
 #include "holsters.h"
-#include <windows.h>   // IsBadReadPtr (the quick slot number one pointer in)
 
 #include "bridge.h"
 #include "gate.h"
@@ -15,6 +14,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace vr8::holsters {
 
@@ -26,47 +26,68 @@ int g_in = -1;                             // the spot the right controller is i
 float g_in_d = -1.0f;                      // its distance from that spot's middle (m)
 bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
 
-// the game's number for a quick slot by its name ("Up" ...): a static field of the slot enum, looked up once
-int slot_number(const char* name) {
-    for (const char* type : {"app.InventoryManager.QuickEquipSlotNo", "app.QuickSlotName"}) {
-        auto* td = API::get()->tdb()->find_type(type);
-        auto* f = td != nullptr ? td->find_field(name) : nullptr;
-        // 2026-12-17 (b254 on the simulator: "the quick slot enum was not found" for all four): an enum's names are LITERAL
-        // fields with no storage, so get_data_raw gives nothing; their number is the field's init data (Lua's get_data(nil)).
-        void* data = f == nullptr ? nullptr : f->is_literal() ? f->get_init_data() : f->get_data_raw(nullptr);
-        if (data == nullptr) continue;
-        int32_t v = *(const int32_t*)data;
-        // b255 / b256 read numbers like 875256512 / -1003791616 (addresses, 32 apart per name): the storage holds a pointer.
-        // A quick slot is a small number, so the int one pointer further in is taken when it is one; else this type is no use.
-        if (v < 0 || v > 64) {
-            const int32_t* inner = *(const int32_t* const*)data;
-            if (inner != nullptr && !IsBadReadPtr(inner, sizeof(int32_t)) && *inner >= 0 && *inner <= 64) v = *inner;
-            else { LOGI("%s holsters: quick slot %s in %s reads %d, no small number one pointer in either", TAG, name, type, v); continue; }
-        }
-        LOGI("%s holsters: quick slot %s is number %d (%s)", TAG, name, v, type);
-        return v;
+// THE QUICK SLOT, as the game names it (b258, 2026-12-17). b254-b257 handed getItemFromQuickSlot a plain number and the
+// call threw every time [measured: "failed" for 0..7]. The game's own type list says why [inferred-static 2026-12-17,
+// re8.exe's type database read off the file (tdb-read.py), the reader's note engine-research/inbox/2026-12-17-reader-quickslot-draw.md]:
+//   app.Inventory.getItemFromQuickSlot(app.QuickSlotName.Value slot, System.Boolean isSafety) -> app.ItemCore
+//   app.QuickSlotName.Value is a small CLASS (parent System.Object; fields V:Int32, H:UInt32), not a number;
+//   app.QuickSlotName keeps one of them in each static field Up / Down / Right / Left (the "addresses 32 bytes apart" b255
+//   read were these four objects), and has getValue(UInt32 hash) -> Value; the hashes are its constants UpHash ... .
+// So the slot is that OBJECT: the static field's storage holds a pointer to it (route 1); else getValue(hash) (route 2).
+// Andyalpa's script does route 1 (Lua's get_data(nil) hands back the object itself).
+MO* slot_value(const char* name) {
+    static MO* found[SPOTS] = {};
+    static const char* names[SPOTS] = {};
+    for (int i = 0; i < SPOTS; ++i) if (names[i] != nullptr && std::strcmp(names[i], name) == 0 && is_managed(found[i])) return found[i];
+    auto* td = API::get()->tdb()->find_type("app.QuickSlotName");
+    if (td == nullptr) { LOGW("%s holsters: app.QuickSlotName not found", TAG); return nullptr; }
+    MO* v = nullptr;
+    const char* how = "";
+    if (auto* f = td->find_field(name); f != nullptr && f->is_static()) {
+        void* data = f->get_data_raw(nullptr);
+        MO* o = data != nullptr ? *(MO**)data : nullptr;
+        if (is_managed(o)) { v = o; how = "its static field"; }
     }
-    return -1;
+    if (v == nullptr) {
+        const uint32_t h = !std::strcmp(name, "Up") ? 2032792067u : !std::strcmp(name, "Down") ? 2311674127u
+                         : !std::strcmp(name, "Right") ? 249966296u : 4093525667u;
+        if (auto* m = td->find_method("getValue"); m != nullptr) {
+            auto r = m->invoke(nullptr, {(void*)(uintptr_t)h});
+            if (!r.exception_thrown && is_managed((MO*)r.ptr)) { v = (MO*)r.ptr; how = "getValue(hash)"; }
+        }
+    }
+    if (v == nullptr) { LOGW("%s holsters: quick slot %s: no app.QuickSlotName.Value by either way", TAG, name); return nullptr; }
+    int32_t number = -1;
+    gunpick::call(v, "get_value", {}, nullptr, &number, sizeof number);
+    LOGI("%s holsters: quick slot %s is the game's slot object (by %s), its number %d", TAG, name, how, number);
+    for (int i = 0; i < SPOTS; ++i) if (names[i] == nullptr || std::strcmp(names[i], name) == 0) { names[i] = name; found[i] = v; break; }
+    return v;
+}
+
+// an item's number (app.ItemCore -> get_work -> get_itemID) [inferred-static 2026-12-17, tdb-read.py: InstanceWork.ItemID
+// +0x2c, get_itemID]; 0 when it cannot be read. b259 [measured]: the slot's item and the gun in hand's core are NOT one
+// object (RG at the hip with the hip's gun already in hand asked the weapon change again), so they are matched by number.
+uint32_t item_id(MO* core) {
+    MO* work = nullptr;
+    uint32_t id = 0;
+    if (!is_managed(core) || !gunpick::call(core, "get_work", {}, &work) || !is_managed(work)) return 0;
+    gunpick::call(work, "get_itemID", {}, nullptr, &id, sizeof id);
+    return id;
 }
 
 // made by the request gate (RULE 5): the gun of spot s's quick slot, drawn
 void draw_from(int s) {
     const Spot& sp = TABLE[s];
-    const int slot = slot_number(sp.slot);
+    MO* slot = slot_value(sp.slot);
     MO* inv = gunpick::active_inventory();
-    static bool probed = false;
-    if (slot < 0 && inv != nullptr && !probed) {   // which number is which slot: what the game hands back for 0..7, once
-        probed = true;
-        for (int n = 0; n < 8; ++n) {
-            MO* g = nullptr;
-            const bool ok = gunpick::call(inv, "getItemFromQuickSlot", {(void*)(intptr_t)n, (void*)(uintptr_t)0}, &g);
-            LOGI("%s holsters: getItemFromQuickSlot(%d) %s %s", TAG, n, ok ? "gives" : "failed:", ok && is_managed(g) ? type_name(gunpick::as_item_core(g)).c_str() : "nothing");
-        }
-    }
-    if (slot < 0 || inv == nullptr) { LOGW("%s holsters: RG in %s: %s: nothing done", TAG, sp.key, slot < 0 ? "the quick slot enum was not found" : "no inventory"); return; }
+    if (slot == nullptr || inv == nullptr) { LOGW("%s holsters: RG in %s: %s: nothing done", TAG, sp.key, slot == nullptr ? "the quick slot was not found" : "no inventory"); return; }
     MO* got = nullptr;
-    if (!gunpick::call(inv, "getItemFromQuickSlot", {(void*)(intptr_t)slot, (void*)(uintptr_t)0}, &got) || !is_managed(got)) {
-        LOGI("%s holsters: RG in %s: quick slot %s (%d) is empty: nothing done", TAG, sp.key, sp.slot, slot);
+    if (!gunpick::call(inv, "getItemFromQuickSlot", {(void*)slot, (void*)(uintptr_t)0}, &got)) {
+        LOGW("%s holsters: RG in %s: getItemFromQuickSlot(%s) FAILED: nothing done", TAG, sp.key, sp.slot);
+        return;
+    }
+    if (!is_managed(got)) {
+        LOGI("%s holsters: RG in %s: quick slot %s is empty: nothing done", TAG, sp.key, sp.slot);
         return;
     }
     MO* item = gunpick::as_item_core(got);
@@ -75,12 +96,13 @@ void draw_from(int s) {
         LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a gun: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
         return;
     }
-    if (item == gun::now().core) {   // [inferred] the case's item and the gun in hand's core are one object (b252's log: app.WeaponGunCore)
-        LOGI("%s holsters: RG in %s: quick slot %s's gun is in the hand already (putting it away is step C): nothing done", TAG, sp.key, sp.slot);
+    const uint32_t id = item_id(item), in_hand = item_id(gun::now().core);
+    if (item == gun::now().core || (id != 0 && id == in_hand)) {
+        LOGI("%s holsters: RG in %s: quick slot %s's gun (%u, %s) is in the hand already (putting it away is step C): nothing done", TAG, sp.key, sp.slot, id, gunpick::name_of_item(id));
         return;
     }
-    char who[96];
-    std::snprintf(who, sizeof who, "holsters: RG in %s: quick slot %s holds %s", sp.key, sp.slot, type_name(item).c_str());
+    char who[128];
+    std::snprintf(who, sizeof who, "holsters: RG in %s: quick slot %s holds gun %u (%s; in hand %u)", sp.key, sp.slot, id, gunpick::name_of_item(id), in_hand);
     gunpick::equip_item(item, who);
 }
 
