@@ -188,6 +188,8 @@ void pose() {
     if (g_show) draw(g_arms, push);
 }
 
+bool showing() { return g_show; }
+
 void after_flush() {
     if (!g_have) return;
     const float now = now_s();

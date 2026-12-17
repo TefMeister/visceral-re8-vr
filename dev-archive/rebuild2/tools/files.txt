@@ -24,6 +24,9 @@ data/zones.json reframework/data/visceral_re8/zones.json keep
 data/wall.txt reframework/data/visceral_re8/wall.txt keep
 # (2026-12-11: "keep": the Collision tab of Enhanced VR Presence tunes it in the game folder; an install no longer writes over it)
 data/reload.txt reframework/data/visceral_re8/reload.txt keep
+# 2026-12-17 (RE8-164 stage 2): the finger shapes' sizes, bend limits, each kind's air and the reach (fingersettings.h); "keep":
+# the Collision tab of Enhanced VR Presence tunes it in the game folder, an install never writes over it
+data/fingerwall.txt reframework/data/visceral_re8/fingerwall.txt keep
 # 2026-12-17 (RE8-160): the four weapon holster spots, right / up / forward / size cm each (holsters.h); "keep": the
 # Holsters tab of Enhanced VR Presence tunes them in the game folder, an install never writes over it
 data/holsters.txt reframework/data/visceral_re8/holsters.txt keep

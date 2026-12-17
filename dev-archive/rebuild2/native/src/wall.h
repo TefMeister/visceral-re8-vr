@@ -31,5 +31,6 @@ namespace vr8::wall {
 
 void pose();          // PrepareRendering post, before jointwriter::flush()
 void after_flush();   // right after the flush: the ride is measured, the record written
+bool showing();       // 2026-12-17 (RE8-164 stage 2): wall.txt's SHOW THE SHAPES, which fingerwall.cpp draws by too
 
 } // namespace vr8::wall

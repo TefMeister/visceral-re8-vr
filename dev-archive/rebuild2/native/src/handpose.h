@@ -35,7 +35,8 @@ namespace vr8::handpose {
 
 void pose();                       // PrepareRendering post, before fingers::pose()
 bool holds(int side);              // 0 = left, 1 = right: this part holds that hand's fingers this frame
-const std::string& spot(int side); // the spot the hand is at now ("" = none), for the app's state file
+const std::string& spot(int side);
+const std::string& spot_at(int side);   // where the hand really is, before a shown spot (the app's spot list) // the spot the hand is at now ("" = none), for the app's state file
 const std::string& pose_file(int side);   // the file in use for that hand ("" = none)
 // the 15 finger joints' local angles as drawn (degrees, x y z each) as a JSON array, "null" when they cannot be read
 std::string live_json(int side);

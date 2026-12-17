@@ -42,6 +42,17 @@ int main() {
     for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) fr[f][b].y = 0.018f;
     const Gaps g2 = measure(left, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s));
     check(near(g2.gap[1], 0.018f - 0.040f), "inside: negative by the overlap");
+    // 2026-12-17 (stage 2, Tefa's question 13): each shape kind its own air; a pair keeps the larger of the two airs
+    {
+        const Airs mine{0.001f, 0.002f, 0.003f, 0.004f, 0.005f, 0.006f}, theirs{0.0f, 0.0f, 0.0f, 0.0f, 0.009f, 0.0f};
+        const Arm a = build(fl, {0, 0, 0}, {-0.27f, 0, 0}, s, mine);
+        check(near(a.shape[0].air, 0.001f) && near(a.shape[1].air, 0.002f) && near(a.shape[2].air, 0.003f), "a finger's three bones: knuckle, middle, tip air");
+        check(near(a.shape[12].air, 0.004f) && near(a.shape[PALM].air, 0.005f) && near(a.shape[FOREARM].air, 0.006f), "thumb, palm, forearm air");
+        const Gaps ga = measure(a, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s, theirs));
+        check(ga.with[1] == PALM && near(ga.air[1], 0.009f), "under the other palm: the palm's larger air counts");
+        check(near(measure(a, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s)).air[1], 0.001f) || near(measure(a, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s)).air[1], 0.002f) || near(measure(a, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s)).air[1], 0.003f), "no air on the other side: the finger bone's own");
+        check(near(measure(left, build(fr, {0, 0.018f, 0}, {-0.27f, 0.018f, 0}, s)).air[0], 0.0f), "no airs given: none (b249 kept its one number in the rule)");
+    }
     // a finger that is not there: touches nothing, and nothing touches it
     V fg[FINGERS][BONES];
     for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) fg[f][b] = fr[f][b];

@@ -12,6 +12,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "switches.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -56,6 +57,22 @@ Vec3 g_target_p{};               // the docked hand's IK target as asked at the 
 Quat g_target_q{0, 0, 0, 1};
 bool g_target_ok = false;
 Hold g_rel;                                 // the docked hold, in the right hand target's frame
+// 2026-12-17 (RE8-153 step E, Tefa's answer 9: "glide"): when LG takes hold, the hand GLIDES from where it was onto its
+// hold over GLIDE_S instead of snapping there. g_glide_from is the hand as it came, in the same frame as g_rel.
+constexpr float GLIDE_S = 0.10f;
+Hold g_glide_from;
+float g_glide_at = -1000.0f;
+Hold glided(const Hold& to) {
+    const float t = (now_s() - g_glide_at) / GLIDE_S;
+    if (!(t < 1.0f) || switches::off("glide")) return to;
+    const float k = t <= 0.0f ? 0.0f : t * t * (3.0f - 2.0f * t);   // smoothstep: no kick at either end
+    Quat a = g_glide_from.q, b = to.q;
+    if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f) b = {-b.x, -b.y, -b.z, -b.w};
+    const Quat q{a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, a.w + (b.w - a.w) * k};
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    const Vec3 d = to.p - g_glide_from.p;
+    return {g_glide_from.p + Vec3{d.x * k, d.y * k, d.z * k}, n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : to.q};
+}
 unsigned g_gun_generation = ~0u;
 bool g_lg_was = false;
 Part g_hand_in = Part::NONE;                // the zone the real hand is in now (reload.h asks)
@@ -437,12 +454,18 @@ void pose() {
                 how = "NEW: the hand as it came, kept";
             }
             g_docked = p;
-            LOGI("%s leftgrip: LG took the %s of the %s (%s)", TAG, part_name(p), g.kind->name, how);
+            {   // the glide's start: the hand as it came, in the right hand target's frame (as g_rel)
+                const Quat inv = conjugate(rq);
+                g_glide_from = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
+                g_glide_at = now_s();
+            }
+            LOGI("%s leftgrip: LG took the %s of the %s (%s; glides on over %.2f s)", TAG, part_name(p), g.kind->name, how, GLIDE_S);
         }
     }
     if (g_docked == Part::NONE) return;
-    g_target_p = rp + rotate(rq, g_rel.p);
-    g_target_q = qnorm(qmul(rq, g_rel.q));
+    const Hold rel = glided(g_rel);
+    g_target_p = rp + rotate(rq, rel.p);
+    g_target_q = qnorm(qmul(rq, rel.q));
     {   // 2026-12-14 (RE8-140, partmove.h): on a part with a move the hand rides the part, placed by the move's keys
         Vec3 dp{};
         Quat dq{0, 0, 0, 1};

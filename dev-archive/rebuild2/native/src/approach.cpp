@@ -27,6 +27,8 @@ float g_depth = 0.0f, g_frame = 0.0f;
 int g_steps = 0;
 bool g_live = false, g_wrote = false;
 Vec3 g_shift{0, 0, 0};
+Quat g_turn{0, 0, 0, 1};                   // the keys' turn at the frame (2026-12-17: reported for the app's hand too)
+Vec3 g_dir{0, 0, 0};                       // the side the app's hand comes from, as puppet uses it
 int g_lines = 0;
 std::string g_said_row;
 
@@ -59,7 +61,7 @@ const char* spot_of_row(const std::string& row) {   // handpose.cpp's names for 
     if (row == "grip") return "ready at front grip";
     return "";
 }
-void clear() { g_live = g_wrote = false; g_move.clear(); g_spot.clear(); g_row.clear(); g_depth = g_frame = 0.0f; g_steps = 0; g_shift = {0, 0, 0}; }
+void clear() { g_live = g_wrote = false; g_move.clear(); g_spot.clear(); g_row.clear(); g_depth = g_frame = 0.0f; g_steps = 0; g_shift = {0, 0, 0}; g_turn = {0, 0, 0, 1}; g_dir = {0, 0, 0}; }
 } // namespace
 
 std::string row_of_move(const std::string& move) { return move.rfind(PREFIX, 0) == 0 ? move.substr(5) : std::string(); }
@@ -78,6 +80,11 @@ void pose() {
         g_row = zone; g_move = move; g_spot = spot_of_row(zone); g_steps = std::max(1, v.steps);
         g_frame = std::clamp(step, 0.0f, (float)g_steps); g_depth = g_frame / (float)g_steps;
         g_live = !g_spot.empty();
+        // 2026-12-17 (b262): what the keys shift the app's hand by at this frame (puppet.cpp applies it), and the side
+        Vec3 kp{};
+        Quat kq{0, 0, 0, 1};
+        if (puppet::track_hand(move.c_str(), g_frame, kp, kq)) { g_shift = kp; g_turn = kq; g_wrote = true; }
+        g_dir = puppet::near_dir();
         return;
     }
     // a real hand: in a zone, not holding it, nothing carried
@@ -112,6 +119,7 @@ void pose() {
     // MOVED NOW, not asked: the hand wall reads this target after us and pushes on top of it (approach.h)
     g_wrote = jointwriter::move_hand_target_now(leftgrip::ik_left(), tp + dp, qnorm(qmul(dq, tq)));
     g_shift = key_pos;
+    g_turn = key_rot;
     if (g_row != g_said_row && g_lines++ < MAX_LINES) {
         g_said_row = g_row;
         LOGI("%s approach: the left hand is in the %s zone with a move for it (%s, %d steps): depth %.2f, the drawn hand shifted %.1f mm%s", TAG,
@@ -126,9 +134,11 @@ bool live_move(std::string& move, std::string& spot, float& frame, int& steps) {
 }
 
 std::string state_json() {
-    char text[256];
-    std::snprintf(text, sizeof text, ",\"near\":{\"row\":\"%s\",\"move\":\"%s\",\"depth\":%.3f,\"frame\":%.2f,\"wrote\":%s,\"shift\":[%.4f,%.4f,%.4f]}",
-                  g_row.c_str(), g_move.c_str(), g_depth, g_frame, g_wrote ? "true" : "false", g_shift.x, g_shift.y, g_shift.z);
+    char text[400];
+    std::snprintf(text, sizeof text, ",\"near\":{\"row\":\"%s\",\"move\":\"%s\",\"depth\":%.3f,\"frame\":%.2f,\"wrote\":%s,\"shift\":[%.4f,%.4f,%.4f],"
+                  "\"turn_q\":[%.4f,%.4f,%.4f,%.4f],\"dir\":[%.3f,%.3f,%.3f]}",
+                  g_row.c_str(), g_move.c_str(), g_depth, g_frame, g_wrote ? "true" : "false", g_shift.x, g_shift.y, g_shift.z,
+                  g_turn.x, g_turn.y, g_turn.z, g_turn.w, g_dir.x, g_dir.y, g_dir.z);
     return text;
 }
 
