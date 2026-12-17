@@ -89,3 +89,12 @@ precise?"*
   start being checked, 60 cm): ASKED AGAIN.
 - New idea RE8-178 (see the collision): coloured see-through shapes over hands, fingers, clothing and guns, each placed
   precisely like a grip zone sphere, and the game world's walls and objects shown too.
+- Asked again, answered (verbatim): *"3 no to copy to every gun option, i just do the guns separately and if i need to copy a
+  similar thing, i'll screenshot the other guns sliders. 4 the area where the "touch" actually happens. so i could mark the area
+  that collides and also set the proximity of the area, the one that is 2mm right now, some areas might need more and some less
+  of a gap. proximity where things start being checked, i think it needs to be increased to 1m, becuase it might happen that a
+  stretched hand out in front needs to collide with the tip of the weapon"*
+  - 10: magazine in hand and spare tuned PER GUN, NO copy button.
+  - 13: each collision area (shape) is marked and placed by Tefa AND has its OWN gap ("air", 2 mm now; more on some, less on
+    others): a per-shape gap slider, not one number. And the check reach (REACH_M, 0.60 m) goes up to 1.0 m (a hand stretched
+    out in front must still meet the gun's muzzle). Both fold into RE8-178 / RE8-164 stage 2.
