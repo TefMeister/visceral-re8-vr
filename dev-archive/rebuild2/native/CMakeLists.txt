@@ -32,6 +32,7 @@ add_library(visceral_re8 SHARED
     src/fingers.cpp
     src/handpose.cpp
     src/fireclip.cpp
+    src/gunpick.cpp
     src/carryarms.cpp
     src/gamearms.cpp
     src/gate.cpp

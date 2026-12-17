@@ -1,0 +1,53 @@
+# 2026-12-17: Enhanced VR Presence check-up, every tab, on the simulator (b249 -> b251), and the gun picker (RE8-174)
+
+/lm by hand-on, Build PC, Opus. Tefa asked (in the Condemned 2 window): *"is evp now fully functional as far as you can
+tell, to do all the resident evil posing, collision and timings, rotate my hands freely and so on?"* ... *"for resident
+evil 8 alone for now"*. Mid-session: *"let's focus on actually finishing the whole app, please let me know when you need
+Fable"*, then *"ok a huge ask, you can summon weapons in these games, but can this be baked in to the evp app for re8, so
+under weapons tab i can choose what weapon to have in my hand?"* (RE8-174).
+
+Run: Village on the OpenXR Simulator, VR Bench on, robot hands (`puppet.py run`, `puppet.py hold village`), save "Village -
+Church" (Load Game slot 1, the LEMI in hand, typewriter house) loaded by `robot_boot_slot.sh 1`. The app's buttons pressed
+by posted messages (`evpdrive.py`), its wordless sliders by a posted click at a share of their width; the mod's answers read
+from `evp_state.json`, `wall.txt`, `reload.txt`, `body.json`, `aim_live.json`, `tracks.json` and the REFramework log. The
+player's health had no log line: `routes/resident-evil-village/player.json` written (the "in play" line only); the run
+stayed in the typewriter house (no enemies).
+
+## The table (b249, then b251 for the fixes) [verified-live 2026-12-17, simulator, n=1 each unless said]
+
+| Tab | Works? | Proven by | What was seen |
+| --- | --- | --- | --- |
+| Game | works (one fault, fixed) | robot | 12 bridge values in 4 groups; a set reaches wall.txt and the log. FAULT: a `[switch]` stored as a float went 0 -> 0.1 on +, read as off (fixed in the app: a switch is 0 / 1, a ranged value stays in its range; b251-era app, proven: + -> 1, - -> 0) |
+| Freeze | works | robot | after the 3 s count, the right hand stayed put while the controller moved 12 cm; LET GO: back on the controller at once |
+| Grip zones | works | robot; Tefa "1 works!" (RE8-139) | HAND ON on the magazine: dock 4, spot "magazine", the blue zone ball shows; the hand sits beside the grip, not visibly on the magazine (a look for Tefa) |
+| Moves (magazine insert) | works | robot; Tefa 2a/2b "it's all good!" | 20 steps: magazine and hand move along; a band slider on key 20 moved both 10 cm and wrote the key; UNDO put tracks.json back exactly |
+| Hand band: tilt / turn / roll | works | robot only (RE8-154 untried by Tefa) | each of the three sliders turns the held hand (its rotation changes, place unchanged); ⟲ puts it back exactly |
+| Hand poses | works (one fault, fixed) | robot; Tefa "much snappier" (RE8-126) | 45 sliders (5 fingers x 3 joints x rotate / separate / curl); index knuckle curl -32 -> -142 deg in the game. FAULT: a slider moved on a key frame with no pose file, then UNDO, left a file holding the blend (pins that frame). Fixed: undone back to the loaded state, the file goes to `removed` (proven) |
+| Weapon (aim) | works | robot; Tefa (RE8-127, RE8-149) | 2 deg up turned the gun; RESET ALL back exactly |
+| Holsters | the pouch works; weapon holsters NOT BUILT | robot; Tefa (RE8-128) | 1 cm forward reached reload.txt; the app says "1 body spot" (RE8-160 still to build) |
+| Body | works | robot only (RE8-112 untried worn) | forearm +2 % logged by the mod; the hands stay on the controllers (the arm solve) |
+| Collision | hand wall works; finger shapes NOT BUILT | robot; finger bend worn by Tefa ("no twitching") | SHOW THE SHAPES draws the hand ball (grey sphere); no finger shapes or finger sliders (RE8-164 stage 2) |
+| Timings: FIRE | works | robot; Tefa (RE8-129, kick panel) | held at frame 0, body layers caught |
+| Timings: PLAY SLOW | works now (one fault, fixed) | robot; F-443 untried by Tefa | 16 %: 42 frames in 4.2 s; 5 %: 13.4 s; the kick ends with the clip. FAULT: the shot's frame flickered 2 / 14 / 2 / 20 (overwritten every tick by the app's slider frame) and the kick read frame 2 (its peak) on those ticks: a likely cause of Tefa's "jitter at the start" (RE8-162). Fixed b250, proven: 3 -> 8 -> 10.7 -> ... -> 40.7, no step back |
+
+Still odd, not fixed: at 16 % the mod's read-back of the scene time scale says 2.00 (at 5 %: 0.05 as wanted); the clip
+measurably runs at 16 %, so it is the reading, not the slowing [measured, n=2 at 16 %].
+
+## Fixes this session
+
+- App (enhanced-vr-presence): the Game tab's switch / range (TabGame.cs); F-440 GAME MENUS keeps the flying view (MainWindow.cs,
+  Shell.cs; proven: cam_w unchanged 4.5 s with fly ON, MOVE AROUND still brings it home); the well row makes no hold key
+  (HandBand.cs; proven: no `hold-well`, the band says nothing to move); the pose undo (TabPoses.cs).
+- Mod: b250 PLAY SLOW's frame from the clip only (fireclip.cpp); b251 F-373 the bridge keeps numbers as the file had them
+  (gamevalues.cpp; proven: wall.txt stays `1 6.0 6.5 7.0 0` with LF after sets through the Game tab).
+- partapp.py presses the band's six sliders (was pressing words removed in 498645c).
+- Skip list: fingertrace.csv, aim_live.json (both written while the game runs).
+- F-358 (the app takes the front while flying) left on hold: removing it risks Tefa's 2026-12-06 mouse complaint.
+
+## Left to build to finish the app (the reader's list, checked against the code)
+
+Waiting on Tefa's four design questions (note 2026-12-16b): C (RE8-151/152 MAGAZINE IN HAND / SPARE in the band), D (RE8-150
+the spot list with SHOW / GO), E (RE8-153 HAND APPROACH). A build plan for all three is ready (assumes yes to the note's own
+proposals). Then: RE8-164 stage 2 (finger shapes + sliders on Collision), RE8-160 weapon holsters, RE8-166 the camera row,
+RE8-174 the gun picker (this session). FABLE: RE8-170 fingers spreading sideways, RE8-164 stage 4 (the push between body and
+gun tubes); RE8-164 stage 5 (the world) is big.

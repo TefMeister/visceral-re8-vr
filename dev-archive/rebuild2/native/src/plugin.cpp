@@ -71,6 +71,7 @@
 #include "kick.h"
 #include "pool.h"
 #include "puppet.h"
+#include "gunpick.h"
 #include "reload.h"
 #include "leanrec.h"
 #include "ready.h"
@@ -93,6 +94,7 @@ void on_update() {
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
     if (switches::off("frame")) return;
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
+    if (!switches::off("puppet")) gunpick::frame();  // 2026-12-17 (RE8-174): which known guns the case holds, once a second
     if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here

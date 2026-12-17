@@ -30,6 +30,7 @@
 #include "fireclip.h"
 #include "handpose.h"
 #include "partmove.h"
+#include "gunpick.h"
 
 namespace vr8::puppet {
 
@@ -394,6 +395,7 @@ void write_state() {
     out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
+    out += gunpick::state_json();    // 2026-12-17 (RE8-174): the known guns the case holds (looked at once a second)
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
     const std::wstring path = paths::data(L"evp_state.json"), side = path + L".new";
@@ -540,7 +542,10 @@ void frame() {
     if (!g_seq_known) { g_seq_known = true; g_done_seq = g_said.cmd_seq; }   // the app just appeared: what its file already holds is old
     if (g_said.cmd_seq != g_done_seq && !g_said.cmd.empty()) {
         g_done_seq = g_said.cmd_seq;
-        if (!g_on) LOGI("%s puppet: the app asked \"%s\" but puppet is not on: nothing done", TAG, g_said.cmd.c_str());
+        // 2026-12-17 (RE8-174, Tefa: "under weapons tab i can choose what weapon to have in my hand"): "gun:<item id>" asks
+        // the game's weapon change for that gun (gunpick.h); it needs no puppet hand, so it comes before the puppet check
+        if (g_said.cmd.rfind("gun:", 0) == 0) gunpick::pick(g_said.cmd.substr(4));
+        else if (!g_on) LOGI("%s puppet: the app asked \"%s\" but puppet is not on: nothing done", TAG, g_said.cmd.c_str());
         else if (g_said.cmd == "take") reload::puppet_take();
         else if (g_said.cmd == "letgo") reload::puppet_seat("the app let go");
     }

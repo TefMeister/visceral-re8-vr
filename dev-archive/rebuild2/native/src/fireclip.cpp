@@ -231,9 +231,15 @@ void frame() {
     }
     const bool want = puppet::fire_on();
     const int seq = puppet::fire_seq();
-    g_frame = puppet::fire_frame();
+    // 2026-12-17 (the EVP check-up, RE8-162): during PLAY SLOW the frame is the slowed clip's own, read further down. It
+    // used to be overwritten here every tick with the app's slider frame (2 at rest) and read back from the clip only
+    // later in the tick, so the shot's frame flickered 2 / 14 / 2 / 20 [measured 2026-12-17, evp_state at 1 Hz, 16 % and
+    // 5 %] and whatever read it in between, the kick included, jumped to frame 2: the kick's peak.
+    if (g_st != St::SLOW) {
+        g_frame = puppet::fire_frame();
+        if (g_frame < 0.0f) g_frame = 0.0f;
+    }
     const float slow_pct = puppet::fire_slow();
-    if (g_frame < 0.0f) g_frame = 0.0f;
     const bool have_gun = g_gun_motion != nullptr && gun::now().transform != nullptr;
 
     if (!want || !have_gun) {
@@ -274,6 +280,7 @@ void frame() {
             g_shot_ids.insert(gid);   // the kick rides the slowed shot too
             g_gun_hold = LayerHold{false, 1.0f, end_of(gl), gid};
             g_st = St::SLOW;
+            g_frame = 0.0f;   // the slow shot's frame starts at the clip's start, not at the app's slider frame
             LOGI("%s fireclip: armed -> slow: the gun's clip %u (%.0f frames) runs at %.0f %% (the time scale was %.2f, now reads %.2f)", TAG,
                  gid, g_gun_hold.end, g_slow * 100.0f, g_scale_before, now_scale);
             return;
@@ -305,7 +312,11 @@ void frame() {
             said_for = g_slow_since;
             LOGI("%s fireclip: a second into the slow shot the time scale reads %.2f (wanted %.2f), clip frame %.1f", TAG, s, g_slow, g_frame);
         }
-        if (MO* l = gl) g_frame = floatish(get_frame(), l, g_frame);
+        // the clip's frame, never backwards within one slow shot (a read of -2 or 2 mid-shot is not where the clip is)
+        if (MO* l = gl) {
+            const float f = floatish(get_frame(), l, g_frame);
+            if (f >= g_frame && f <= g_gun_hold.end + 1.0f) g_frame = f;
+        }
         return;
     }
     if (g_st == St::HELD) {
