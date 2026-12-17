@@ -10,3 +10,5 @@ dev-archive/rebuild2/tools/sim/evp_map.json
 dev-archive/rebuild2/tools/sim/puppet_cmd.json
 dev-archive/enhanced-vr-presence/build/
 dev-archive/enhanced-vr-presence/dist/
+# builds kept on this PC only (named in the notes by their sha256), never uploaded
+dev-archive/rebuild2/native/kept-builds/
