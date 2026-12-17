@@ -77,3 +77,16 @@ Order: 1 next, then 2 and 3 with RE8-164 stage 4, then the dots of 4. Each a num
 - The holster draw with the right controller really at the hip in play (the robot's hand was placed there), and
   putting a gun away (step C: Fable).
 - The shoulder spots' numbers are b178's; Tefa tunes them on the Holsters tab.
+
+## Tefa's answers after the write-up (2026-12-17, late), verbatim
+
+*"7 that is fine i think as i can basically make a finger out of these balls and only have a little skin showing to see
+the edge. 8 and 9 can it just be that the one that is closest to the center of any activation zone wins? 12 do the
+collision markers have to be round spheres, or can it be something that covers the surface?"*
+
+- 7: drawing the shapes over everything is fine (no see-through needed).
+- 8 / 9 (two zones overlap): the zone whose CENTRE is nearest the hand wins. Today leftgrip.cpp `nearest()` picks the
+  zone the hand is relatively deepest in (distance / radius); the change is plain distance to the centre. Not built.
+- 12 (markers other than round balls): asked; answer in the reply (a ball can be stretched along its bone into a
+  sausage, since the pool's place call takes a scale on each axis [inferred-static, jointwriter.h ask_transform]; a
+  colour painted on the skin's own surface is another kind of work).
