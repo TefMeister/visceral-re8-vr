@@ -113,3 +113,20 @@ robot hands and VR Bench closed.
 
 Not established: anything worn; the spare's sign by eye; the stretched markers' look in the headset; a full case refusing
 a gun or a box.
+
+## Tefa's answers after the robot round (2026-12-18, past midnight) [reported]
+
+- The name: *"zone spheres, zones for short"*. Never "balls" from here on (pink collision markers and the activation
+  zones alike).
+- Stretched zone spheres may overlap inside one hand: they are drawings only. The finger check measures each finger
+  against the OTHER arm's shapes, never its own hand, so overlap changes nothing.
+- Four asks, each with its own ID: RE8-179 add/remove as many zone spheres as needed (the pool's slots grow at start;
+  no engine limit was met at 80, the cost of 44 shown was about 0.1 ms); RE8-180 grip and activation zones as stretched
+  zone spheres; RE8-181 a colour picker per zone; RE8-182 one mouse layout for the whole app, in Tefa's words:
+  *"wasd, zx up and down and middle mouse button held is turning the camera, mouse wheel is zoom camera - then LMB moves
+  the zone around horizontally and depth as well, as i can move the hand right now, right mouse button moves the zone up
+  down left right without changing depth. that sort of button mapping could really do for the whole app, so i always
+  have free flying around AND the functionality of the highlighted button."* Today the right button turns the fly
+  camera; that moves to the middle button.
+- Tefa asked for these four to be built after the Silent Hill 2 window finishes, the same night, and the PC shut down
+  afterwards.
