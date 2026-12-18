@@ -89,14 +89,14 @@ Value VALUES[] = {
     // (the name is the sentence up to the colon; [switch] = a tick box, [m lo..hi] = a slider in cm; PORTING.md step 10)
     {"collide.on", &WALL, 0, PLAIN, 0.0f, 1.0f, "the hand wall pushes: 1 = a hand stops at the other hand and forearm, 0 = it only measures [switch] [kept]"},
     {"collide.show", &WALL, 4, PLAIN, 0.0f, 1.0f, "show the shapes: 1 = the wall's shapes are drawn as grey spheres [switch] [kept]"},
-    {"collide.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand ball: the radius of the ball round each hand [m 0.01..0.12] [kept]"},
-    {"collide.arm", &WALL, 2, CM, 1.0f, 12.0f, "the forearm balls: the radius of the balls along each forearm [m 0.01..0.12] [kept]"},
+    {"collide.hand", &WALL, 1, CM, 1.0f, 12.0f, "the hand sphere: the radius of the sphere round each hand [m 0.01..0.12] [kept]"},
+    {"collide.arm", &WALL, 2, CM, 1.0f, 12.0f, "the forearm spheres: the radius of the spheres along each forearm [m 0.01..0.12] [kept]"},
     // 2026-12-17 (RE8-164 stage 2): the finger shapes (fingerwall.txt, fingersettings.h's table, in its order)
 #define FINGER_VALUE(i) {FS::TABLE[i].bridge_name, &FINGER_FILE, i, finger_scale(i), FS::TABLE[i].lo, FS::TABLE[i].hi, FS::TABLE[i].help}
     FINGER_VALUE(0), FINGER_VALUE(1), FINGER_VALUE(2), FINGER_VALUE(3), FINGER_VALUE(4), FINGER_VALUE(5), FINGER_VALUE(6), FINGER_VALUE(7),
     FINGER_VALUE(8), FINGER_VALUE(9), FINGER_VALUE(10), FINGER_VALUE(11), FINGER_VALUE(12), FINGER_VALUE(13), FINGER_VALUE(14), FINGER_VALUE(15),
 #undef FINGER_VALUE
-    {"collide.palm", &WALL, 3, CM, 0.0f, 15.0f, "the palm from the wrist: how far the hand ball's middle sits past the wrist [m 0..0.15] [kept]"},
+    {"collide.palm", &WALL, 3, CM, 0.0f, 15.0f, "the palm from the wrist: how far the hand sphere's middle sits past the wrist [m 0..0.15] [kept]"},
 };
 
 char g_series[64] = "";

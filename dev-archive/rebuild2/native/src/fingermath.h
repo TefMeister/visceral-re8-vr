@@ -36,11 +36,19 @@ struct Sizes { float knuckle_r, middle_r, tip_r, thumb_r, palm_r, arm_r; };   //
 // 2026-12-17 (RE8-164 stage 2, Tefa's question 13): each shape kind's own air, metres, the same order as Sizes. Where two
 // shapes meet, the larger of their two airs is the gap a bent finger keeps (all equal = b249's one number).
 struct Airs { float knuckle, middle, tip, thumb, palm, arm; };
-struct Arm { Tube shape[SHAPES]; bool gone[FINGERS]; };   // gone: a finger that is not there (Ethan's left hand after the bite)
+// 2026-12-18 (RE8-179, Tefa: "i can basically make a finger out of these balls"): an arm also carries up to EXTRA_MAX
+// ADDED zone spheres (handzones.json, placed in the app). They are more shapes of that arm: the OTHER arm's fingers are
+// measured against them as against its own 17, numbered SHAPES, SHAPES + 1 ... A finger is never measured against its
+// own arm, so added shapes overlapping inside one hand change nothing.
+constexpr int EXTRA_MAX = 128;
+struct Arm { Tube shape[SHAPES]; bool gone[FINGERS]; Tube extra[EXTRA_MAX]; int extras = 0; };   // gone: a finger that is not there (Ethan's left hand after the bite)
+// the arm's shape number o: its own 17 first, then its added ones
+inline const Tube& shape_at(const Arm& a, int o) { return o < SHAPES ? a.shape[o] : a.extra[o - SHAPES]; }
+inline int shapes_of(const Arm& a) { return SHAPES + (a.extras < 0 ? 0 : a.extras > EXTRA_MAX ? EXTRA_MAX : a.extras); }
 constexpr float GONE_M = 0.012f;                 // a finger whose two first bones together are shorter than this is not there
 struct Gaps {
     float gap[FINGERS];       // the smallest gap of that finger to the other arm (negative = inside)
-    int with[FINGERS];        // the other arm's shape it was measured to (0..16)
+    int with[FINGERS];        // the other arm's shape it was measured to (0..16; 17 on: an added zone sphere)
     V at[FINGERS], normal[FINGERS];   // the point on the finger's own line nearest the other shape; the way out of it
     float air[FINGERS];       // the air kept there: the larger of the finger bone's and the other shape's (metres)
 };
@@ -98,14 +106,14 @@ inline Gaps measure(const Arm& me, const Arm& other) {
         out.with[f] = -1;
         if (me.gone[f]) continue;                                      // a finger that is not there touches nothing
         for (int b = 0; b < BONES; ++b)
-            for (int o = 0; o < SHAPES; ++o) {
+            for (int o = 0; o < shapes_of(other); ++o) {
                 if (o < PALM && other.gone[o / BONES]) continue;       // and nothing touches it
                 V pm{}, po{};
-                const float g = gap(me.shape[f * BONES + b], other.shape[o], pm, po);
+                const float g = gap(me.shape[f * BONES + b], shape_at(other, o), pm, po);
                 if (g >= out.gap[f]) continue;
                 out.gap[f] = g;
                 out.with[f] = o;
-                out.air[f] = std::fmax(me.shape[f * BONES + b].air, other.shape[o].air);
+                out.air[f] = std::fmax(me.shape[f * BONES + b].air, shape_at(other, o).air);
                 out.at[f] = pm;
                 const V n = pm - po;
                 const float l = len(n);
@@ -129,10 +137,10 @@ inline Turn turn_of(const Arm& me, const Arm& other, int f, const Knuckle& k, fl
     float sum = 0.0f, total = 0.0f, weight = 0.0f, levers = 0.0f;
     if (me.gone[f]) return {0.0f, 0.0f};
     for (int b = 0; b < BONES; ++b)
-        for (int o = 0; o < SHAPES; ++o) {
+        for (int o = 0; o < shapes_of(other); ++o) {
             if (o < PALM && other.gone[o / BONES]) continue;
             V pm{}, po{};
-            const float g = gap(me.shape[f * BONES + b], other.shape[o], pm, po);
+            const float g = gap(me.shape[f * BONES + b], shape_at(other, o), pm, po);
             if (g >= 0.0f) continue;
             total += -g;
             const V n = pm - po, move = cross(k.axis, pm - k.at);   // the way out; where more bend carries the point

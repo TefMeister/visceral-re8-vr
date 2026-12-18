@@ -4,9 +4,11 @@
 #include "bridge.h"
 #include "gun.h"
 #include "jointwriter.h"
+#include "paths.h"
 #include "ready.h"
 
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -62,6 +64,12 @@ constexpr float COLOURS[(int)Colour::COUNT][3] = {
     {0.60f, 0.60f, 0.60f},   // WALL: the hand wall's test shapes: grey
     {1.00f, 0.40f, 0.70f},   // FINGER: the finger shapes (RE8-164 stage 2): pink
 };
+// 2026-12-18 (RE8-181): the colours as used, COLOURS unless colours.txt says otherwise (read again on a change)
+float g_colours[(int)Colour::COUNT][3];
+bool g_colours_set = false;
+std::filesystem::file_time_type g_colours_time{};
+float g_colours_checked = -1000.0f;
+constexpr float COLOURS_CHECK_S = 0.5f;
 // SOLID AGAINST THE GUN AND HANDS (RE8-114, 2026-12-11) [verified-live 2026-12-11, simulator, Tefa at the monitor: "that
 // works great", it rides the gun as one solid thing, nothing on hands, gun or body looks wrong]: the body, both hands
 // and the gun are drawn with IgnoreDepth on (over everything), so a ball never covers the parts of them inside it.
@@ -91,12 +99,15 @@ struct BallObj {
     int remakes = 0;               // how often this sphere was thrown away and made again in this scene
     bool solid = false;            // its own material took (only then can it be coloured)
     Colour colour = Colour::MOVING;   // asked this frame
+    float rgb[3]{1, 1, 1};         // 2026-12-18 (RE8-181): the colour asked this frame (its group's or its own)
+    float painted_rgb[3]{-1, -1, -1};
     int painted = -1;              // the colour on it now (-1 = none yet)
     int colour_var = -1;           // the material's BaseColor slot
     bool dressed = false;          // plain white and matte (paint())
     int dress_tries = 0;
 };
-BallObj g_ball[BALLS];
+// 2026-12-18 (RE8-179): the fixed slots, then the added zone spheres' slots, grown as they are first asked for
+std::vector<BallObj> g_ball(BALLS);
 
 struct Copy {
     MO* gun_object = nullptr;      // the gun this is a copy of (compared only, never called)
@@ -270,9 +281,34 @@ void set_material_float4(MO* mesh, int var, const float* rgba) {   // via.Float4
     if (m != nullptr && var >= 0) m->call<void>(API::get()->get_vm_context(), mesh, (uint32_t)0, (uint32_t)var, (void*)rgba);
 }
 
-// the asked colour onto a solid sphere: the first time plain white and matte, then only when its group's colour changes
+// colours.txt: one "r g b" line a group (0..1); a missing or broken line keeps that group's built-in colour
+void read_colours(float now) {
+    if (!g_colours_set) { std::memcpy(g_colours, COLOURS, sizeof g_colours); g_colours_set = true; }
+    if (now - g_colours_checked < COLOURS_CHECK_S) return;
+    g_colours_checked = now;
+    std::error_code ec;
+    const auto path = paths::data(L"colours.txt");
+    const auto t = std::filesystem::last_write_time(path, ec);
+    if (ec || t == g_colours_time) return;
+    g_colours_time = t;
+    std::memcpy(g_colours, COLOURS, sizeof g_colours);
+    int read = 0;
+    if (FILE* in = _wfopen(path.c_str(), L"r"); in != nullptr) {
+        char line[160];
+        for (int k = 0; k < (int)Colour::COUNT && std::fgets(line, sizeof line, in) != nullptr; ++k) {   // a line a group; "# ..." after it is a note
+            float c[3];
+            if (std::sscanf(line, "%f %f %f", &c[0], &c[1], &c[2]) != 3) continue;
+            for (int j = 0; j < 3; ++j) g_colours[k][j] = std::isfinite(c[j]) ? std::fmin(1.0f, std::fmax(0.0f, c[j])) : COLOURS[k][j];
+            ++read;
+        }
+        std::fclose(in);
+    }
+    LOGI("%s pool: colours.txt read: %d of %d group colours", TAG, read, (int)Colour::COUNT);
+}
+
+// the asked colour onto a solid sphere: the first time plain white and matte, then only when its colour changes
 void paint(BallObj& b, int i) {
-    if (!b.solid || b.painted == (int)b.colour) return;
+    if (!b.solid || (b.painted >= 0 && b.painted_rgb[0] == b.rgb[0] && b.painted_rgb[1] == b.rgb[1] && b.painted_rgb[2] == b.rgb[2])) return;
     if (!b.dressed) {
         if (b.dress_tries > 20) return;
         b.colour_var = material_slot(b.mesh, false, "BaseColor");
@@ -288,8 +324,9 @@ void paint(BallObj& b, int i) {
         b.dressed = true;
         if (i == 0 || g_logged < 40) LOGI("%s pool: sphere %d: plain matte (%s)", TAG, i, white ? "white colour map on" : "NO white colour map: only its white half takes a colour");
     }
-    const float* c = COLOURS[(int)b.colour];
+    const float* c = b.rgb;
     const float rgba[4] = {c[0], c[1], c[2], 1.0f};
+    for (int j = 0; j < 3; ++j) b.painted_rgb[j] = c[j];
     set_material_float4(b.mesh, b.colour_var, rgba);
     float back[4]{};
     const bool read = dyn_value(b.mesh, "getMaterialFloat4", back, sizeof back, {(void*)0, (void*)(uintptr_t)b.colour_var});
@@ -442,7 +479,7 @@ void step_ball(int i, float now) {
     // 2026-12-17 (RE8-164 stage 2 / RE8-178, b260): the finger shapes are as thick as the fingers or thinner, so a solid
     // ball in the world sits INSIDE the skin and the sleeve and is never seen [measured b259: 44 made, none visible].
     // Tefa wants "a colour that sits on top of the skin and clothing": these are drawn over everything instead.
-    if (i >= FINGER_FIRST && i < FINGER_FIRST + FINGER_COUNT) {
+    if (i >= FINGER_FIRST) {   // and (RE8-179) the added zone spheres on the hands, all past them
         dyn_ptr(b.mesh, "set_IgnoreDepth", {as_arg(true)});
         bool over = false;
         dyn_value(b.mesh, "get_IgnoreDepth", &over, sizeof over);
@@ -600,12 +637,13 @@ void frame() {
     ++g_frame;
     const auto& player = ready::now();
     const float now = now_s();
+    read_colours(now);
     if (player.generation != g_generation) { g_generation = player.generation; g_steady_since = -1.0f; g_valid_at = -1000.0f; }
     if (player.player == nullptr) { g_steady_since = -1.0f; return; }
     check_valid(now);
     // show / hide by what was asked during the last frame
     bool any_shown = false;
-    for (int i = 0; i < BALLS; ++i) {
+    for (int i = 0; i < (int)g_ball.size(); ++i) {
         BallObj& b = g_ball[i];
         if (b.stage != Stage::READY) continue;
         const bool want = b.asked_frame + 1 >= g_frame;
@@ -630,7 +668,7 @@ void frame() {
     if (g_steady_since < 0.0f) g_steady_since = now;
     if (now - g_steady_since < STEADY_S || now - g_step_at < STEP_EVERY_S) return;
     g_step_at = now;
-    for (int i = 0; i < BALLS; ++i) {
+    for (int i = 0; i < (int)g_ball.size(); ++i) {
         BallObj& b = g_ball[i];
         if (b.wanted && (b.stage == Stage::NONE || b.stage == Stage::OBJECT || b.stage == Stage::CHECK)) { step_ball(i, now); return; }
     }
@@ -638,10 +676,13 @@ void frame() {
 }
 
 void ball(int index, const Vec3& centre, float radius_m, Colour colour) {
-    if (index < 0 || index >= BALLS || !std::isfinite(centre.x) || !(radius_m > 0.0f)) return;
+    if (index < 0 || index >= BALLS_MAX || !std::isfinite(centre.x) || !(radius_m > 0.0f)) return;
+    if (index >= (int)g_ball.size()) g_ball.resize(index + 1);   // RE8-179: a slot past the fixed ones, asked for the first time
     BallObj& b = g_ball[index];
     b.wanted = true;
     if ((int)colour >= 0 && colour < Colour::COUNT) b.colour = colour;
+    if (!g_colours_set) { std::memcpy(g_colours, COLOURS, sizeof g_colours); g_colours_set = true; }
+    for (int j = 0; j < 3; ++j) b.rgb[j] = g_colours[(int)b.colour][j];
     b.asked_frame = g_frame;
     b.centre = centre;
     b.radius = radius_m;
@@ -655,7 +696,7 @@ void ball(int index, const Vec3& centre, float radius_m, Colour colour) {
 void tube(int index, const Vec3& a, const Vec3& b, float radius_m, Colour colour) {
     const Vec3 mid{(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f};
     ball(index, mid, radius_m, colour);
-    if (index < 0 || index >= BALLS || !(radius_m > 0.0f)) return;
+    if (index < 0 || index >= (int)g_ball.size() || !(radius_m > 0.0f)) return;
     const Vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
     const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     if (!(len > 1e-5f) || !std::isfinite(len)) return;   // a point: the ball as it is
@@ -667,6 +708,12 @@ void tube(int index, const Vec3& a, const Vec3& b, float radius_m, Colour colour
     BallObj& o = g_ball[index];
     o.turn = Quat{q.x / n, q.y / n, q.z / n, q.w / n};
     o.stretch = (len * 0.5f + radius_m) / radius_m;
+}
+
+void ball_rgb(int index, float r, float g, float b) {
+    if (index < 0 || index >= (int)g_ball.size() || !std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b)) return;
+    float* c = g_ball[index].rgb;
+    c[0] = std::fmin(1.0f, std::fmax(0.0f, r)); c[1] = std::fmin(1.0f, std::fmax(0.0f, g)); c[2] = std::fmin(1.0f, std::fmax(0.0f, b));
 }
 
 void want_mag_copy() { g_copy_wanted_frame = g_frame; }
@@ -687,7 +734,8 @@ void mag_copy(const Vec3& position, const Quat& rotation, int rounds) {
 
 void pose() {
     using jointwriter::Owner;
-    for (BallObj& b : g_ball) {
+    for (int i = 0; i < (int)g_ball.size(); ++i) {
+        BallObj& b = g_ball[i];
         // 2026-12-17 (b261): "asked this frame or the frame before": fingerwall.cpp asks AFTER the flush (from the joints as
         // drawn), so its balls carry the last frame's number here; with "this frame only" they were shown and never
         // placed [measured b259 / b260: 44 made and shown, none seen near the hands]
@@ -695,7 +743,9 @@ void pose() {
         const float s = b.radius / SPHERE_HALF_M;
         // 2026-12-14 (RE8-136): a see-through twin is the same coloured ball turned INSIDE OUT (one axis mirrored): its near
         // half is then facing away and not drawn, so the hand and the gun inside show against its far half
-        const bool inside_out = &b >= &g_ball[THRU_FIRST];
+        // (2026-12-18: only the twins' own slots; before, every slot from THRU_FIRST on was turned inside out, the
+        // holster spots and the finger shapes with them)
+        const bool inside_out = i >= THRU_FIRST && i < THRU_FIRST + THRU_COUNT;
         jointwriter::ask_transform(Owner::Pool, b.transform, b.centre, b.turn, Vec3{inside_out ? -s : s, s * b.stretch, s});
     }
     for (Copy& c : g_copy) {

@@ -38,6 +38,7 @@ bool room_to_world(const Vec3& room, Vec3& world);   // a point of the bridge's 
 // 2026-12-14 (RE8-136): the sphere of a zone the left hand (the controller, or the app's hand) is inside is drawn
 // see-through, so the hand and the part show; off with zones.json "_visual" "see_through": false
 bool hand_inside(const Vec3& centre, float radius_m);
+bool hand_inside_line(const Vec3& a, const Vec3& b, float radius_m);   // 2026-12-18 (RE8-180): a stretched zone
 bool spheres_on();        // ALL the tuning spheres are wanted: zones.json "_visual" "show": true, or a file spheres.txt in the data folder
 // one sphere is wanted: all are, or its row is the one open in the Grip Zones window (zones_open.json "key"; Tefa
 // 2026-10-30: "only the dropped down menu shows the spheres"). The window's row names: "part" (the slide), "slide-left",

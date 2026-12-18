@@ -106,5 +106,26 @@ int main() {
         check(bend_next(20.0f, -6.0f, 0.06f, turn_of(me, both, 0, k, 0.015f).along, 50.0f, rule) == 20.0f, "and its bend does not move");
     }
     if (fails == 0) std::printf("fingertest: all checks pass\n");
+    // 2026-12-18 (RE8-179): an ADDED zone sphere on the other arm counts as one of its shapes. The other hand far away
+    // (5 m), one added ball of 1 cm sitting 3 cm above the left middle finger's middle bone: 3 cm less 1 cm less 0.9 cm
+    {
+        V far_f[FINGERS][BONES];
+        for (int f = 0; f < FINGERS; ++f) for (int b = 0; b < BONES; ++b) far_f[f][b] = {fl[f][b].x + 5, 5, 5};
+        Arm other = build(far_f, {5, 5, 5}, {4.7f, 5, 5}, s);
+        check(measure(left, other).gap[1] > 4.0f, "far away: no added shapes, nothing near");
+        other.extra[0] = {{0.145f, 0.03f, 0}, {0.145f, 0.03f, 0}, 0.010f, 0.004f};
+        other.extras = 1;
+        const Gaps ge = measure(left, other);
+        check(near(ge.gap[1], 0.03f - 0.010f - 0.009f) && ge.with[1] == SHAPES, "an added zone sphere is measured, numbered after the 17");
+        check(near(ge.air[1], 0.004f), "its own air counts");
+        other.extras = EXTRA_MAX + 50;   // a count past the room is held to it, never read past the list
+        check(shapes_of(other) == SHAPES + EXTRA_MAX, "the count is held to EXTRA_MAX");
+        other.extras = 1;
+        // the added shape on the arm ITSELF is never measured against its own fingers
+        Arm self = left;
+        self.extra[0] = {{0.145f, 0.0f, 0}, {0.145f, 0.0f, 0}, 0.010f, 0.0f};
+        self.extras = 1;
+        check(near(measure(self, other).gap[1], ge.gap[1]), "an arm's own added shapes do not touch its own fingers");
+    }
     return fails == 0 ? 0 : 1;
 }

@@ -39,7 +39,21 @@ constexpr float STATE_EVERY_S = 0.25f;      // zones_state.json for the Grip Zon
 constexpr float SLIDE_ZONE_M = 0.14f, SLIDE_LEFT_ZONE_M = 0.10f, MAG_ZONE_M = 0.12f, GRIP_ZONE_M = 0.10f;
 constexpr size_t ARRAY_DATA_AT = 0x20;      // a managed array's first element (the bridge reads its floats the same way)
 
-struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; bool fitted = true; };
+// 2026-12-18 (RE8-180, Tefa: "can the same stretched spheres logic apply to grip zones and other activation zones?"):
+// a zone may be STRETCHED: "len" (metres, 0 = a ball) along one of the gun's own axes ("axis": "x" left-right, "y" up-down,
+// "z" along the barrel, the default). The zone is then a tube with round ends, as the finger shapes: the hand is inside
+// when its distance to the tube's middle line is within r, and the nearest-centre rule measures to that line.
+struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; bool fitted = true; float len = 0.0f; int axis = 2; };
+Vec3 axis_vec(int a) { return a == 0 ? Vec3{1, 0, 0} : a == 1 ? Vec3{0, 1, 0} : Vec3{0, 0, 1}; }
+// the distance from p to the line a..b (a point when a == b)
+float seg_dist(const Vec3& p, const Vec3& a, const Vec3& b) {
+    const Vec3 d = b - a, w = p - a;
+    const float dd = d.x * d.x + d.y * d.y + d.z * d.z;
+    float t = dd > 1e-10f ? (w.x * d.x + w.y * d.y + w.z * d.z) / dd : 0.0f;
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    const Vec3 e = p - Vec3{a.x + d.x * t, a.y + d.y * t, a.z + d.z * t};
+    return std::sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+}
 struct Hold { Vec3 p{0, 0, 0}; Quat q{0, 0, 0, 1}; };
 
 json::Value g_zone_file;                    // zones.json as last read (per gun number over "default")
@@ -230,9 +244,12 @@ Zone zone_of(const gun::Kind& kind, Part p) {
         zv = zv != nullptr ? zv->get(name) : nullptr;
         if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
         auto num_of = [&](const char* n, float& out) { if (const auto* x = zv->get(n); x != nullptr && x->kind == json::Value::NUM) out = (float)x->n; };
-        num_of("x", z.off.x); num_of("y", z.off.y); num_of("z", z.off.z); num_of("r", z.r);
+        num_of("x", z.off.x); num_of("y", z.off.y); num_of("z", z.off.z); num_of("r", z.r); num_of("len", z.len);
         if (const auto* on = zv->get("on"); on != nullptr && on->kind == json::Value::BOOL) z.on = on->b;
+        if (const auto* ax = zv->get("axis"); ax != nullptr && ax->kind == json::Value::STR && ax->s.size() == 1 && ax->s[0] >= 'x' && ax->s[0] <= 'z') z.axis = ax->s[0] - 'x';
     }
+    if (!(z.len > 0.0f) || !std::isfinite(z.len)) z.len = 0.0f;
+    if (z.len > 1.0f) z.len = 1.0f;
     // a zone this gun does not have stays off unless the file switches it on by name for this gun
     if (!builtin) {
         const json::Value* own = g_zone_file.get(num);
@@ -300,7 +317,7 @@ bool target_pose(MO* ik, Vec3& p, Quat& q) {
 
 bool joint_at(MO* joint, Vec3& p) { return joint != nullptr && joint_position().value(joint, &p, sizeof p) && std::isfinite(p.x); }
 
-struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; };   // a zone of the gun in hand, for the window and the spheres
+struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; Vec3 a{}, b{}; };   // a, b: the zone's line (a == b == centre for a ball)   // a zone of the gun in hand, for the window and the spheres
 
 // the nearest zone the point is in, measured in each zone's own radii (b178 whichpart); NONE when it is in none.
 // `seen` gets every zone of this gun with the hand's distance from its middle (-1 = not known).
@@ -321,8 +338,10 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         if (!z.on) return;
         if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
         const Vec3 centre = anchor + rotate(gq, z.off);
-        const float d = hand != nullptr ? dist(centre, *hand) : -1.0f;
-        seen.push_back({p, z, d, centre, true});
+        const Vec3 ax = rotate(gq, axis_vec(z.axis)), half{ax.x * z.len * 0.5f, ax.y * z.len * 0.5f, ax.z * z.len * 0.5f};   // RE8-180: the stretched zone's line
+        const Vec3 a = centre - half, b = centre + half;
+        const float d = hand != nullptr ? seg_dist(*hand, a, b) : -1.0f;
+        seen.push_back({p, z, d, centre, true, a, b});
         if (hand == nullptr || !z.fitted) return;
         if (d <= z.r && d < best_d) { best_d = d; best = p; }
     };
@@ -444,8 +463,11 @@ void pose() {
         int n = 0;
         for (const auto& z : seen) {
             if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
-            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part)))
-                pool::ball(pool::ball_slot(pool::ZONE_FIRST + n, hand_inside(z.centre, z.zone.r)), z.centre, z.zone.r, colour_of(z.part));
+            if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) {
+                const int slot = pool::ball_slot(pool::ZONE_FIRST + n, hand_inside_line(z.a, z.b, z.zone.r));
+                if (z.zone.len > 0.0f) pool::tube(slot, z.a, z.b, z.zone.r, colour_of(z.part));   // RE8-180: stretched
+                else pool::ball(slot, z.centre, z.zone.r, colour_of(z.part));
+            }
             ++n;                                  // a zone keeps its own sphere whichever rows are open
         }
     }
@@ -524,12 +546,13 @@ bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
     }
     return any && radius_m > 0.0f;
 }
-bool hand_inside(const Vec3& centre, float radius_m) {
+bool hand_inside(const Vec3& centre, float radius_m) { return hand_inside_line(centre, centre, radius_m); }
+bool hand_inside_line(const Vec3& a, const Vec3& b, float radius_m) {
     const json::Value* v = g_zone_file.get("_visual");
     const json::Value* st = v != nullptr ? v->get("see_through") : nullptr;
     if (st != nullptr && st->kind == json::Value::BOOL && !st->b) return false;
     Vec3 hand{};
-    return real_left(hand) && dist(hand, centre) < radius_m;
+    return real_left(hand) && seg_dist(hand, a, b) < radius_m;
 }
 bool sphere_wanted(const char* window_key) { return spheres_on() || (!g_open_key.empty() && g_open_key == window_key); }
 bool spheres_on() {

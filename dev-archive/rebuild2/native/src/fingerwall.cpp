@@ -4,6 +4,7 @@
 #include "base.h"
 #include "fingermath.h"
 #include "fingersettings.h"
+#include "json_mini.h"
 #include "jointwriter.h"
 #include "paths.h"
 #include "pool.h"
@@ -13,8 +14,10 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <share.h>
 #include <string>
+#include <vector>
 
 namespace vr8::fingerwall {
 
@@ -132,6 +135,113 @@ void draw(const Arm arm[2]) {
             pool::tube(pool::FINGER_FIRST + n, Vec3{t.a.x, t.a.y, t.a.z}, Vec3{t.b.x, t.b.y, t.b.z}, t.r, pool::Colour::FINGER);
         }
 }
+// ---- 2026-12-18 (RE8-179, Tefa: "can i spawn more of these balls, as many as i need"): THE ADDED ZONE SPHERES ----
+// handzones.json (the app's Collision tab writes it): { "show": true, "sel": 0, "zones": [ { "arm": "L" | "R",
+// "shape": 0..16 (the shape it rides: SHAPE_WORD's order), "x", "y", "z": metres from that shape's first joint in the
+// joint's OWN axes, "len": metres along the shape's line (0 = a ball), "r": metres, "rgb": [r, g, b] (optional, 0..1) } ] }
+// Each one is a shape of its arm (fingermath.h Arm::extra): the other hand's fingers bump into it as into the 17. It is
+// drawn over everything as the 17 are, in the finger group's colour or its own; the one picked in the app ("sel")
+// WHITE, so it can be found among the others. Read again within HZ_CHECK_S of a change (a drag in the app writes it).
+constexpr float HZ_CHECK_S = 0.05f;
+const float HZ_PICKED_RGB[3] = {1.0f, 1.0f, 1.0f};
+struct HandZone { int side = 0; int shape = 0; V off{0, 0, 0}; float len = 0.0f, r = 0.01f; bool own = false; float rgb[3]{1, 1, 1}; };
+std::vector<HandZone> g_hz;
+int g_hz_sel = -1;
+bool g_hz_show = false;
+std::filesystem::file_time_type g_hz_time{};
+float g_hz_checked = -1000.0f;
+int g_hz_src[2][EXTRA_MAX];                 // which of g_hz each arm's added shape came from (for its colour)
+bool g_hz_sel_ok = false;
+Vec3 g_hz_sel_at{};
+Quat g_hz_sel_q{0, 0, 0, 1};
+
+void read_handzones() {
+    const float now = now_s();
+    if (now - g_hz_checked < HZ_CHECK_S) return;
+    g_hz_checked = now;
+    std::error_code ec;
+    const auto path = paths::data(L"handzones.json");
+    const auto t = std::filesystem::last_write_time(path, ec);
+    if (ec) { if (!g_hz.empty()) { g_hz.clear(); g_hz_sel = -1; LOGI("%s fingerwall: handzones.json is gone: no added zone spheres", TAG); } return; }
+    if (t == g_hz_time) return;
+    json::Value v;
+    if (!json::load_file(path, v) || v.kind != json::Value::OBJ) return;   // caught mid-write: the next look gets it
+    g_hz_time = t;
+    g_hz.clear();
+    auto num = [](const json::Value* o, const char* k, float fallback) {
+        const json::Value* x = o != nullptr ? o->get(k) : nullptr;
+        return x != nullptr && x->kind == json::Value::NUM && std::isfinite(x->n) ? (float)x->n : fallback;
+    };
+    const json::Value* sel = v.get("sel");
+    g_hz_sel = sel != nullptr && sel->kind == json::Value::NUM ? (int)sel->n : -1;
+    const json::Value* show = v.get("show");
+    g_hz_show = show != nullptr && show->kind == json::Value::BOOL && show->b;
+    int per[2] = {0, 0};
+    if (const json::Value* list = v.get("zones"); list != nullptr && list->kind == json::Value::ARR)
+        for (const auto& z : list->arr) {
+            if (z.kind != json::Value::OBJ) continue;
+            HandZone h;
+            const json::Value* arm = z.get("arm");
+            h.side = arm != nullptr && arm->kind == json::Value::STR && (arm->s == "R" || arm->s == "r") ? 1 : 0;
+            h.shape = (int)num(&z, "shape", 0.0f);
+            if (h.shape < 0 || h.shape >= SHAPES) h.shape = 0;
+            h.off = {num(&z, "x", 0.0f), num(&z, "y", 0.0f), num(&z, "z", 0.0f)};
+            h.len = std::fmin(0.5f, std::fmax(0.0f, num(&z, "len", 0.0f)));
+            h.r = std::fmin(0.2f, std::fmax(0.001f, num(&z, "r", 0.01f)));
+            if (const json::Value* c = z.get("rgb"); c != nullptr && c->kind == json::Value::ARR && c->arr.size() >= 3) {
+                h.own = true;
+                for (int j = 0; j < 3; ++j) h.rgb[j] = c->arr[j].kind == json::Value::NUM ? (float)c->arr[j].n : 1.0f;
+            }
+            ++per[h.side];
+            g_hz.push_back(h);
+        }
+    LOGI("%s fingerwall: handzones.json read: %zu added zone spheres (left hand %d, right hand %d; %d an arm at most), picked %d, shown %s", TAG,
+         g_hz.size(), per[0], per[1], EXTRA_MAX, g_hz_sel, g_hz_show ? "yes" : "with SHOW THE SHAPES");
+}
+
+// the shape's first joint: a finger bone's own joint, the palm's wrist, the forearm's elbow
+MO* joint_of_shape(int s, int k);
+
+// every added zone sphere onto its arm, from the joints as drawn this frame
+void add_handzones(Arm arm[2]) {
+    arm[0].extras = arm[1].extras = 0;
+    g_hz_sel_ok = false;
+    static Call rot("via.Joint", "get_Rotation", 0), pos("via.Joint", "get_Position", 0);
+    for (int i = 0; i < (int)g_hz.size(); ++i) {
+        const HandZone& h = g_hz[i];
+        Arm& a = arm[h.side];
+        if (a.extras >= EXTRA_MAX) continue;
+        MO* j = joint_of_shape(h.side, h.shape);
+        Vec3 p{};
+        Quat q{};
+        if (j == nullptr || !pos.value(j, &p, sizeof p) || !rot.value(j, &q, sizeof q) || !std::isfinite(p.x) || !std::isfinite(q.w)) continue;
+        const Vec3 cw = p + rotate(q, Vec3{h.off.x, h.off.y, h.off.z});
+        const V c{cw.x, cw.y, cw.z};
+        const Tube& base = a.shape[h.shape];
+        V dir = base.b - base.a;
+        const float l = len(dir);
+        dir = l > 1e-5f ? dir * (1.0f / l) : V{1, 0, 0};
+        g_hz_src[h.side][a.extras] = i;
+        a.extra[a.extras++] = {c - dir * (h.len * 0.5f), c + dir * (h.len * 0.5f), h.r, base.air};
+        if (i == g_hz_sel) { g_hz_sel_ok = true; g_hz_sel_at = cw; g_hz_sel_q = q; }
+    }
+}
+
+// RE8-179: the added zone spheres, each in the slots past the fixed ones (pool.h EXTRA_FIRST)
+void draw_added(const Arm arm[2]) {
+    for (int s = 0; s < 2; ++s)
+        for (int e = 0; e < arm[s].extras && e < pool::EXTRA_PER_ARM; ++e) {
+            const Tube& t = arm[s].extra[e];
+            const int slot = pool::EXTRA_FIRST + s * pool::EXTRA_PER_ARM + e;
+            pool::tube(slot, Vec3{t.a.x, t.a.y, t.a.z}, Vec3{t.b.x, t.b.y, t.b.z}, t.r, pool::Colour::FINGER);
+            const int src = g_hz_src[s][e];
+            const HandZone& h = g_hz[src];
+            const float* c = src == g_hz_sel ? HZ_PICKED_RGB : h.own ? h.rgb : nullptr;
+            if (c != nullptr) pool::ball_rgb(slot, c[0], c[1], c[2]);
+        }
+}
+static_assert(EXTRA_MAX <= pool::EXTRA_PER_ARM, "pool.h EXTRA_PER_ARM is smaller than an arm's added shapes");
+
 FILE* g_trace = nullptr;
 bool g_trace_tried = false;
 int g_trace_lines = 0;                 // fingers that are not there (fingermath.h: GONE_M)
@@ -202,6 +312,8 @@ bool find(MO* transform) {
     LOGI("%s fingerwall: both hands' finger joints found: 17 shapes an arm, measuring only (stage 1)", TAG);
     return g_found = true;
 }
+
+MO* joint_of_shape(int s, int k) { return k < PALM ? g_finger[s][k / BONES][k % BONES] : k == PALM ? g_wrist[s] : g_elbow[s]; }
 
 bool arm_of(int s, Arm& out) {
     V finger[FINGERS][BONES], wrist{}, elbow{};
@@ -279,12 +391,15 @@ void after_flush() {
     const auto& player = ready::now();
     if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; g_left_hand_mesh = nullptr; g_lost_checked = -100.0f; }
     read_settings();
+    read_handzones();
     if (player.transform == nullptr || !player.hands_are_players || !find(player.transform)) return;
     Arm arm[2];
     if (!arm_of(0, arm[0]) || !arm_of(1, arm[1])) return;
     check_lost(player.transform);
     if (g_lost) for (int f : LOST_FINGERS) arm[0].gone[f] = true;
-    if (g_set[S::SHOW] > 0.5f) draw(arm);   // 2026-12-17 (RE8-164 stage 2): drawn whether or not the hands are near; its own switch (b260)
+    add_handzones(arm);
+    if (g_set[S::SHOW] > 0.5f) draw(arm);
+    if (g_set[S::SHOW] > 0.5f || g_hz_show) draw_added(arm);   // 2026-12-17 (RE8-164 stage 2): drawn whether or not the hands are near; its own switch (b260)
     if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > reach_m()) {
         for (auto& side : g_inside) for (bool& in : side) in = false;
         for (auto& side : g_bend) for (float& b : side) b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
@@ -305,13 +420,29 @@ void after_flush() {
             if (in && !g_inside[s][f] && now - g_said_at[s][f] > SAY_AGAIN_S && g_lines++ < MAX_LINES) {
                 g_said_at[s][f] = now;
                 LOGI("%s fingerwall: the %s %s is %.1f mm inside the other arm's %s", TAG, s == 0 ? "left" : "right", FINGER_WORD[f],
-                     -g_gaps[s].gap[f] * 1000.0f, SHAPE_WORD[g_gaps[s].with[f]]);
+                     -g_gaps[s].gap[f] * 1000.0f, g_gaps[s].with[f] < SHAPES ? SHAPE_WORD[g_gaps[s].with[f]] : "added zone sphere");
             }
             g_inside[s][f] = in;
         }
 }
 
-std::string state_json() {
+std::string state_fingers();
+
+namespace {
+// RE8-179 / RE8-182: the added zone spheres for the app: how many, the picked one's middle and its joint's turn (the
+// app turns a mouse drag in the world into the joint's own axes with it)
+std::string handzones_json() {
+    char t[300];
+    std::snprintf(t, sizeof t, ",\"handzones\":{\"n\":%d,\"sel\":%d,\"sel_ok\":%s,\"sel_at\":[%.4f,%.4f,%.4f],\"sel_q\":[%.5f,%.5f,%.5f,%.5f]}",
+                  (int)g_hz.size(), g_hz_sel, g_hz_sel_ok ? "true" : "false", g_hz_sel_at.x, g_hz_sel_at.y, g_hz_sel_at.z,
+                  g_hz_sel_q.x, g_hz_sel_q.y, g_hz_sel_q.z, g_hz_sel_q.w);
+    return t;
+}
+} // namespace
+
+std::string state_json() { return state_fingers() + handzones_json(); }
+
+std::string state_fingers() {
     char text[760];
     if (!g_have) {
         std::snprintf(text, sizeof text, ",\"fingers\":{\"near\":false,\"l_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_bend\":[%.1f,%.1f,%.1f,%.1f,%.1f]}",

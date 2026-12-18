@@ -45,7 +45,12 @@ enum Ball : int {
     // 2026-12-17 (RE8-164 stage 2): fingerwall.cpp's finger shapes, SHOW THE SHAPES: per arm 5 fingers x (3 joints + the
     // tip) + the palm + the forearm = 22, both arms 44. Made only once SHOW is on (a part asks first), one a step.
     FINGER_FIRST = 36, FINGER_COUNT = 44,
-    BALLS = 80,
+    BALLS = 80,                          // the fixed slots above
+    // 2026-12-18 (RE8-179, Tefa: "can i spawn more of these balls, as many as i need"): THE ADDED ZONE SPHERES on the
+    // hands (fingerwall.cpp, handzones.json), EXTRA_PER_ARM an arm. The slots past BALLS are not kept in a fixed
+    // list: the pool's list grows the first time a slot is asked for, and a slot never asked for costs nothing.
+    EXTRA_FIRST = 80, EXTRA_PER_ARM = 128,
+    BALLS_MAX = EXTRA_FIRST + 2 * EXTRA_PER_ARM,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
@@ -61,6 +66,10 @@ enum class Colour : int { MOVING = 0, MAG, FRONT_GRIP, DRUM, WELL, HOLSTER, WALL
 void ball(int index, const Vec3& centre, float radius_m, Colour colour);
 // the same slot as a TUBE from a to b, this thick: one ball stretched along the line (2026-12-17, b264)
 void tube(int index, const Vec3& a, const Vec3& b, float radius_m, Colour colour);
+// 2026-12-18 (RE8-181, Tefa: "a colour picker to these spheres"): this frame, the slot in its OWN colour (red, green,
+// blue 0..1) instead of its group's; asked after ball() / tube(). The groups' colours are colours.txt's (the app's
+// colour picker writes it; one line "r g b" a group in Colour's order, read again within half a second of a change).
+void ball_rgb(int index, float r, float g, float b);
 // the slot to ask for a zone's sphere: its solid one, or its see-through twin when `see_through` (slots 0..7 only)
 inline int ball_slot(int solid_slot, bool see_through) { return see_through && solid_slot >= 0 && solid_slot < THRU_COUNT ? THRU_FIRST + solid_slot : solid_slot; }
 
