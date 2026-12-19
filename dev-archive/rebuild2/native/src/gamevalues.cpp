@@ -23,7 +23,7 @@ namespace vr8::gamevalues {
 namespace {
 
 constexpr const char* HOST = "Visceral RE8";
-constexpr int FILE_MAX = 16;                 // no tuning file has more numbers than this (holsters.txt: 16)
+constexpr int FILE_MAX = 18;                 // no tuning file has more numbers than this (fingerwall.txt: 18 since 2026-12-19)
 constexpr float CM = 0.01f;                  // a file number in cm, handed out in metres
 constexpr float PLAIN = 1.0f;                // a file number handed out as it is
 constexpr float MM = 0.001f;                 // a file number in mm, handed out in metres (fingerwall.txt)
@@ -55,7 +55,7 @@ constexpr File finger_file() {
 }
 const File FINGER_FILE = finger_file();
 static_assert(FS::COUNT <= FILE_MAX, "fingerwall.txt has more numbers than FILE_MAX");
-static_assert(FS::COUNT == 16, "VALUES below lists fingerwall.txt's numbers one by one: add a FINGER_VALUE for a new one");
+static_assert(FS::COUNT == 18, "VALUES below lists fingerwall.txt's numbers one by one: add a FINGER_VALUE for a new one");
 constexpr float finger_scale(int i) { return FS::TABLE[i].unit == FS::Unit::MM ? MM : FS::TABLE[i].unit == FS::Unit::CM ? CM : PLAIN; }
 
 // One registered value: number `index` of `file`, times `scale`, kept inside lo..hi (the file's own units: the same
@@ -95,6 +95,7 @@ Value VALUES[] = {
 #define FINGER_VALUE(i) {FS::TABLE[i].bridge_name, &FINGER_FILE, i, finger_scale(i), FS::TABLE[i].lo, FS::TABLE[i].hi, FS::TABLE[i].help}
     FINGER_VALUE(0), FINGER_VALUE(1), FINGER_VALUE(2), FINGER_VALUE(3), FINGER_VALUE(4), FINGER_VALUE(5), FINGER_VALUE(6), FINGER_VALUE(7),
     FINGER_VALUE(8), FINGER_VALUE(9), FINGER_VALUE(10), FINGER_VALUE(11), FINGER_VALUE(12), FINGER_VALUE(13), FINGER_VALUE(14), FINGER_VALUE(15),
+    FINGER_VALUE(16), FINGER_VALUE(17),   // 2026-12-19 (RE8-199): fingers meet the gun, the gun's air
 #undef FINGER_VALUE
     {"collide.palm", &WALL, 3, CM, 0.0f, 15.0f, "the palm from the wrist: how far the hand sphere's middle sits past the wrist [m 0..0.15] [kept]"},
 };

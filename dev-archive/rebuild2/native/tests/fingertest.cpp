@@ -134,6 +134,33 @@ int main() {
         check(near(gg.gap[1], 0.03f - 0.010f - 0.009f) && gg.with[1] == 1, "a gun shape is measured, numbered in its own list");
         check(measure_tubes(left, gunlist, 0).with[1] == -1, "no gun shapes: nothing measured");
         check(measure_tubes(left, gunlist, 2).gap[1] < 0.02f && measure_tubes(left, gunlist, 1).gap[1] > 2.0f, "only the first n are read");
+        // RE8-199: a gun shape keeps only its own air, even when the finger's own is larger
+        Tube metal = gunlist[1];
+        metal.air = 0.0005f; metal.sole_air = true;
+        Arm fat = left;
+        for (Tube& t : fat.shape) t.air = 0.004f;
+        check(near(measure_tubes(fat, &metal, 1).air[1], 0.0005f), "the gun's own air alone counts (the finger rests on the metal)");
+        metal.sole_air = false;
+        check(near(measure_tubes(fat, &metal, 1).air[1], 0.004f), "without it the larger air counts, as before");
+    }
+    // RE8-199: WRAP: a finger with air closes toward the gun, a little a frame; inside or already on it, it holds
+    {
+        const BendRule wr{0.35f, 3.0f, 0.5f, 0.25f, 2.0f, 1.25f, 0.015f, 0.25f};
+        const float b1 = wrap_next(0.0f, 6.0f, 0.06f, 1.0f, 50.0f, wr);
+        check(b1 > 0.0f && b1 <= 3.0f, "air of 6 mm, more bend goes toward the gun: it bends in, at most 3 degrees a frame");
+        check(wrap_next(0.0f, 6.0f, 0.06f, -1.0f, 50.0f, wr) < 0.0f, "less bend goes toward it: it opens toward it");
+        check(wrap_next(5.0f, 0.7f, 0.06f, 1.0f, 50.0f, wr) == 5.0f, "on the metal (within its air and the tolerance): it holds");
+        check(wrap_next(5.0f, -1.0f, 0.06f, 1.0f, 50.0f, wr) == 5.0f, "inside: wrap leaves it to the push out");
+        check(wrap_next(5.0f, 6.0f, 0.06f, 0.1f, 50.0f, wr) == 5.0f, "the gun beside the finger's swing: it holds");
+        float b = 0.0f;
+        for (int i = 0; i < 200; ++i) {   // a finger closing on a surface 6 mm away: the gap shrinks as it bends; it settles on its air
+            const float gap = 6.0f - b * (0.06f * 1.25f * 1000.0f * 3.14159265f / 180.0f);
+            b = wrap_next(b, gap, 0.06f, 1.0f, 50.0f, wr);
+        }
+        const float final_gap = 6.0f - b * (0.06f * 1.25f * 1000.0f * 3.14159265f / 180.0f);
+        check(final_gap > 0.0f && final_gap < 0.5f + WRAP_TOL_MM + 0.05f, "it settles ON the metal: never inside, within its air and the tolerance");
+        const Knuckle k{{0, 0, 0}, {0, 0, 1}};
+        check(toward_of(k, {0.05f, 0, 0}, {0, -1, 0}).along > 0.9f && toward_of(k, {0.05f, 0, 0}, {0, 1, 0}).along < -0.9f, "the bend moves the point up: a gun above = +1, below = -1");
     }
     return fails == 0 ? 0 : 1;
 }

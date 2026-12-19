@@ -169,7 +169,7 @@ bool frame_of(const gun::Now& g, const std::string& on, Vec3& p, Quat& q) {
 }
 } // namespace
 
-void after_flush() {
+void place() {
     g_n = 0;
     g_sel_ok = false;
     g_have_gaps = false;
@@ -199,6 +199,11 @@ void after_flush() {
         if (i == g_sel) { g_sel_ok = true; g_sel_at = c; g_sel_q = q; }
         ++g_n;
     }
+}
+
+void after_flush() {
+    g_have_gaps = false;
+    if (switches::off("gunshapes")) return;
     const Arm* arm = fingerwall::arms();
     if (arm == nullptr || g_n == 0) return;
     for (int s = 0; s < 2; ++s) g_gaps[s] = measure_tubes(arm[s], g_tube, g_n);

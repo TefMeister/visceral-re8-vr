@@ -31,7 +31,8 @@ namespace vr8::gunshapes {
 
 constexpr int MAX = 64;   // shapes a gun (pool.h GUN_COUNT)
 
-void after_flush();         // after fingerwall::after_flush()
+void place();               // after the joint writer's flush, BEFORE fingerwall::after_flush(): the shapes placed and drawn
+void after_flush();         // after fingerwall::after_flush(): every finger measured to them (for the app)
 std::string state_json();   // for evp_state.json: ,"gunshapes":{...}
 // this frame's shapes of the gun in hand, in the world (for RE8-199 / RE8-203); the count
 int tubes(const fingermath::Tube*& out);

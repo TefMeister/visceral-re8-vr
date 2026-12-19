@@ -25,7 +25,8 @@ inline V operator*(V a, float k) { return {a.x * k, a.y * k, a.z * k}; }
 inline float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float len(V a) { return std::sqrt(dot(a, a)); }
 
-struct Tube { V a, b; float r; float air = 0.0f; };   // air: the gap this shape keeps (2026-12-17, Tefa's question 13)
+struct Tube { V a, b; float r; float air = 0.0f; bool sole_air = false; };   // air: the gap this shape keeps (2026-12-17, Tefa's question 13);
+// sole_air (2026-12-19, RE8-199): this shape's air alone counts where a finger meets it (the gun: the finger rests ON the metal)
 
 constexpr int FINGERS = 5, BONES = 3;            // index, middle, ring, little, thumb; knuckle, middle, tip bone
 constexpr int SHAPES = FINGERS * BONES + 2;      // + the palm (15) + the forearm (16)
@@ -113,7 +114,7 @@ inline Gaps measure(const Arm& me, const Arm& other) {
                 if (g >= out.gap[f]) continue;
                 out.gap[f] = g;
                 out.with[f] = o;
-                out.air[f] = std::fmax(me.shape[f * BONES + b].air, shape_at(other, o).air);
+                out.air[f] = shape_at(other, o).sole_air ? shape_at(other, o).air : std::fmax(me.shape[f * BONES + b].air, shape_at(other, o).air);
                 out.at[f] = pm;
                 const V n = pm - po;
                 const float l = len(n);
@@ -138,7 +139,7 @@ inline Gaps measure_tubes(const Arm& me, const Tube* list, int n) {
                 if (g >= out.gap[f]) continue;
                 out.gap[f] = g;
                 out.with[f] = o;
-                out.air[f] = std::fmax(me.shape[f * BONES + b].air, list[o].air);
+                out.air[f] = list[o].sole_air ? list[o].air : std::fmax(me.shape[f * BONES + b].air, list[o].air);
                 out.at[f] = pm;
                 const V d = pm - po;
                 const float l = len(d);
@@ -202,6 +203,33 @@ inline float bend_next(float bend, float gap_mm, float lever_m, float along, flo
         bend += bend > 0.0f ? -back : back;
     }
     return bend > max_deg ? max_deg : bend < -max_deg ? -max_deg : bend;
+}
+
+// ---- WRAP (2026-12-19, RE8-199, Tefa: "Ethan's hand is always touching the weapon with all the available 3 fingers of his
+// left hand, but not clipping through") ----
+// While the left hand holds a part of the gun (or a magazine), a finger with AIR between it and the gun closes onto it:
+// toward = +1 when more bend carries the finger's nearest point toward the gun, -1 when less bend does. The step is the
+// same share of what would close the gap as the push out takes of an overlap, so the finger settles ON the metal (its
+// air) in a few frames and never jumps. Inside the gun the ordinary push out (bend_next) answers, so the two meet at the
+// surface. Within WRAP_TOL_MM of its air a finger holds still: no hunting back and forth.
+constexpr float WRAP_TOL_MM = 0.4f;
+inline float wrap_next(float bend, float gap_mm, float lever_m, float toward, float max_deg, const BendRule& r) {
+    const float want = gap_mm - r.air_mm;
+    if (gap_mm < 0.0f || want <= WRAP_TOL_MM) return bend;
+    if (lever_m < r.lever_min_m || std::fabs(toward) <= r.across) return bend;   // at the knuckle, or the gun is beside the finger's swing
+    const float mm_per_deg = lever_m * r.lever_k * 1000.0f * 3.14159265f / 180.0f;
+    const float sure = (std::fabs(toward) - r.across) / (1.0f - r.across);
+    const float step = std::fmin(r.step_max, want / mm_per_deg * r.take) * sure;
+    bend += toward > 0.0f ? step : -step;
+    return bend > max_deg ? max_deg : bend < -max_deg ? -max_deg : bend;
+}
+// which way the finger's bend carries its point `at` relative to a shape whose way out (from the shape to the finger) is
+// `out`: +1 = more bend goes toward the shape. lever: how far `at` moves for a radian of bend
+inline Turn toward_of(const Knuckle& k, V at, V out) {
+    const V move = cross(k.axis, at - k.at);
+    const float l = len(move), ol = len(out);
+    if (l < 1e-6f || ol < 1e-6f) return {0.0f, l};
+    return {-dot(move * (1.0f / l), out * (1.0f / ol)), l};
 }
 
 } // namespace vr8::fingermath

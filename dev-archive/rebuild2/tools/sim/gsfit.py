@@ -15,22 +15,54 @@ import json, os, sys
 DATA = r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8"
 GUN = "ri3046_Inventory"
 
-# the slide joint sits at y 47.4, z 58.6 of the gun: slide rows are given in the slide's own frame (the same axes)
+# FITTED 2026-12-19 from gsprobe.py's 143 surface samples (scratch lemi-surface.json; numbers in the note of the day).
+# The slide's rows are in the slide's own frame (the gun's axes, its origin at the gun's 0, 47.4, 58.6), so they ride the
+# slide when it is racked. The slide: 22 mm wide (x -11..11), its top 17 mm above the slide joint with ~7 mm round top
+# edges, its bottom about -12; from the gun's z -22 (behind the hammer) to 132 (the muzzle): slide z -80.6..73.4.
+SZ, SL = -3.6, 154.0          # the slide's middle along z and its whole length, slide frame
+def slide_row(name, x, y, r):
+    return (name, "Slide", x, y, SZ, SL - 2 * r, r, 0, 0)
 LEMI = [
-    # name                  joint    x      y      z      len    r     yaw  pitch
-    ("slide top left",     "Slide",  6.0,  14.0,  -4.0, 120.0,  7.0,  0,   0),
-    ("slide top right",    "Slide", -6.0,  14.0,  -4.0, 120.0,  7.0,  0,   0),
-    ("slide low left",     "Slide",  6.0,  -2.0,  -4.0, 120.0,  7.0,  0,   0),
-    ("slide low right",    "Slide", -6.0,  -2.0,  -4.0, 120.0,  7.0,  0,   0),
-    ("frame left",         "",       6.0,  30.0,  45.0,  90.0,  7.0,  0,   0),
-    ("frame right",        "",      -6.0,  30.0,  45.0,  90.0,  7.0,  0,   0),
-    ("trigger guard",      "",       0.0,   8.0,  60.0,  35.0,  5.0,  0,   0),
-    ("guard front",        "",       0.0,  18.0,  80.0,  20.0,  5.0,  0,  90),
-    ("grip front left",    "Magazine",  6.0, -25.0,  18.0, 70.0, 9.0,  0,  90),
-    ("grip front right",   "Magazine", -6.0, -25.0,  18.0, 70.0, 9.0,  0,  90),
-    ("grip back left",     "Magazine",  6.0, -25.0,  -8.0, 70.0, 9.0,  0,  90),
-    ("grip back right",    "Magazine", -6.0, -25.0,  -8.0, 70.0, 9.0,  0,  90),
+    slide_row("slide top edge left", 4.0, 10.0, 7.0),
+    slide_row("slide top edge right", -4.0, 10.0, 7.0),
+    slide_row("slide top middle", 0.0, 10.5, 6.5),
+    ("slide rear sight", "Slide", 0.0, 16.1, -66.0, 10.0, 4.0, 90, 0),
+] + [slide_row("slide %s side %d" % (side, i + 1), sx, y, 6.0) for side, sx in (("left", 5.0), ("right", -5.0)) for i, y in enumerate((6.0, 2.0, -2.0, -6.0))] + [
+    # the frame under the slide, the gun's own frame ("" = the gun itself)
+    ("dust cover left",      "",  4.0, 31.0, 103.0, 30.0, 6.0, 0, 0),
+    ("dust cover right",     "", -4.0, 31.0, 103.0, 30.0, 6.0, 0, 0),
+    ("frame left",           "",  6.7, 30.0,  60.0, 50.0, 6.0, 0, 0),
+    ("frame right",          "", -6.7, 30.0,  60.0, 50.0, 6.0, 0, 0),
+    ("frame top of grip left",  "",  8.5, 28.0,  0.0, 40.0, 6.3, 0, 0),
+    ("frame top of grip right", "", -8.5, 28.0,  0.0, 40.0, 6.3, 0, 0),
+    ("frame back left",      "",  8.5, 18.0,  2.0, 30.0, 6.3, 0, 0),
+    ("frame back right",     "", -8.5, 18.0,  2.0, 30.0, 6.3, 0, 0),
+    # the trigger guard: its bottom bar (outer edge y -5 at z 35..80) and its front, rising to the frame
+    ("trigger guard bottom", "",  0.0, -2.2,  55.0, 34.0, 4.0, 0, 0),
+    ("trigger guard back corner", "", 0.0, -5.0, 38.0, 0.0, 5.0, 0, 0),
+    ("trigger guard front",  "",  0.0, 12.5,  81.0, 27.7, 4.0, 0, 77.5),
 ]
+# the grip: measured in the MAGAZINE's frame (tilted 17.95 deg about x at the gun's 0, 6.4, 9.1) but it is the gun's,
+# so it is written on the gun itself (a pulled magazine must not take the grip with it). 31 mm wide above, 26 below,
+# its front 22.6, its back -30 (mag frame z), down to about -71 (the heel lower)
+MAG_AT, MAG_DEG = (0.0, 6.4, 9.1), 17.95
+GRIP = []
+for part, (y0, y1, hx) in (("upper", (-5.0, -38.0, 5.5)), ("lower", (-38.0, -63.0, 3.0))):
+    back = -18.5 if part == "upper" else -21.0          # the back strap: -28.5 above, -31 below (measured -27.7 .. -32.6)
+    for z in (12.6, 4.5, -3.5, -11.5, back):
+        lo = y1
+        for x in (hx, -hx):
+            GRIP.append(("grip %s z%.0f %s" % (part, z, "left" if x > 0 else "right"), x, (y0 + lo) / 2, z, y0 - lo, 10.0))
+    for z in (12.6, back):
+        GRIP.append(("grip %s z%.0f middle" % (part, z), 0.0, (y0 + y1) / 2, z, y0 - y1, 10.0))
+
+def mag_to_gun(x, y, z):
+    import math
+    c, s = math.cos(math.radians(MAG_DEG)), math.sin(math.radians(MAG_DEG))
+    return (MAG_AT[0] + x, MAG_AT[1] + y * c - z * s, MAG_AT[2] + y * s + z * c)
+for name, x, y, z, ln, r in GRIP:
+    gx, gy, gz = mag_to_gun(x, y, z)
+    LEMI.append((name, "", gx, gy, gz, ln, r, 0, 90.0 - MAG_DEG))
 
 def rows(only=None, grow=0.0):
     out = []

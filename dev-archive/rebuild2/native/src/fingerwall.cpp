@@ -4,6 +4,9 @@
 #include "base.h"
 #include "fingermath.h"
 #include "fingersettings.h"
+#include "gunshapes.h"
+#include "leftgrip.h"
+#include "reload.h"
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "paths.h"
@@ -44,6 +47,11 @@ constexpr BendRule BEND{0.35f, 3.0f, 2.0f, 0.25f, 2.0f, 1.25f, 0.015f, 0.25f};
 // (BEND_MAX, 50 degrees a finger and 12 the thumb, is fingerwall.txt's now: bend_max())
 constexpr float BEND_SHARE[BONES] = {1.0f, 0.8f, 0.6f};
 constexpr float BEND_ASK_MIN = 0.2f;       // under this the finger is left alone
+// RE8-199: a left finger further than this from the gun does not close onto it (it is not on the gun at all)
+constexpr float WRAP_REACH_M = 0.04f;
+bool g_wrap = false;                  // RE8-199: the left hand holds a gun part or a magazine this frame
+Gaps g_gun_gaps{};                    // the left fingers to the gun's shapes alone (the way to close)
+float g_toward[FINGERS]{};
 
 const wchar_t* const FINGER_JOINTS[2][FINGERS][BONES] = {
     {{L"L_IndexF1", L"L_IndexF2", L"L_IndexF3"}, {L"L_MiddleF1", L"L_MiddleF2", L"L_MiddleF3"}, {L"L_RingF1", L"L_RingF2", L"L_RingF3"},
@@ -357,6 +365,23 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     }
     g_along[s][f] = along;
     g_lever[s][f] = lever;
+    // 2026-12-19 (RE8-199): WRAP. The left hand holds the gun or a magazine: a finger with air between it and the gun closes
+    // onto it (fingermath.h wrap_next) instead of running back to the pose; inside anything, the push out below answers
+    if (s == 0 && g_wrap && g.gap[f] >= 0.0f && g_gun_gaps.with[f] >= 0 && g_gun_gaps.gap[f] < WRAP_REACH_M) {
+        const float gm = g_gun_gaps.gap[f] * 1000.0f;
+        float tw = 0.0f, tl = 0.0f;
+        V knuckle{};
+        Quat kq{};
+        if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
+            const Vec3 axis = rotate(kq, Vec3{0, 0, 1});
+            const Turn t = toward_of(Knuckle{knuckle, V{axis.x, axis.y, axis.z}}, g_gun_gaps.at[f], g_gun_gaps.normal[f]);
+            tw = t.along; tl = t.lever_m;
+        }
+        g_toward[f] = tw;
+        bend = wrap_next(bend, gm, tl, tw, bend_max(f), rule(g_gun_gaps.air[f]));
+        return;
+    }
+    if (s == 0) g_toward[f] = 0.0f;
     bend = bend_next(bend, g.gap[f] * 1000.0f, lever, along, bend_max(f), rule(g.air[f]));
 }
 
@@ -386,7 +411,9 @@ void trace() {
 }
 } // namespace
 
-namespace { Arm g_arm[2]; bool g_arm_ok = false; }
+namespace {
+Arm g_arm[2]; bool g_arm_ok = false; int g_gun_shapes = 0;
+}
 const Arm* arms() { return g_arm_ok ? g_arm : nullptr; }
 
 void after_flush() {
@@ -410,13 +437,38 @@ void after_flush() {
         for (auto& side : g_bend) for (float& b : side) b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
         return;
     }
-    g_gaps[0] = measure(arm[0], arm[1]);
+    // 2026-12-19 (RE8-199): what the LEFT hand's fingers meet is the right arm AND the gun in it: the gun's shapes ride
+    // on as more added shapes of the right arm, each keeping only the gun's own air (the finger rests on the metal)
+    static Arm other_l;
+    other_l = arm[1];
+    g_gun_shapes = 0;
+    if (g_set[S::GUN_FINGERS] > 0.5f && !switches::off("gunshapes")) {
+        const Tube* gt = nullptr;
+        const int n = gunshapes::tubes(gt);
+        for (int i = 0; i < n && other_l.extras < EXTRA_MAX; ++i) {
+            Tube t = gt[i];
+            t.air = g_set[S::GUN_AIR_MM] * 0.001f;
+            t.sole_air = true;
+            other_l.extra[other_l.extras++] = t;
+            ++g_gun_shapes;
+        }
+    }
+    // RE8-199: WRAP while the left hand holds a part of the gun (LG on a zone) or a magazine
+    g_wrap = g_gun_shapes > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f);
+    if (g_wrap) {
+        const Tube* gt = nullptr;
+        const int n = gunshapes::tubes(gt);
+        static Tube gl[gunshapes::MAX];
+        for (int i = 0; i < n && i < gunshapes::MAX; ++i) { gl[i] = gt[i]; gl[i].air = g_set[S::GUN_AIR_MM] * 0.001f; gl[i].sole_air = true; }
+        g_gun_gaps = measure_tubes(arm[0], gl, n < gunshapes::MAX ? n : gunshapes::MAX);
+    }
+    g_gaps[0] = measure(arm[0], other_l);
     g_gaps[1] = measure(arm[1], arm[0]);
     g_have = true;
     for (int s = 0; s < 2; ++s) for (int f = 0; f < FINGERS; ++f) g_gone[s][f] = arm[s].gone[f];
     if (!switches::off("fingerbend"))
         for (int s = 0; s < 2; ++s)
-            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], arm[1 - s]);
+            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], s == 0 ? other_l : arm[0]);
     trace();
     const float now = now_s();
     for (int s = 0; s < 2; ++s)
@@ -425,7 +477,8 @@ void after_flush() {
             if (in && !g_inside[s][f] && now - g_said_at[s][f] > SAY_AGAIN_S && g_lines++ < MAX_LINES) {
                 g_said_at[s][f] = now;
                 LOGI("%s fingerwall: the %s %s is %.1f mm inside the other arm's %s", TAG, s == 0 ? "left" : "right", FINGER_WORD[f],
-                     -g_gaps[s].gap[f] * 1000.0f, g_gaps[s].with[f] < SHAPES ? SHAPE_WORD[g_gaps[s].with[f]] : "added zone sphere");
+                     -g_gaps[s].gap[f] * 1000.0f, g_gaps[s].with[f] < SHAPES ? SHAPE_WORD[g_gaps[s].with[f]] :
+                     (s == 0 && g_gaps[s].with[f] >= SHAPES + arm[1].extras) ? "gun shape" : "added zone sphere");
             }
             g_inside[s][f] = in;
         }
@@ -445,7 +498,15 @@ std::string handzones_json() {
 }
 } // namespace
 
-std::string state_json() { return state_fingers() + handzones_json(); }
+std::string state_json() {
+    // RE8-199: whether the left hand wraps onto the gun now, each left finger's gap to the gun alone and its way toward it
+    char t[300];
+    Gaps g = g_gun_gaps;
+    for (int f = 0; f < FINGERS; ++f) if (!g_wrap || g.with[f] < 0) g.gap[f] = 0.999f;
+    std::snprintf(t, sizeof t, ",\"wrap\":{\"on\":%s,\"gun_mm\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"toward\":[%.2f,%.2f,%.2f,%.2f,%.2f]}", g_wrap ? "true" : "false",
+                  g.gap[0] * 1000, g.gap[1] * 1000, g.gap[2] * 1000, g.gap[3] * 1000, g.gap[4] * 1000, g_toward[0], g_toward[1], g_toward[2], g_toward[3], g_toward[4]);
+    return state_fingers() + handzones_json() + t;
+}
 
 std::string state_fingers() {
     char text[760];

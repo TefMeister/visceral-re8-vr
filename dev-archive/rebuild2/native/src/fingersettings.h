@@ -26,6 +26,7 @@ enum Index : int {
     KNUCKLE_AIR_MM, MIDDLE_AIR_MM, TIP_AIR_MM, THUMB_AIR_MM, PALM_AIR_MM, FOREARM_AIR_MM,   // each kind's own air, same order
     REACH_CM,
     SHOW,                                                                      // 1 = the finger shapes are drawn
+    GUN_FINGERS, GUN_AIR_MM,                                                   // 2026-12-19 (RE8-199): the left fingers meet the gun's shapes
     COUNT
 };
 constexpr int KINDS = 6;   // the radii and the airs share this order: knuckle, middle, tip, thumb, palm, forearm
@@ -60,6 +61,11 @@ constexpr Setting TABLE[COUNT] = {
     {"collide.reach", 100.0f, 30.0f, 150.0f, Unit::CM, "finger reach: hands further apart than this are not checked, metres [m 0.3..1.5] [kept]"},
     // 2026-12-17 (b260): the finger shapes' own show switch, apart from the hand wall's grey balls (which hide them)
     {"collide.show_fingers", 0.0f, 0.0f, 1.0f, Unit::PLAIN, "show the finger shapes: 1 = every finger bone, the palm and the forearm are drawn as pink balls over the skin [switch] [kept]"},
+    // 2026-12-19 (RE8-199, Tefa: "the hand is always touching the weapon ... but not clipping through"): the LEFT hand's
+    // fingers meet the gun's own collision shapes (gunshapes.json) as they meet the other hand; the air against the gun
+    // is its own (the finger rests on the metal), not the finger's
+    {"collide.gun_fingers", 1.0f, 0.0f, 1.0f, Unit::PLAIN, "fingers meet the gun: 1 = the left hand's fingers stop on the gun's collision shapes [switch] [kept]"},
+    {"collide.air_gun", 0.5f, 0.0f, 10.0f, Unit::MM, "gun air: the gap a finger keeps from the gun's shapes [m 0..0.01] [kept]"},
 };
 
 } // namespace vr8::fingersettings
