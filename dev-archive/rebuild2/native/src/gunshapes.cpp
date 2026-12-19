@@ -62,6 +62,10 @@ Vec3 g_sel_at{};
 Quat g_sel_q{0, 0, 0, 1};
 Gaps g_gaps[2]{};
 bool g_have_gaps = false;
+// RE8-200 (2026-12-19): the left hand as drawn, in the GUN's own frame (mm): the wrist, then each finger's knuckle, middle
+// joint, last joint and tip (index, middle, ring, little, thumb), for placing the hand on the gun by numbers
+float g_lh[3 + FINGERS * 4 * 3]{};
+bool g_lh_ok = false;
 bool g_inside[2][FINGERS]{};
 float g_said_at[2][FINGERS]{};
 int g_lines = 0;
@@ -208,6 +212,20 @@ void after_flush() {
     if (arm == nullptr || g_n == 0) return;
     for (int s = 0; s < 2; ++s) g_gaps[s] = measure_tubes(arm[s], g_tube, g_n);
     g_have_gaps = true;
+    Vec3 gp{};
+    Quat gq{};
+    g_lh_ok = frame_of(gun::now(), "", gp, gq);
+    if (g_lh_ok) {
+        const Quat inv = conjugate(gq);
+        auto put = [&](int at, V w) { const Vec3 l = rotate(inv, Vec3{w.x - gp.x, w.y - gp.y, w.z - gp.z}); g_lh[at] = l.x * 1000; g_lh[at + 1] = l.y * 1000; g_lh[at + 2] = l.z * 1000; };
+        put(0, arm[0].shape[PALM].a);
+        for (int f = 0; f < FINGERS; ++f) {
+            put(3 + f * 12, arm[0].shape[f * BONES].a);
+            put(3 + f * 12 + 3, arm[0].shape[f * BONES].b);
+            put(3 + f * 12 + 6, arm[0].shape[f * BONES + 1].b);
+            put(3 + f * 12 + 9, arm[0].shape[f * BONES + 2].b);
+        }
+    }
     const float now = now_s();
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
@@ -238,6 +256,11 @@ std::string state_json() {
                       l.gap[0] * 1000, l.gap[1] * 1000, l.gap[2] * 1000, l.gap[3] * 1000, l.gap[4] * 1000, l.with[0], l.with[1], l.with[2], l.with[3], l.with[4],
                       r.gap[0] * 1000, r.gap[1] * 1000, r.gap[2] * 1000, r.gap[3] * 1000, r.gap[4] * 1000, r.with[0], r.with[1], r.with[2], r.with[3], r.with[4]);
         o += t;
+    }
+    if (g_lh_ok) {
+        o += ",\"lh_gun\":[";
+        for (int i = 0; i < 3 + FINGERS * 12; ++i) { std::snprintf(t, sizeof t, i ? ",%.1f" : "%.1f", g_lh[i]); o += t; }
+        o += "]";
     }
     return o + "}";
 }

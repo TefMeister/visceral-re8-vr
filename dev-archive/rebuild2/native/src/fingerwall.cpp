@@ -6,6 +6,7 @@
 #include "fingersettings.h"
 #include "gunshapes.h"
 #include "leftgrip.h"
+#include "puppet.h"
 #include "reload.h"
 #include "json_mini.h"
 #include "jointwriter.h"
@@ -52,6 +53,21 @@ constexpr float WRAP_REACH_M = 0.04f;
 bool g_wrap = false;                  // RE8-199: the left hand holds a gun part or a magazine this frame
 Gaps g_gun_gaps{};                    // the left fingers to the gun's shapes alone (the way to close)
 float g_toward[FINGERS]{};
+// RE8-201 (Tefa 2026-12-19: "fingers open quickly but smoothly when letting go of the slide"): when the left hand stops
+// holding, each left finger's bend goes back to its pose over RELEASE_S on an ease (fast at first, settling softly),
+// instead of the even 2 degrees a frame the other bends run back by
+constexpr float RELEASE_S = 0.25f;
+bool g_wrap_was = false;
+float g_release_at = -100.0f;
+float g_release_from[FINGERS]{};
+// true = the finger is in its release and `bend` was set for this frame
+bool release_bend(int f, float& bend) {
+    const float t = (now_s() - g_release_at) / RELEASE_S;
+    if (t < 0.0f || t >= 1.0f) return false;
+    const float k = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);   // ease out: quick at the start, soft at the end
+    bend = g_release_from[f] * (1.0f - k);
+    return true;
+}
 
 const wchar_t* const FINGER_JOINTS[2][FINGERS][BONES] = {
     {{L"L_IndexF1", L"L_IndexF2", L"L_IndexF3"}, {L"L_MiddleF1", L"L_MiddleF2", L"L_MiddleF3"}, {L"L_RingF1", L"L_RingF2", L"L_RingF3"},
@@ -367,7 +383,9 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     g_lever[s][f] = lever;
     // 2026-12-19 (RE8-199): WRAP. The left hand holds the gun or a magazine: a finger with air between it and the gun closes
     // onto it (fingermath.h wrap_next) instead of running back to the pose; inside anything, the push out below answers
-    if (s == 0 && g_wrap && g.gap[f] >= 0.0f && g_gun_gaps.with[f] >= 0 && g_gun_gaps.gap[f] < WRAP_REACH_M) {
+    // The finger's outer two bones decide here (g_gun_gaps): its knuckle bone resting on the gun is the palm on the metal,
+    // not a finger inside it. Outer bones inside the gun: pushed out the way that leaves it; air: closed onto it.
+    if (s == 0 && g_wrap && g_gun_gaps.with[f] >= 0 && g_gun_gaps.gap[f] < WRAP_REACH_M) {
         const float gm = g_gun_gaps.gap[f] * 1000.0f;
         float tw = 0.0f, tl = 0.0f;
         V knuckle{};
@@ -378,10 +396,12 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
             tw = t.along; tl = t.lever_m;
         }
         g_toward[f] = tw;
-        bend = wrap_next(bend, gm, tl, tw, bend_max(f), rule(g_gun_gaps.air[f]));
+        bend = gm < 0.0f ? bend_next(bend, gm, tl, -tw, bend_max(f), rule(g_gun_gaps.air[f]))
+                         : wrap_next(bend, gm, tl, tw, bend_max(f), rule(g_gun_gaps.air[f]));
         return;
     }
     if (s == 0) g_toward[f] = 0.0f;
+    if (s == 0 && g.gap[f] >= 0.0f && release_bend(f, bend)) return;
     bend = bend_next(bend, g.gap[f] * 1000.0f, lever, along, bend_max(f), rule(g.air[f]));
 }
 
@@ -432,11 +452,6 @@ void after_flush() {
     g_arm[0] = arm[0]; g_arm[1] = arm[1]; g_arm_ok = true;   // RE8-198: the gun's shapes measure these too
     if (g_set[S::SHOW] > 0.5f) draw(arm);
     if (g_set[S::SHOW] > 0.5f || g_hz_show) draw_added(arm);   // 2026-12-17 (RE8-164 stage 2): drawn whether or not the hands are near; its own switch (b260)
-    if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > reach_m()) {
-        for (auto& side : g_inside) for (bool& in : side) in = false;
-        for (auto& side : g_bend) for (float& b : side) b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
-        return;
-    }
     // 2026-12-19 (RE8-199): what the LEFT hand's fingers meet is the right arm AND the gun in it: the gun's shapes ride
     // on as more added shapes of the right arm, each keeping only the gun's own air (the finger rests on the metal)
     static Arm other_l;
@@ -454,13 +469,28 @@ void after_flush() {
         }
     }
     // RE8-199: WRAP while the left hand holds a part of the gun (LG on a zone) or a magazine
-    g_wrap = g_gun_shapes > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f);
+    // (also while the app holds its puppet hand's LG: a hold being tuned closes the fingers; letting go of it releases them)
+    g_wrap = g_gun_shapes > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f || (puppet::on() && puppet::lg()));
     if (g_wrap) {
         const Tube* gt = nullptr;
         const int n = gunshapes::tubes(gt);
         static Tube gl[gunshapes::MAX];
         for (int i = 0; i < n && i < gunshapes::MAX; ++i) { gl[i] = gt[i]; gl[i].air = g_set[S::GUN_AIR_MM] * 0.001f; gl[i].sole_air = true; }
-        g_gun_gaps = measure_tubes(arm[0], gl, n < gunshapes::MAX ? n : gunshapes::MAX);
+        g_gun_gaps = measure_tubes(arm[0], gl, n < gunshapes::MAX ? n : gunshapes::MAX, 1);   // the outer two bones: they close onto it
+    }
+    if (g_wrap_was && !g_wrap) { g_release_at = now_s(); for (int f = 0; f < FINGERS; ++f) g_release_from[f] = g_bend[0][f]; }
+    if (g_wrap) g_release_at = -100.0f;
+    g_wrap_was = g_wrap;
+    // (the hands-apart check comes after the wrap decision since 2026-12-19, so a let-go far from the gun is seen too)
+    if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > reach_m()) {
+        for (auto& side : g_inside) for (bool& in : side) in = false;
+        for (int sd = 0; sd < 2; ++sd)
+            for (int f = 0; f < FINGERS; ++f) {
+                float& b = g_bend[sd][f];
+                if (sd == 0 && release_bend(f, b)) continue;   // RE8-201: a let-go left hand eases open
+                b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
+            }
+        return;
     }
     g_gaps[0] = measure(arm[0], other_l);
     g_gaps[1] = measure(arm[1], arm[0]);

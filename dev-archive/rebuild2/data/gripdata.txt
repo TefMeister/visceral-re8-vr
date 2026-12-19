@@ -13,4 +13,6 @@
 # the slide = b178 hand_holds.json "ri3046_Inventory:slide:v2" and ":slide-from-left:v2"; the magazine has none yet
 hold ri3046_Inventory grip       -0.00132 -0.05783 -0.02048  0.130053  0.144182 -0.965801  0.171833
 hold ri3046_Inventory slide      -0.02046 -0.14456  0.12618  0.130034  0.144213 -0.965826  0.171680
-hold ri3046_Inventory slide-left -0.08939 -0.17590  0.13826  0.103175  0.413061  0.890219  0.162004
+# 2026-12-19 (RE8-200): the overhand rack hold, placed by numbers (tools/sim/placer.py: palm over the slide's left top edge,
+# index and middle hooked over the top onto its right side, thumb on the left), learned in play; was: hold ri3046_Inventory slide-left -0.08939 -0.17590  0.13826  0.103175  0.413061  0.890219  0.162004
+hold ri3046_Inventory slide-left -0.06302 -0.13146 0.12955 0.209183 0.590930 0.595420 0.502513

@@ -133,6 +133,7 @@ int main() {
         const Gaps gg = measure_tubes(left, gunlist, 2);
         check(near(gg.gap[1], 0.03f - 0.010f - 0.009f) && gg.with[1] == 1, "a gun shape is measured, numbered in its own list");
         check(measure_tubes(left, gunlist, 0).with[1] == -1, "no gun shapes: nothing measured");
+        check(measure_tubes(left, gunlist, 2, 1).gap[1] >= gg.gap[1] - 1e-6f, "the outer bones alone are never nearer than the whole finger");
         check(measure_tubes(left, gunlist, 2).gap[1] < 0.02f && measure_tubes(left, gunlist, 1).gap[1] > 2.0f, "only the first n are read");
         // RE8-199: a gun shape keeps only its own air, even when the finger's own is larger
         Tube metal = gunlist[1];

@@ -1,0 +1,38 @@
+# 2026-12-19: the LEMI's own collision shapes, fingers that close onto the gun, the overhand rack, the eased let-go (b267-b272)
+
+Build PC, Opus, the OpenXR Simulator with the robot's hands, the Church save (LEMI). Tefa's ask of the day (one job for the
+EVP app, board rows RE8-198 to RE8-204): *"place the collision zones to follow fingers as accurately as possible and for
+slide rack, go through the hand placement frame after frame, rotating around the weapon to see that Ethan's hand is always
+touching the weapon with all the available 3 fingers of his left hand, but not clipping through, and moving slightly when
+he pulls the slide down, then the hand animation of letting go of the slide so fingers open quickly but smoothly"*. Tefa's
+answers before the start: frame checks by numbers with pictures where needed ("yes whatever you have to do and take as
+long as you need"), the sounds made new ("make new ones").
+
+## What was built
+
+| ID | What | Build | Where |
+| --- | --- | --- | --- |
+| RE8-198 | The gun's own collision shapes: tubes riding the gun's joints (Slide, Magazine, Body ... or the gun itself), per gun, `gunshapes.json`; drawn WITH depth (cyan), so a shape shows only where it stands out of the metal; every finger of both hands measured to them | b267 | native `gunshapes.cpp`; app `GunShapes.cs` (Collision tab: add, copy, other side, pick, the joint, size, length, x y z, turn, tilt, the mouse drag) |
+| RE8-198 | The LEMI's 47 shapes FITTED to its real surface: `gsprobe.py` pushed a 3 mm ball out along 143 lines through the gun (Ethan's hands hidden) and noted where cyan first showed; `gsfit.py` holds the table, `gscheck.py` measures it: mean 0.77 mm from 116 surface points, 102 within 1.5 mm | b267 | `tools/sim/gsprobe.py`, `gsfit.py`, `gscheck.py`, `lemi-surface-2026-12-19.json`; seed `data/gunshapes.json` (keep) |
+| RE8-199 | The LEFT fingers meet the gun's shapes; while the left hand holds a gun part or a magazine (or the app's puppet holds LG) each finger CLOSES onto the gun until its two outer bones touch (0.5 mm of air, `collide.air_gun`), and is pushed out if they go in. The knuckle bone resting on the gun counts as the palm on the metal | b268-b271 | `fingerwall.cpp`, `fingermath.h` (`wrap_next`, `toward_of`, `measure_tubes`), `collide.gun_fingers`, `collide.air_gun` |
+| RE8-200 | The overhand rack hold: palm over the slide's left top edge, index and middle hooked over the top onto its right side, thumb on the left; placed by numbers (`placer.py`), learned as the LEMI's `slide-left` hold; its finger pose `LEMI @ slide from the left.json` (DEGREES: F1 -5, F2 -45 / -38, F3 -35 / -28); the rack's keys lift the hand 3-4 mm and tip it back up to 6 degrees mid-pull | b269-b271 | `data/gripdata.txt`, the game's `tracks.json` (`3046` `rack-left`), the pose file |
+| RE8-201 | Letting go: each left finger eases back to its pose over 0.25 s (fast at first, settling softly) | b272 | `fingerwall.cpp` (`release_bend`) |
+
+## Proofs [verified-live 2026-12-19, simulator, robot, n=1 each]
+
+- The fit, six sides: `pictures-2026-12-19/re8-198-lemi-shapes-six-sides.jpg` (only thin cyan bands), before: `re8-198-first-guess-six-sides.jpg`, bare gun `re8-198-lemi-bare-six-sides.jpg`.
+- The rack, every third frame 0..60 (21 frames): index 0.0-1.2 mm, middle 0.7-1.4 mm, thumb 0.0-0.9 mm from the slide: touching on every frame, never inside. The slide went back 45 mm and the hand rode it.
+- Pictures at frames 0, 30, 60 from six sides each (scratch); the final hooked pose at frame 30: `pictures-2026-12-19/re8-200-rack-frame-30.jpg`.
+- The let-go at frame 60: index -20.5 -> -0.2 degrees, middle -16.1 -> -0.1, thumb 3.3 -> 0.0, in 0.19 s, in shrinking steps (5.6, 2.4, 2.4, 1.9 ... 0.2).
+
+## Things learned
+
+- The game's script view (Lua, `get_Position` on the player's joints) reads the hand BEFORE the mod moves it (52 cm off); the mod's own after-flush numbers are the truth (`gunshapes.lh_gun` in the state file, `lhand.py`).
+- Hand pose files are in DEGREES (a -0.6 "curl" is nothing).
+- `install.sh` writes `data/gripdata.txt` over the game's copy: a hold changed in the game folder alone is lost at the next install.
+- Ethan's hands are hidden for measuring by `set_DrawSelf(false)` on `pl1000HandR` / `pl1000HandL` (their mesh's DrawDefault does nothing); the player's own DrawSelf hides the gun too.
+
+## Not established
+
+- Anything worn. The other rack row (`part`, from the top) still has the old floating hold. Ethan's ring and little finger (lost) are skipped throughout.
+- RE8-202 (the magazine into the hand), RE8-203 (the magazine against the gun), RE8-204 (sounds) not started.

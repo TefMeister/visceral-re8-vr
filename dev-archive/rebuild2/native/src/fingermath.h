@@ -126,13 +126,15 @@ inline Gaps measure(const Arm& me, const Arm& other) {
 
 // 2026-12-19 (RE8-198): each finger of `me` against a plain list of shapes (the gun's own, gunshapes.cpp); `with` is the
 // list's index
-inline Gaps measure_tubes(const Arm& me, const Tube* list, int n) {
+// first_bone (RE8-199 wrap): 1 = only the finger's two outer bones count (the knuckle bone cannot be carried to the gun by
+// bending; the wrap closes the finger until its outer bones touch)
+inline Gaps measure_tubes(const Arm& me, const Tube* list, int n, int first_bone = 0) {
     Gaps out{};
     for (int f = 0; f < FINGERS; ++f) {
         out.gap[f] = 1e9f;
         out.with[f] = -1;
         if (me.gone[f]) continue;
-        for (int b = 0; b < BONES; ++b)
+        for (int b = first_bone; b < BONES; ++b)
             for (int o = 0; o < n; ++o) {
                 V pm{}, po{};
                 const float g = gap(me.shape[f * BONES + b], list[o], pm, po);
