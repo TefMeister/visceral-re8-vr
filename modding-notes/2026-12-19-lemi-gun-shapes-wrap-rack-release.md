@@ -54,3 +54,20 @@ keep their 2 mm wobble: a still controller counts as asleep.
 
 Not done: RE8-206 the pump hold (the left hand on the M1897's pump has no placed hold yet); the shell stage seen in a
 picture; RE8-202..204 (the LEMI's magazine, its collision, sounds).
+
+## Tefa's headset test of b279 (2026-12-20 00:5x)
+
+[verified-live 2026-12-20, n=1, Tefa in the headset]
+- RE8-200/201/199, LEMI rack from the left: the hand is "really off, clipping through the gun and on the lemi right side
+  slider, way off to the left". The robot's frame check (all 3 digits 0-1.4 mm from the slide) disagrees with what Tefa
+  sees: the robot's check is the suspect one. Tefa tunes the hold by hand next session, with guidance.
+- RE8-207, shells: "ammo comes out and goes smoothly into the gun", the hand holding the shell is wrong and needs hand
+  tuning; "the idea works".
+- RE8-209, trigger moves with the finger: "works" (closed). The analog trigger is spelled out on RE8-210: the finger
+  curls from the first touch of the controller trigger, the shot fires at half, the full pull takes the gun's trigger to
+  its end.
+- RE8-198, gun shapes: "they look right, but i do need to fine tune them"; they trail behind the gun when it moves
+  (F-488 / RE8-212). Lead [inferred-static]: `pool::pose()` runs before `jointwriter::flush()` in plugin.cpp, while
+  `gunshapes::place()` asks for the tubes after the flush, so they are drawn one frame late.
+- New idea RE8-211: the gun gives way when the left hand pushes it, the way the fingers of both hands give way.
+- RE8-208 (right fingers into the grip): not answered.
