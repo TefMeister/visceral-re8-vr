@@ -5,6 +5,9 @@
 #include "fingermath.h"
 #include "fingersettings.h"
 #include "gunshapes.h"
+#include "gun.h"
+#include "shells.h"
+#include "trigger.h"
 #include "leftgrip.h"
 #include "puppet.h"
 #include "reload.h"
@@ -52,6 +55,8 @@ constexpr float BEND_ASK_MIN = 0.2f;       // under this the finger is left alon
 constexpr float WRAP_REACH_M = 0.04f;
 bool g_wrap = false;                  // RE8-199: the left hand holds a gun part or a magazine this frame
 Gaps g_gun_gaps{};                    // the left fingers to the gun's shapes alone (the way to close)
+Gaps g_gun_gaps_r{};                  // RE8-208: the right fingers to the gun's shapes alone
+bool g_right_gun = false;             // RE8-208: a gun in the right hand with shapes: its fingers stop on it
 float g_toward[FINGERS]{};
 // RE8-201 (Tefa 2026-12-19: "fingers open quickly but smoothly when letting go of the slide"): when the left hand stops
 // holding, each left finger's bend goes back to its pose over RELEASE_S on an ease (fast at first, settling softly),
@@ -354,9 +359,11 @@ void pose() {
     if (!g_found || switches::off("fingerbend")) return;
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
-            if (std::fabs(g_bend[s][f]) < BEND_ASK_MIN) continue;
+            // RE8-209: the right index's trigger pull rides on its bend (jointwriter takes one extra turn a joint a frame)
+            const float total = g_bend[s][f] + (s == 1 && f == 0 ? trigger::finger_deg() : 0.0f);
+            if (std::fabs(total) < BEND_ASK_MIN) continue;
             for (int b = 0; b < BONES; ++b) {
-                const float half = g_bend[s][f] * BEND_SHARE[b] * 3.14159265f / 360.0f;
+                const float half = total * BEND_SHARE[b] * 3.14159265f / 360.0f;
                 jointwriter::ask_extra_turn(g_finger[s][f][b], Quat{0, 0, std::sin(half), std::cos(half)});
             }
         }
@@ -385,19 +392,25 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     // onto it (fingermath.h wrap_next) instead of running back to the pose; inside anything, the push out below answers
     // The finger's outer two bones decide here (g_gun_gaps): its knuckle bone resting on the gun is the palm on the metal,
     // not a finger inside it. Outer bones inside the gun: pushed out the way that leaves it; air: closed onto it.
-    if (s == 0 && g_wrap && g_gun_gaps.with[f] >= 0 && g_gun_gaps.gap[f] < WRAP_REACH_M) {
-        const float gm = g_gun_gaps.gap[f] * 1000.0f;
+    // 2026-12-19 (RE8-208, Tefa: "rework the right hand as well to not clip through the weapon at all"): the RIGHT hand on
+    // its gun the same way: its fingers close onto the grip and stop on it; its index (the trigger finger) is only kept out
+    // of the metal, never closed onto it
+    const Gaps& gg = s == 0 ? g_gun_gaps : g_gun_gaps_r;
+    const bool gun_side = s == 0 ? g_wrap : g_right_gun;
+    const bool trigger_finger = s == 1 && f == 0;
+    if (gun_side && gg.with[f] >= 0 && gg.gap[f] < WRAP_REACH_M && !(trigger_finger && gg.gap[f] >= 0.0f)) {
+        const float gm = gg.gap[f] * 1000.0f;
         float tw = 0.0f, tl = 0.0f;
         V knuckle{};
         Quat kq{};
         if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
             const Vec3 axis = rotate(kq, Vec3{0, 0, 1});
-            const Turn t = toward_of(Knuckle{knuckle, V{axis.x, axis.y, axis.z}}, g_gun_gaps.at[f], g_gun_gaps.normal[f]);
+            const Turn t = toward_of(Knuckle{knuckle, V{axis.x, axis.y, axis.z}}, gg.at[f], gg.normal[f]);
             tw = t.along; tl = t.lever_m;
         }
-        g_toward[f] = tw;
-        bend = gm < 0.0f ? bend_next(bend, gm, tl, -tw, bend_max(f), rule(g_gun_gaps.air[f]))
-                         : wrap_next(bend, gm, tl, tw, bend_max(f), rule(g_gun_gaps.air[f]));
+        if (s == 0) g_toward[f] = tw;
+        bend = gm < 0.0f ? bend_next(bend, gm, tl, -tw, bend_max(f), rule(gg.air[f]))
+                         : wrap_next(bend, gm, tl, tw, bend_max(f), rule(gg.air[f]));
         return;
     }
     if (s == 0) g_toward[f] = 0.0f;
@@ -468,16 +481,27 @@ void after_flush() {
             ++g_gun_shapes;
         }
     }
-    // RE8-199: WRAP while the left hand holds a part of the gun (LG on a zone) or a magazine
-    // (also while the app holds its puppet hand's LG: a hold being tuned closes the fingers; letting go of it releases them)
-    g_wrap = g_gun_shapes > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f || (puppet::on() && puppet::lg()));
-    if (g_wrap) {
+    // RE8-207: a shell in the left hand is something its fingers close onto (and nothing the right hand meets)
+    Tube shell{};
+    const bool have_shell = !switches::off("shells") && shells::tube(shell);
+    if (have_shell) shell.air = g_set[S::GUN_AIR_MM] * 0.001f;
+    static Tube gl[gunshapes::MAX + 1];
+    int gn = 0;
+    if (g_gun_shapes > 0) {
         const Tube* gt = nullptr;
         const int n = gunshapes::tubes(gt);
-        static Tube gl[gunshapes::MAX];
-        for (int i = 0; i < n && i < gunshapes::MAX; ++i) { gl[i] = gt[i]; gl[i].air = g_set[S::GUN_AIR_MM] * 0.001f; gl[i].sole_air = true; }
-        g_gun_gaps = measure_tubes(arm[0], gl, n < gunshapes::MAX ? n : gunshapes::MAX, 1);   // the outer two bones: they close onto it
+        for (int i = 0; i < n && gn < gunshapes::MAX; ++i) { gl[gn] = gt[i]; gl[gn].air = g_set[S::GUN_AIR_MM] * 0.001f; gl[gn].sole_air = true; ++gn; }
     }
+    g_right_gun = gn > 0 && gun::now().transform != nullptr;
+    if (g_right_gun) {
+        const Arm* none = nullptr; (void)none;
+        g_gun_gaps_r = measure_tubes(arm[1], gl, gn, 1);
+    }
+    if (have_shell) gl[gn++] = shell;
+    // RE8-199: WRAP while the left hand holds a part of the gun (LG on a zone) or a magazine
+    // (also while the app holds its puppet hand's LG: a hold being tuned closes the fingers; letting go of it releases them)
+    g_wrap = gn > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f || (puppet::on() && puppet::lg()) || have_shell);
+    if (g_wrap) g_gun_gaps = measure_tubes(arm[0], gl, gn, 1);   // the outer two bones: they close onto it
     if (g_wrap_was && !g_wrap) { g_release_at = now_s(); for (int f = 0; f < FINGERS; ++f) g_release_from[f] = g_bend[0][f]; }
     if (g_wrap) g_release_at = -100.0f;
     g_wrap_was = g_wrap;
@@ -493,12 +517,15 @@ void after_flush() {
         return;
     }
     g_gaps[0] = measure(arm[0], other_l);
-    g_gaps[1] = measure(arm[1], arm[0]);
+    static Arm other_r;
+    other_r = arm[0];
+    for (int i = 0; i < gn && other_r.extras < EXTRA_MAX; ++i) if (!(have_shell && i == gn - 1)) other_r.extra[other_r.extras++] = gl[i];
+    g_gaps[1] = measure(arm[1], other_r);
     g_have = true;
     for (int s = 0; s < 2; ++s) for (int f = 0; f < FINGERS; ++f) g_gone[s][f] = arm[s].gone[f];
     if (!switches::off("fingerbend"))
         for (int s = 0; s < 2; ++s)
-            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], s == 0 ? other_l : arm[0]);
+            for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], s == 0 ? other_l : other_r);
     trace();
     const float now = now_s();
     for (int s = 0; s < 2; ++s)

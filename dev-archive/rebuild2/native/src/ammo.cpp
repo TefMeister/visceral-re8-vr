@@ -88,6 +88,17 @@ int fill_from_carried() {
     return after - before;
 }
 
+int load_from_carried(int n) {
+    static Call reload_n("app.WeaponGunCore", "reload(System.Int32)", 1);   // by its signature: the plain name finds reload() first (seen 2026-12-19)
+    const int before = loaded();
+    MO* c = core();
+    if (c == nullptr) return 0;
+    reload_n.ptr(c, {(void*)(intptr_t)n});
+    const int after = loaded();
+    LOGI("%s ammo: the game's reload(%d): loaded %d -> %d, carried now %d", TAG, n, before, after, carried());
+    return after - before;
+}
+
 void tell_display() {
     MO* handler = field_obj(core(), "ReloadHandler");
     if (handler != nullptr) call(handler, "Invoke", {});

@@ -20,6 +20,8 @@ data/gripdata.txt reframework/data/visceral_re8/gripdata.txt
 data/zones.json reframework/data/visceral_re8/zones.json keep
 # 2026-12-19 (RE8-198): the guns' own collision shapes (the app's Collision tab tunes them; seeded with the LEMI's fitted 47)
 data/gunshapes.json reframework/data/visceral_re8/gunshapes.json keep
+# 2026-12-19 (RE8-207): shells by hand: the hold off the thumb tip, the port, the slide
+data/shells.txt reframework/data/visceral_re8/shells.txt keep
 # 2026-12-02 (RE8-104, RE8-105): live tuning files, read again every 2 s in play; written over at each install (tuning that
 # should stay goes into the source copy). wall.txt: on, hand cm, forearm cm, palm cm, show. reload.txt: well cm (only when
 # zones.json names no well), pull-out cm, the pouch right / up / forward cm and its size cm.
@@ -35,3 +37,5 @@ data/holsters.txt reframework/data/visceral_re8/holsters.txt keep
 # (2026-12-11: "keep": the Holsters tab of Enhanced VR Presence tunes the pouch in the game folder; an install no longer writes over it)
 # 2026-12-11 (RE8-113 V3, the Weapon tab): the weapon in the right hand aimed, moved and sized from zones.json "aim"
 lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua
+# 2026-12-19 (RE8-207) TEST ONLY: 20 shotgun shells whenever the M1897 is in the case and none are carried
+lua/visceral_re8_test_shells.lua reframework/autorun/visceral_re8_test_shells.lua

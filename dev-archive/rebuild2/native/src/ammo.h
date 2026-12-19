@@ -18,6 +18,7 @@ int capacity();             // the most it takes; -1 = not known
 int carried();              // rounds of its kind carried; -1 = not known
 bool set_loaded(int rounds);
 int fill_from_carried();    // the game's own reload(): returns how many rounds went in
+int load_from_carried(int n);   // 2026-12-19 (RE8-207): the game's reload(int): n rounds from the carried ones (a shell by hand: 1)
 void tell_display();        // the ammo counter is brought up to date
 
 } // namespace vr8::ammo

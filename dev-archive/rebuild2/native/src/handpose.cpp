@@ -18,6 +18,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "shells.h"
 #include "switches.h"
 
 namespace vr8::handpose {
@@ -152,6 +153,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     const int st = code % 10;
     const bool mag_in_hand = st == 2 || st == 6;   // in the hand / on its path, pushed by the hand
     const leftgrip::Part docked = leftgrip::docked();
+    if (!switches::off("shells") && shells::in_hand()) { spot = "shell in hand"; return {spot, "magazine in hand"}; }   // 2026-12-19 (RE8-207)
     if (old_in_palm) { spot = "old magazine in palm, the new one going in"; return {spot, "two magazines in hand", "magazine in hand"}; }
     if (docked == leftgrip::Part::MAG || docked == leftgrip::Part::MAG_HC) {
         if (spare) { spot = "spare in hand, docked on the magazine"; return {spot, "magazine"}; }
@@ -165,7 +167,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     const leftgrip::Part in = leftgrip::hand_in();
     if (in != leftgrip::Part::NONE) { spot = std::string("ready at ") + area_name(in); return {spot, "ready"}; }
     // 2026-12-16 (RE8-150): two more spots. A spot with no pose file changes nothing (the hand is let go, as before).
-    if (reload::in_pouch()) { spot = "ready at pouch"; return {spot}; }   // the hand inside the ammo pouch's sphere, nothing held
+    if (reload::in_pouch() || (!switches::off("shells") && shells::in_pouch())) { spot = "ready at pouch"; return {spot}; }   // the hand inside the ammo pouch's sphere, nothing held
     spot = "free";                                                         // a gun out, the left hand away from it
     return {spot};
 }

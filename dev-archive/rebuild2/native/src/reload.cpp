@@ -376,6 +376,7 @@ void capture_rest(const Pose& gun_pose) {
 } // namespace
 
 bool in_pouch() { return g_in_pouch && managed(); }
+bool pouch_spot(Vec3& room, float& radius_m) { radius_m = g_pouch[3]; return pouch_room(room); }
 bool mag_seated() { return g_st == St::SEATED || !managed(); }
 
 bool mag_hand_target(const Vec3& off, Vec3& p, Quat& q) {

@@ -52,6 +52,8 @@
 #include "bridge.h"
 #include "fingerwall.h"
 #include "gunshapes.h"
+#include "shells.h"
+#include "trigger.h"
 #include "carryarms.h"
 #include "doors.h"
 #include "doorsounds.h"
@@ -109,6 +111,7 @@ void on_update() {
     if (!switches::off("nodock") && !switches::off("leftgrip")) { nodock::install(); nodock::frame(); }
     // 2026-12-02 (RE8-105 steps 3 and 4): the magazine by hand, two magazines (needs the left hand on the gun)
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::frame();
+    if (!switches::off("shells") && !switches::off("leftgrip")) shells::frame();   // 2026-12-19 (RE8-207): shells into a pump shotgun by hand
 }
 
 void measure() {                                   // after the joints are written: the body as it is drawn
@@ -134,10 +137,12 @@ void on_prepare_rendering() {
     if (!switches::off("leftgrip")) holsters::pose();   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
     if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
+    if (!switches::off("shells") && !switches::off("leftgrip")) shells::pose();   // 2026-12-19 (RE8-207): the shell in the hand / sliding in, before the pool places it
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
+    if (!switches::off("trigger")) trigger::pose();     // 2026-12-19 (RE8-209): the trigger pull: the gun's Trigger joint, the index's curl (fingerwall adds it)
     if (!switches::off("fingerwall")) fingerwall::pose();   // 2026-12-16 (RE8-164 stage 3): last frame's finger bends, as extra turns
     jointwriter::flush();
     if (!switches::off("bodyposer")) bodyposer::after_flush();   // the hands against their targets, with the lengths in

@@ -64,9 +64,40 @@ for name, x, y, z, ln, r in GRIP:
     gx, gy, gz = mag_to_gun(x, y, z)
     LEMI.append((name, "", gx, gy, gz, ln, r, 0, 90.0 - MAG_DEG))
 
-def rows(only=None, grow=0.0):
+# THE M1897 (ri3036), FITTED 2026-12-19 from gsprobe.py's m1897 set (138 lines; scratch m1897-surface.json, kept beside
+# this file): gun frame, mm. The pump rides its own joint (Reload_Slider, at 0, 16.4, 450.8), so it moves when pumped.
+import math as _m
+_P = _m.degrees(_m.atan2(0.53, 0.85))   # the wrist's slope (its middle line rises toward the receiver)
+def _wrist(name, x, off):
+    # the wrist's middle line through (z -20, y -17.6) .. (z 20, y 7.3); `off` mm across it (toward the top: +)
+    cy, cz = -1.6 + off * 0.85, 0.0 - off * 0.53
+    return (name, "", x, cy, cz, 96.0, 9.5, 0, _P)
+M1897 = [
+    ("barrel", "", 0.0, 48.0, 521.0, 484.0, 14.0, 0, 0),
+    ("magazine tube rear", "", 0.0, 17.4, 311.0, 72.0, 13.0, 0, 0),
+    ("magazine tube front", "", 0.0, 17.4, 600.0, 94.0, 13.0, 0, 0),
+    ("pump", "Reload_Slider", 0.0, 1.1, 2.0, 136.0, 24.0, 0, 0),
+] + [("receiver top edge %s" % s_, "", sx, 52.5, 160.0, 186.0, 7.0, 0, 0) for s_, sx in (("left", 8.5), ("right", -8.5))] + [
+    ("receiver %s side %d" % (s_, i + 1), "", sx, y, 160.0, 188.0, 6.0, 0, 0) for s_, sx in (("left", 9.5), ("right", -9.5)) for i, y in enumerate((44.0, 36.0, 28.0, 20.0))] + [
+    ("receiver shield left", "", 11.5, 37.0, 222.0, 20.0, 6.5, 0, 0),
+    ("receiver shield right", "", -11.5, 37.0, 222.0, 20.0, 6.5, 0, 0),
+    ("trigger guard bottom", "", 0.0, -1.0, 72.0, 50.0, 4.0, 0, 0),
+    ("pump rear taper", "Reload_Slider", 0.0, 1.0, -88.0, 8.0, 19.5, 0, 0),
+    ("pump front taper", "Reload_Slider", 0.0, 1.0, 88.0, 8.0, 19.5, 0, 0),
+    ("receiver top front", "", 0.0, 58.0, 236.0, 36.0, 7.0, 0, 0),
+    ("receiver rear left", "", 5.0, 30.0, 45.0, 16.0, 11.5, 0, 0),
+    ("receiver rear right", "", -5.0, 30.0, 45.0, 16.0, 11.5, 0, 0),
+    ("carrier under the port", "", 0.0, 6.0, 224.0, 26.0, 7.0, 0, 0),
+    ("bayonet lug", "", 0.0, -3.0, 662.0, 10.0, 9.0, 0, 0),
+    ("receiver bottom ahead of the trigger", "", 0.0, 18.0, 112.0, 50.0, 6.0, 0, 0),
+    ("stock front left", "", 4.0, -8.0, -68.0, 20.0, 11.0, 0, 0),
+    ("stock front right", "", -4.0, -8.0, -68.0, 20.0, 11.0, 0, 0),
+] + [_wrist("wrist %s %s" % (s_, h), sx, off) for s_, sx in (("left", 4.5), ("right", -4.5)) for h, off in (("low", -10.0), ("middle", 0.0), ("high", 10.0))]
+TABLES = {GUN: None, "ri3036_Inventory": M1897}
+
+def rows(only=None, grow=0.0, table=None):
     out = []
-    for name, on, x, y, z, ln, r, yaw, pitch in LEMI:
+    for name, on, x, y, z, ln, r, yaw, pitch in (table if table is not None else LEMI):
         if only and not any(o in name for o in only): continue
         out.append({"name": name, "on": on, "x": round(x / 1000, 5), "y": round(y / 1000, 5), "z": round(z / 1000, 5),
                     "len": round(ln / 1000, 5), "r": round((r + grow) / 1000, 5), "yaw": yaw, "pitch": pitch})
@@ -77,6 +108,7 @@ def write(pick=-1, only=None, grow=0.0):
     try: all_ = json.load(open(p))
     except Exception: all_ = {}
     all_.setdefault("guns", {})[GUN] = rows(only, grow)
+    all_["guns"]["ri3036_Inventory"] = rows(only, grow, M1897)
     all_["sel"] = pick
     all_["show"] = True
     tmp = p + ".new"

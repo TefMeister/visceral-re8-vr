@@ -30,6 +30,8 @@ add_library(visceral_re8 SHARED
     src/approach.cpp
     src/fingerwall.cpp
     src/gunshapes.cpp
+    src/shells.cpp
+    src/trigger.cpp
     src/fingers.cpp
     src/handpose.cpp
     src/fireclip.cpp

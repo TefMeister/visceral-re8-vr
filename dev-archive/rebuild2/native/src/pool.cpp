@@ -541,6 +541,15 @@ void set_look(Copy& c, int rounds) {
     if (g.core == nullptr || gun_mesh == nullptr || g.object != c.gun_object) return;
     c.look = look;
     c.look_custom = g.custom_mag;
+    // RE8-207 (2026-12-19): a single-round gun's copy is its shell: the part that holds it (old build's measure, 2026-11-11:
+    // the W870's shell alone is part 50; the M1897 has none of its own, part 0 is the whole gun, the Body far away hides the rest)
+    if (g.kind != nullptr && g.kind->reload == gun::Reload::ROUND) {
+        const int sp = std::string(g.kind->id).rfind("ri3021", 0) == 0 || std::string(g.kind->id).rfind("ri3085", 0) == 0 ? 50 : 0;
+        for (int i = 0; i < PARTS_MAX; ++i) dyn_ptr(c.mesh, "setPartsEnable", {(void*)(uintptr_t)i, as_arg(i == sp)});
+        c.look = look; c.look_custom = g.custom_mag;
+        LOGI("%s pool: the shell copy shows mesh part %d", TAG, sp);
+        return;
+    }
     const int part = int_field(g.core, g.custom_mag ? "NormalMagazinePartsNoCustomized" : "NormalMagazinePartsNo", -1);
     const int second = int_field(g.core, g.custom_mag ? "SecondMagazinePartsNoCustomized" : "SecondMagazinePartsNo", -1);
     bool on[PARTS_MAX]{};
@@ -573,7 +582,8 @@ Copy* copy_for(MO* gun_object) {
 
 void step_copy(float now) {
     const auto& g = gun::now();
-    if (g.object == nullptr || g.kind == nullptr || g.magazine == nullptr || g_copy_wanted_frame + 2 < g_frame) return;
+    const bool round_gun = g.kind != nullptr && g.kind->reload == gun::Reload::ROUND;   // RE8-207: the shell, not a magazine
+    if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || g_copy_wanted_frame + 2 < g_frame) return;
     Copy* c = copy_for(g.object);
     if (c == nullptr) {
         for (Copy& k : g_copy) if (c == nullptr && k.stage == Stage::NONE) c = &k;
@@ -604,7 +614,7 @@ void step_copy(float now) {
     switch_on(c->go, c->mesh);
     if (!tf_local_scale().value(g.transform, &c->scale, sizeof c->scale) || !(c->scale.x > 0.01f)) c->scale = Vec3{1, 1, 1};
     c->body = jointwriter::joint_by_name(c->transform, L"Body");
-    c->mag = jointwriter::joint_by_name(c->transform, L"Magazine");
+    c->mag = jointwriter::joint_by_name(c->transform, round_gun ? L"Bullet" : L"Magazine");   // RE8-207: a shotgun's shell rides "Bullet"
     c->mag2 = jointwriter::joint_by_name(c->transform, L"Magazine_second");
     if (c->mag == nullptr) { c->stage = Stage::FAILED; LOGW("%s pool: the copy has no Magazine joint: no second magazine for the %s", TAG, g.kind->name); return; }
     Vec3 p1{}, p2{};

@@ -36,3 +36,21 @@ long as you need"), the sounds made new ("make new ones").
 
 - Anything worn. The other rack row (`part`, from the top) still has the old floating hold. Ethan's ring and little finger (lost) are skipped throughout.
 - RE8-202 (the magazine into the hand), RE8-203 (the magazine against the gun), RE8-204 (sounds) not started.
+
+## Evening (b274-b279): the shotgun, the right hand, the trigger (Tefa's second batch, "this is as much as i will let queue up before testing")
+
+| ID | What | Build | Proven |
+| --- | --- | --- | --- |
+| RE8-205 | The M1897's 33 collision shapes (pump on its own joint `Reload_Slider`), fitted to 138 surface lines (`gsprobe.py m1897`, `m1897-surface-2026-12-19.json`): mean 1.7 mm off; the grip-wrist the loosest | b275 | pictures from four sides, hands hidden (thin bands) |
+| RE8-207 | SHELLS BY HAND (`shells.cpp`): LG at the ammo pouch with a pump shotgun out = a shell between thumb and fingers (the pool's copy of the gun's own `Bullet`), placed FROM THE FINGERS (base on the thumb tip, nose toward index and middle), so it turns with the hand; the fingers close onto it. At the port (the gun's own `Bullet` at rest, 5 cm reach) it slides in over 0.45 s, the hand riding it (Owner::Reload) so the thumb stays behind the base, following 3 cm in and stopping at the mouth; the shell goes 6.5 cm in and is gone; the game's `reload(System.Int32)` adds one round. `shells.txt` (source copy, keep) | b274-b278 | robot, n=1: taken at the pouch, slid in, loaded 0 -> 1, carried 20 -> 19. Fingers on the shell: index / middle 0.0-0.9 mm; the thumb was 3.7 mm into the base (hold moved 5 mm, not re-measured) |
+| RE8-208 | The RIGHT hand on the gun: its fingers stop on the gun's shapes and close onto the grip; the index (trigger finger) is only kept out of the metal | b274 | numbers only (middle / ring / little knuckle bones sit 2-3.5 mm into the LEMI's grip shapes: the game's own hold, bending cannot move them) |
+| RE8-209 | The trigger moves with the pull: the gun's own `Trigger` joint turns back 22 degrees and the right index curls 35 onto it over 0.07 s (0.10 s back); the controller gives held / not held only (RE8-210: the real pull amount, later) | b274-b275 | pictures rest / pulled from both sides |
+| test | `visceral_re8_test_shells.lua` (TEST ONLY): 20 shotgun shells whenever the M1897 is in the case and none are carried | b279 | not run (the same calls as the probe's give, which worked) |
+
+Learned: `find_method` by a plain name takes the first overload (`reload()`), so a one-argument call needs the signature
+(`reload(System.Int32)`). The robot's left arm reaches the M1897's port only with the gun pulled in low and close; with
+the camera flying the app owns the left hand, so shell pictures need another way (none taken). The robot's hands must
+keep their 2 mm wobble: a still controller counts as asleep.
+
+Not done: RE8-206 the pump hold (the left hand on the M1897's pump has no placed hold yet); the shell stage seen in a
+picture; RE8-202..204 (the LEMI's magazine, its collision, sounds).

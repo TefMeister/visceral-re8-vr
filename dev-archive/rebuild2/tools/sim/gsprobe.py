@@ -76,7 +76,27 @@ def lemi_rays():
     rays.append(("grip bottom", "Magazine", [0, -60.0, 4.0], [0, -1.0, 0], "bottom"))
     return rays
 
-SETS = {"lemi": ("ri3046_Inventory", lemi_rays)}
+def m1897_rays():
+    # 2026-12-19 (RE8-205): the M1897 where the hands touch it. Gun frame (mm): the barrel's line y 48 (muzzle z 777), the
+    # magazine tube under it y ~16, the pump (Reload_Slider, at 0, 16.4, 450.8, rides the pump), the receiver z ~60..260
+    # (the shell port: Bullet 0, 15.1, 209.7), the grip / wrist behind the trigger (Trigger 0, -3.6, 53.6)
+    rays = []
+    for z in range(270, 771, 50):
+        for name, d, view in (("barrel L", (1, 0, 0), "left"), ("barrel R", (-1, 0, 0), "right"), ("barrel top", (0, 1, 0), "top")):
+            rays.append(("%s z%d" % (name, z), "", [0, 48.0, float(z)], unit(d), view))
+    for z in range(270, 701, 30):
+        for name, d, view in (("tube L", (1, 0, 0), "left"), ("tube R", (-1, 0, 0), "right"), ("tube under", (0, -1, 0), "bottom")):
+            rays.append(("%s z%d" % (name, z), "", [0, 16.0, float(z)], unit(d), view))
+    for z in range(60, 271, 25):
+        for name, d, view in (("receiver L", (1, 0, 0), "left"), ("receiver R", (-1, 0, 0), "right"), ("receiver top", (0, 1, 0), "top"), ("receiver under", (0, -1, 0), "bottom")):
+            rays.append(("%s z%d" % (name, z), "", [0, 30.0, float(z)], unit(d), view))
+    for z in range(-60, 41, 20):
+        for name, d, view in (("wrist L", (1, 0, 0), "left"), ("wrist R", (-1, 0, 0), "right"), ("wrist under", (0, -1, 0), "bottom"), ("wrist top", (0, 1, 0), "top")):
+            rays.append(("%s z%d" % (name, z), "", [0, -5.0, float(z)], unit(d), view))
+    return rays
+
+SETS = {"lemi": ("ri3046_Inventory", lemi_rays), "m1897": ("ri3036_Inventory", m1897_rays)}
+LOOK_BUCKET_MM = 150.0   # a long gun: the camera looks at each stretch of it in turn (rays grouped by view and stretch)
 
 def run(out_path, set_name):
     gun, maker = SETS[set_name]
@@ -90,12 +110,18 @@ def run(out_path, set_name):
     print(hands(False))
     results = []
     by_view = {}
-    for r in rays: by_view.setdefault(r[4], []).append(r)
+    SLIDE_AT, RS_AT = (0.0, 47.4, 58.6), (0.0, 16.4, 450.8)
+    def gun_z(r):
+        st = r[2]; return st[2] + (SLIDE_AT[2] if r[1] == "Slide" else RS_AT[2] if r[1] == "Reload_Slider" else 0.0)
+    long_gun = set_name != "lemi"
+    for r in rays:
+        b = round(gun_z(r) / LOOK_BUCKET_MM) if long_gun else 0
+        by_view.setdefault((r[4], b), []).append(r)
     try:
-        for view, group in by_view.items():
+        for (view, b), group in by_view.items():
             s = evp.fresh_state(0.3)
             g = s["gun_w"]
-            p = gunview.gun_point(g, [0, 30, 50])
+            p = gunview.gun_point(g, [0, 30, b * LOOK_BUCKET_MM] if long_gun else [0, 30, 50])
             d = gunview.VIEWS[view]; n = math.sqrt(sum(c * c for c in d))
             off = gunview.qrot(g[3:7], [c / n * 0.20 for c in d])
             gunview.look(p, [p[i] + off[i] for i in range(3)], m)
