@@ -386,8 +386,12 @@ void trace() {
 }
 } // namespace
 
+namespace { Arm g_arm[2]; bool g_arm_ok = false; }
+const Arm* arms() { return g_arm_ok ? g_arm : nullptr; }
+
 void after_flush() {
     g_have = false;
+    g_arm_ok = false;
     const auto& player = ready::now();
     if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; g_left_hand_mesh = nullptr; g_lost_checked = -100.0f; }
     read_settings();
@@ -398,6 +402,7 @@ void after_flush() {
     check_lost(player.transform);
     if (g_lost) for (int f : LOST_FINGERS) arm[0].gone[f] = true;
     add_handzones(arm);
+    g_arm[0] = arm[0]; g_arm[1] = arm[1]; g_arm_ok = true;   // RE8-198: the gun's shapes measure these too
     if (g_set[S::SHOW] > 0.5f) draw(arm);
     if (g_set[S::SHOW] > 0.5f || g_hz_show) draw_added(arm);   // 2026-12-17 (RE8-164 stage 2): drawn whether or not the hands are near; its own switch (b260)
     if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > reach_m()) {

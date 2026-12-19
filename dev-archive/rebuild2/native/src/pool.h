@@ -50,7 +50,9 @@ enum Ball : int {
     // hands (fingerwall.cpp, handzones.json), EXTRA_PER_ARM an arm. The slots past BALLS are not kept in a fixed
     // list: the pool's list grows the first time a slot is asked for, and a slot never asked for costs nothing.
     EXTRA_FIRST = 80, EXTRA_PER_ARM = 128,
-    BALLS_MAX = EXTRA_FIRST + 2 * EXTRA_PER_ARM,
+    // 2026-12-19 (RE8-198): the gun in hand's own collision shapes (gunshapes.cpp, gunshapes.json), drawn WITH depth
+    GUN_FIRST = EXTRA_FIRST + 2 * EXTRA_PER_ARM, GUN_COUNT = 64,
+    BALLS_MAX = GUN_FIRST + GUN_COUNT,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches

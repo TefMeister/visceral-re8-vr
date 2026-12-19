@@ -123,6 +123,31 @@ inline Gaps measure(const Arm& me, const Arm& other) {
     return out;
 }
 
+// 2026-12-19 (RE8-198): each finger of `me` against a plain list of shapes (the gun's own, gunshapes.cpp); `with` is the
+// list's index
+inline Gaps measure_tubes(const Arm& me, const Tube* list, int n) {
+    Gaps out{};
+    for (int f = 0; f < FINGERS; ++f) {
+        out.gap[f] = 1e9f;
+        out.with[f] = -1;
+        if (me.gone[f]) continue;
+        for (int b = 0; b < BONES; ++b)
+            for (int o = 0; o < n; ++o) {
+                V pm{}, po{};
+                const float g = gap(me.shape[f * BONES + b], list[o], pm, po);
+                if (g >= out.gap[f]) continue;
+                out.gap[f] = g;
+                out.with[f] = o;
+                out.air[f] = std::fmax(me.shape[f * BONES + b].air, list[o].air);
+                out.at[f] = pm;
+                const V d = pm - po;
+                const float l = len(d);
+                out.normal[f] = l > 1e-5f ? d * (1.0f / l) : V{0, 1, 0};
+            }
+    }
+    return out;
+}
+
 // ---- which way a finger should bend, from EVERYTHING it is inside (2026-12-16 night) ----
 // The first two forms asked only the ONE nearest shape. The per-frame trace (fingertrace.csv, the robot's hand glided
 // slowly through the other) showed what that does: a finger deep between two shapes has the nearest one change from

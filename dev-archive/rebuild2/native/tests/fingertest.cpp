@@ -127,5 +127,13 @@ int main() {
         self.extras = 1;
         check(near(measure(self, other).gap[1], ge.gap[1]), "an arm's own added shapes do not touch its own fingers");
     }
+    // 2026-12-19 (RE8-198): the gun's own shapes as a plain list: the same ball, measured by measure_tubes, numbered 0
+    {
+        const Tube gunlist[2] = {{{3, 3, 3}, {3, 3, 3.1f}, 0.01f, 0.0f}, {{0.145f, 0.03f, -0.05f}, {0.145f, 0.03f, 0.05f}, 0.010f, 0.0f}};
+        const Gaps gg = measure_tubes(left, gunlist, 2);
+        check(near(gg.gap[1], 0.03f - 0.010f - 0.009f) && gg.with[1] == 1, "a gun shape is measured, numbered in its own list");
+        check(measure_tubes(left, gunlist, 0).with[1] == -1, "no gun shapes: nothing measured");
+        check(measure_tubes(left, gunlist, 2).gap[1] < 0.02f && measure_tubes(left, gunlist, 1).gap[1] > 2.0f, "only the first n are read");
+    }
     return fails == 0 ? 0 : 1;
 }

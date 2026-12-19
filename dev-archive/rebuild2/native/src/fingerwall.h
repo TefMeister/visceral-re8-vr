@@ -20,8 +20,11 @@
 // game's own): one frame late by design. A finger that is hit from the side (the way out is across its bending line)
 // is not bent: that is the hand's push (stage 4).
 // Switch "fingerbend" in off.txt (the measuring stays).
+#include "fingermath.h"
 namespace vr8::fingerwall {
-void pose();                 // PrepareRendering post, before jointwriter::flush(): last frame's bend asked for
+// 2026-12-19 (RE8-198): both arms' shapes as built this frame (after_flush), for gunshapes.cpp; nullptr when not built
+const fingermath::Arm* arms();
+void pose();                // PrepareRendering post, before jointwriter::flush(): last frame's bend asked for
 void after_flush();          // after jointwriter::flush(): measures, changes nothing
 std::string state_json();    // for evp_state.json: ,"fingers":{...}
 } // namespace vr8::fingerwall

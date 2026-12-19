@@ -479,7 +479,7 @@ void step_ball(int i, float now) {
     // 2026-12-17 (RE8-164 stage 2 / RE8-178, b260): the finger shapes are as thick as the fingers or thinner, so a solid
     // ball in the world sits INSIDE the skin and the sleeve and is never seen [measured b259: 44 made, none visible].
     // Tefa wants "a colour that sits on top of the skin and clothing": these are drawn over everything instead.
-    if (i >= FINGER_FIRST) {   // and (RE8-179) the added zone spheres on the hands, all past them
+    if (i >= FINGER_FIRST && i < GUN_FIRST) {   // and (RE8-179) the added zone spheres on the hands; NOT the gun's shapes (RE8-198: drawn with depth, so the band that stands out of the gun shows)
         dyn_ptr(b.mesh, "set_IgnoreDepth", {as_arg(true)});
         bool over = false;
         dyn_value(b.mesh, "get_IgnoreDepth", &over, sizeof over);
