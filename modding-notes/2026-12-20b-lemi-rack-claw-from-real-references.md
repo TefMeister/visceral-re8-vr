@@ -81,6 +81,14 @@ side), and on release **the fingers spring open wide and the hand leaves fast**,
 0.25 s ease-open. It does not show the squeeze, and the gun flips round mid-clip (a maker fault). More angles would need
 the RAM free of everything else; not worth it before Tefa's look.
 
+## 6. Hand LoRAs for the FLUX pictures (installed by another window the same evening)
+
+Same prompt (the side view of the overhand rack), seeds 13 and 14, no LoRA / `flux_hand_holding_objects` 0.8 (with the
+trigger word "hand") / `flux_perfect_hand_v2` 0.8: `pictures-2026-12-20/flux-hand-lora-comparison-same-seeds.jpg`.
+Seed 14 decides it: **holding_objects 0.8 gave the clean claw over the slide** (knuckles above, fingers hooked over,
+thumb along the side, the slide whole); without a LoRA and with perfect_hand the slide melted into a lump under the
+fingers. Seed 13 came out alike in all three. Use holding_objects 0.8 for the next hold's pictures (the M1897 pump, RE8-206).
+
 ## Things learned
 
 - `placer.py` leaves `pose` in evp_cmd.json and `partproof.py free` does not clear it: the app's slider then does
