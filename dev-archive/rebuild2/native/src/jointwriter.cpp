@@ -156,6 +156,13 @@ void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat&
     g_asks.push_back({owner, What::Transform, transform, position, rotation, scale});
 }
 
+bool place_own_object_now(MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale) {
+    if (transform == nullptr || !is_managed(transform) || !finite3(position) || !finite4(rotation) || !finite3(scale)) return false;
+    if (!write(Ask{Owner::Pool, What::Transform, transform, position, rotation, scale})) return false;
+    ++g_written;
+    return true;
+}
+
 bool read_local_rotation(MO* joint, Quat& out) {
     if (!get_local_rotation().value(joint, &out, sizeof out)) return false;
     return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z) && std::isfinite(out.w);

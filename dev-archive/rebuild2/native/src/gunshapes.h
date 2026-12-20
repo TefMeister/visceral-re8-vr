@@ -33,6 +33,9 @@ constexpr int MAX = 64;   // shapes a gun (pool.h GUN_COUNT)
 
 void place();               // after the joint writer's flush, BEFORE fingerwall::after_flush(): the shapes placed and drawn
 void after_flush();         // after fingerwall::after_flush(): every finger measured to them (for the app)
+// 2026-12-20 (F-488): after pool::pose_late(): the first shape as placed read back against where the gun puts it this
+// frame, and how far it moved since the last frame (what the old one-frame lag showed); logged every 10 s with a gun
+void check_same_frame();
 std::string state_json();   // for evp_state.json: ,"gunshapes":{...}
 // this frame's shapes of the gun in hand, in the world (for RE8-199 / RE8-203); the count
 int tubes(const fingermath::Tube*& out);

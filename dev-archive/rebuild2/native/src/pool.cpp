@@ -89,6 +89,7 @@ struct BallObj {
     bool wanted = false;           // asked for at least once this run
     bool shown = false;
     unsigned asked_frame = 0;
+    unsigned asked_seq = 0;        // 2026-12-20 (F-488): the order of the ask in the run, for pose_late()
     Vec3 centre{};
     float radius = 0.0f;
     Quat turn{0, 0, 0, 1};         // 2026-12-17 (b264): a TUBE is a ball stretched along its own y axis, turned onto the tube's line
@@ -135,6 +136,8 @@ Copy g_copy[COPIES];
 unsigned g_copy_wanted_frame = 0;
 
 unsigned g_frame = 1;
+unsigned g_seq = 0;            // 2026-12-20 (F-488): every ball()/tube() ask numbered
+unsigned g_posed_seq = 0;      // the last ask pose() saw: a later ask this frame is placed by pose_late()
 unsigned g_generation = ~0u;
 float g_steady_since = -1.0f, g_step_at = -1000.0f, g_valid_at = -1000.0f;
 API::Resource* g_sphere_res[2]{};
@@ -694,6 +697,7 @@ void ball(int index, const Vec3& centre, float radius_m, Colour colour) {
     if (!g_colours_set) { std::memcpy(g_colours, COLOURS, sizeof g_colours); g_colours_set = true; }
     for (int j = 0; j < 3; ++j) b.rgb[j] = g_colours[(int)b.colour][j];
     b.asked_frame = g_frame;
+    b.asked_seq = ++g_seq;
     b.centre = centre;
     b.radius = radius_m;
     b.turn = Quat{0, 0, 0, 1};
@@ -767,6 +771,26 @@ void pose() {
         jointwriter::ask_joint_world(Owner::Pool, c.mag, p, q);
         if (c.mag2 != nullptr && c.have_rel2) jointwriter::ask_joint_world(Owner::Pool, c.mag2, p + rotate(q, c.rel2_p), qnorm(qmul(q, c.rel2_q)));
     }
+    g_posed_seq = g_seq;
+}
+
+// 2026-12-20 (F-488 / RE8-212, Tefa in the headset on b279: the gun shapes "trail the gun when it moves"): the balls asked
+// AFTER pose() this frame (gunshapes::place() and fingerwall's shapes ask after the joint writer's flush, from the gun and
+// the hands as drawn) were placed only by the NEXT frame's pose(), so they showed where the gun was a picture ago. Here
+// they are placed on the frame they were asked for. Our own objects only (pool.h): never a game joint, so rule 3 holds.
+MO* object_transform(int index) { return index >= 0 && index < (int)g_ball.size() && g_ball[index].stage == Stage::READY ? g_ball[index].transform : nullptr; }
+
+int pose_late() {
+    int n = 0;
+    for (int i = 0; i < (int)g_ball.size(); ++i) {
+        BallObj& b = g_ball[i];
+        if (b.stage != Stage::READY || !b.shown || b.asked_frame != g_frame || b.asked_seq <= g_posed_seq || !is_managed(b.transform)) continue;
+        const float s = b.radius / SPHERE_HALF_M;
+        const bool inside_out = i >= THRU_FIRST && i < THRU_FIRST + THRU_COUNT;
+        if (jointwriter::place_own_object_now(b.transform, b.centre, b.turn, Vec3{inside_out ? -s : s, s * b.stretch, s})) ++n;
+    }
+    g_posed_seq = g_seq;
+    return n;
 }
 
 } // namespace vr8::pool

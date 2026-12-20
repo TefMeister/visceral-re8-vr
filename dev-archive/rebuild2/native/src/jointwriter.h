@@ -55,6 +55,9 @@ void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale);
 void ask_local_position(Owner owner, MO* joint, const Vec3& position);
 // one of our OWN objects (pool.h): its transform's place, turn and size in the world
 void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);
+// 2026-12-20 (F-488): one of our OWN objects placed NOW, after flush() (pool::pose_late()): a shape asked from the gun
+// and hands as drawn lands on the same frame. Never a game joint or transform: the pool's objects only.
+bool place_own_object_now(MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);
 
 // 2026-12-01 (RE8-105 step 2): a hand IK's TARGET moved and the IK solved again, after praydog's last solve (his
 // update_hand_ik, PrepareRendering pre). One ask per IK per frame (rule 3 for the arm); applied in flush() BEFORE the

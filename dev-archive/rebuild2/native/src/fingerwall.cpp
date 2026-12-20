@@ -148,8 +148,8 @@ float reach_m() { return g_set[S::REACH_CM] * 0.01f; }
 BendRule rule(float air_m = -1.0f) { BendRule r = BEND; r.air_mm = air_m >= 0.0f ? air_m * 1000.0f : g_set[S::KNUCKLE_AIR_MM]; return r; }
 
 // SHOW THE SHAPES (wall.txt's switch, the Collision tab): every finger joint and tip, the palm's and the forearm's middle,
-// as spheres of the shape's own radius (pool.h FINGER_FIRST..). The places are this frame's drawn joints, so the pool
-// puts them where the hand was one picture ago (as the bend itself, one frame late)
+// as spheres of the shape's own radius (pool.h FINGER_FIRST..). The places are this frame's drawn joints; since
+// 2026-12-20 (F-488) pool::pose_late() puts them there on the same frame (before: where the hand was one picture ago)
 constexpr int SHOWN_PER_ARM = SHAPES;   // b264: one stretched ball a shape (was a ball a joint)
 static_assert(2 * SHOWN_PER_ARM <= pool::FINGER_COUNT, "pool.h FINGER_COUNT is too small for the finger shapes");
 // 2026-12-17 (b264, Tefa: "do the collision markers have to be round spheres, or can it be something that covers the

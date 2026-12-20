@@ -150,6 +150,8 @@ void on_prepare_rendering() {
     if (!switches::off("gunshapes")) gunshapes::place();           // 2026-12-19 (RE8-198 / RE8-199): the gun's shapes placed first: the left fingers meet them
     if (!switches::off("fingerwall")) fingerwall::after_flush();   // 2026-12-16 (RE8-164 stage 1): the finger shapes measured, before the state file
     if (!switches::off("gunshapes")) gunshapes::after_flush();     // 2026-12-19 (RE8-198): the gun's own shapes placed, drawn, measured to the fingers
+    if (!switches::off("pool")) pool::pose_late();     // 2026-12-20 (F-488 / RE8-212): the shapes asked above placed on THIS frame, not the next
+    if (!switches::off("gunshapes") && !switches::off("pool")) gunshapes::check_same_frame();   // ... and read back: the proof
     if (!switches::off("puppet")) puppet::after_flush();   // the state file for the app
     measure();
 }

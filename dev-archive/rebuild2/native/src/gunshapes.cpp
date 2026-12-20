@@ -240,6 +240,38 @@ void after_flush() {
         }
 }
 
+namespace {
+float g_chk_err = 0.0f, g_chk_move = 0.0f, g_chk_at = -1000.0f;
+int g_chk_frames = 0;
+V g_chk_last{0, 0, 0};
+bool g_chk_have_last = false;
+}
+
+void check_same_frame() {
+    if (g_n == 0 || !g_show) { g_chk_have_last = false; return; }
+    MO* t = pool::object_transform(pool::GUN_FIRST);
+    Vec3 drawn{};
+    if (t == nullptr || !tf_pos().value(t, &drawn, sizeof drawn) || !std::isfinite(drawn.x)) return;
+    const V mid{(g_tube[0].a.x + g_tube[0].b.x) * 0.5f, (g_tube[0].a.y + g_tube[0].b.y) * 0.5f, (g_tube[0].a.z + g_tube[0].b.z) * 0.5f};
+    const V e{drawn.x - mid.x, drawn.y - mid.y, drawn.z - mid.z};
+    g_chk_err = std::fmax(g_chk_err, std::sqrt(e.x * e.x + e.y * e.y + e.z * e.z));
+    if (g_chk_have_last) {
+        const V m{mid.x - g_chk_last.x, mid.y - g_chk_last.y, mid.z - g_chk_last.z};
+        g_chk_move = std::fmax(g_chk_move, std::sqrt(m.x * m.x + m.y * m.y + m.z * m.z));
+    }
+    g_chk_last = mid;
+    g_chk_have_last = true;
+    ++g_chk_frames;
+    const float now = now_s();
+    if (now - g_chk_at < 10.0f) return;
+    if (g_lines++ < MAX_LINES)
+        LOGI("%s gunshapes: same-frame check (F-488), %d frames: the first shape drawn up to %.2f mm from where the gun puts it; the gun moved up to %.1f mm a frame (the old lag)",
+             TAG, g_chk_frames, g_chk_err * 1000.0f, g_chk_move * 1000.0f);
+    g_chk_at = now;
+    g_chk_err = g_chk_move = 0.0f;
+    g_chk_frames = 0;
+}
+
 int tubes(const Tube*& out) { out = g_tube; return g_n; }
 
 std::string state_json() {

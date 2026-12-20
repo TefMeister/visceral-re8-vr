@@ -57,6 +57,10 @@ enum Ball : int {
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
+// 2026-12-20 (F-488): after the flush and every part that asks from the drawn gun and hands (gunshapes::place(),
+// fingerwall::after_flush()): the balls asked since pose() placed NOW, on this frame. Returns how many.
+int pose_late();
+MO* object_transform(int index);   // a READY ball's own transform (nullptr: none), for read-back checks
 
 // THE SPHERES' COLOURS BY PART GROUP (RE8-122, Tefa 2026-12-11: "slides, bolts and pump handles are always same
 // colour, drum the same colour ... mag, front grip, parts to be grouped by different colour spheres"). The colour of
