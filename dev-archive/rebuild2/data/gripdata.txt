@@ -13,6 +13,10 @@
 # the slide = b178 hand_holds.json "ri3046_Inventory:slide:v2" and ":slide-from-left:v2"; the magazine has none yet
 hold ri3046_Inventory grip       -0.00132 -0.05783 -0.02048  0.130053  0.144182 -0.965801  0.171833
 hold ri3046_Inventory slide      -0.02046 -0.14456  0.12618  0.130034  0.144213 -0.965826  0.171680
-# 2026-12-19 (RE8-200): the overhand rack hold, placed by numbers (tools/sim/placer.py: palm over the slide's left top edge,
-# index and middle hooked over the top onto its right side, thumb on the left), learned in play; was: hold ri3046_Inventory slide-left -0.08939 -0.17590  0.13826  0.103175  0.413061  0.890219  0.162004
-hold ri3046_Inventory slide-left -0.06302 -0.13146 0.12955 0.209183 0.590930 0.595420 0.502513
+# 2026-12-20 (RE8-200, rebuilt from real reference photos): THE OVERHAND RACK CLAW. The back of the hand up the slide's
+# left side, the knuckles 10-15 mm above its top-left edge, index and middle across the top and hooked down its right side
+# (pads on the rear serrations, behind the ejection port), the thumb lying forward along the left side. Placed by numbers
+# (placer.py place -0.49,0.87,0 0,0,1 20,76,8 = the wrist->knuckles way, the knuckle line, the middle knuckle in mm) and
+# turned into this hold by the right hand target's place in the gun (note 2026-12-20b). Every bone 0-1 mm from the slide.
+# Was (2026-12-19, its knuckle bones 8-20 mm inside the slide): hold ri3046_Inventory slide-left -0.06302 -0.13146 0.12955 0.209183 0.590930 0.595420 0.502513
+hold ri3046_Inventory slide-left -0.05704 -0.09846 0.01652 0.521387 0.225671 0.816256 0.104662

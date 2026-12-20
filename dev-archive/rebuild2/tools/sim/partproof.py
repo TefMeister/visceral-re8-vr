@@ -101,4 +101,5 @@ if __name__ == "__main__":
     elif a[0] == "home": home()
     elif a[0] == "shot": shot(a[1])
     elif a[0] == "play": play(a[1], a[2], [int(x) for x in a[3:]] or [0, 15, 30, 45, 60])
-    elif a[0] == "free": setcmd(puppet=0, lg=0, zone="", move="", step=0); print("the hand is free")
+    elif a[0] == "free":   # 2026-12-20: also clears placer.py's pose (a pose left set blocks the app's slider: part_step)
+        setcmd(puppet=0, lg=0, zone="", move="", step=0, pose=None); print("the hand is free")
