@@ -74,12 +74,12 @@ shows as AIR (2-3.6 mm) instead, so the lag itself is old: the hand target follo
 
 ## 5. One Wan 2.2 clip (Tefa's added idea, relayed at ~16:4x: "with wan 2.2 you could also generate a short clip of reloading")
 
-One 3-second clip (local Wan 2.2 14B, Lightning 4 steps, 49 frames, seed 21, 114 s; free RAM sat at ~2 GB the whole
-time, so only one): `pictures-2026-12-20/re8-201-wan-clip-rack-and-let-go-every-4th-frame.jpg` (the mp4 kept locally).
-Usable for the let-go: the hand sits draped over the slide's rear (knuckles about level with the top, palm on the near
-side), and on release **the fingers spring open wide and the hand leaves fast**, in a few frames; that matches RE8-201's
-0.25 s ease-open. It does not show the squeeze, and the gun flips round mid-clip (a maker fault). More angles would need
-the RAM free of everything else; not worth it before Tefa's look.
+One 3-second clip (local Wan 2.2 14B, Lightning 4 steps, 49 frames, seed 21; free RAM ~2 GB throughout):
+`pictures-2026-12-20/re8-201-wan-clip-rack-and-let-go-every-4th-frame.jpg`. **[disproved 2026-12-20, Tefa: "completely
+wrong"] USELESS AS A REFERENCE:** the left hand lies flat on the FRONT of the slide by the muzzle (not over its rear), the
+slide is never racked, and mid-clip the gun turns round while the hand waves off. My first reading ("usable for the
+let-go") came from small tiles and was wrong; nothing of the hold was taken from it (the hold was built before it, from
+the photos). A Wan prompt for this would need a start picture (picture-to-video from a good FLUX still), not words alone.
 
 ## 6. Hand LoRAs for the FLUX pictures (installed by another window the same evening)
 
