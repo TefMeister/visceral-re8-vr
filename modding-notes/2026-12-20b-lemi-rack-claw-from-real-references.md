@@ -72,6 +72,15 @@ shows as AIR (2-3.6 mm) instead, so the lag itself is old: the hand target follo
   and the right (taken with the first, stronger squeeze, -66: the shape is the same, the middle closes a little less now).
   From the left it matches the side photo: the back of the hand over the slide's rear, the thumb lying forward.
 
+## 5. One Wan 2.2 clip (Tefa's added idea, relayed at ~16:4x: "with wan 2.2 you could also generate a short clip of reloading")
+
+One 3-second clip (local Wan 2.2 14B, Lightning 4 steps, 49 frames, seed 21, 114 s; free RAM sat at ~2 GB the whole
+time, so only one): `pictures-2026-12-20/re8-201-wan-clip-rack-and-let-go-every-4th-frame.jpg` (the mp4 kept locally).
+Usable for the let-go: the hand sits draped over the slide's rear (knuckles about level with the top, palm on the near
+side), and on release **the fingers spring open wide and the hand leaves fast**, in a few frames; that matches RE8-201's
+0.25 s ease-open. It does not show the squeeze, and the gun flips round mid-clip (a maker fault). More angles would need
+the RAM free of everything else; not worth it before Tefa's look.
+
 ## Things learned
 
 - `placer.py` leaves `pose` in evp_cmd.json and `partproof.py free` does not clear it: the app's slider then does
