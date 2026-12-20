@@ -4,6 +4,24 @@ Tefa, 2026-12-20: *"take notes of all the tuning and fixes we do, so you'll reme
 BEFORE placing any hand on any gun part (slide, pump, bolt, magazine, foregrip), in Village and in every other game
 built the same way. Each gun adds a section at the bottom; a lesson that holds for every gun goes into the method.
 
+## WHO DOES WHAT (Tefa, 2026-12-20 ~17:2x, standing)
+
+*"what i ask of you is to just place the hand in the activation zone with all the functionality of what the weapons need
+in every zone. i'll do the hand poses"*. Claude: every zone of every weapon docks the hand roughly in place and its job
+works (rack, pump, magazine out / in, bolt...), checked by robot. **Tefa makes the poses** (mouse and keyboard in the EVP
+app). The method below is for placing the hand roughly and checking it; do not spend time on finger poses unless asked.
+
+## LEARNING FROM TEFA'S POSES (RE8-213, 2026-12-20)
+
+- The EVP app's recorder logs every change Tefa makes (pose files, the hand's place, moves, zones, shapes, holds) to
+  `<game>\reframework\data\hand_poser\pose_diary.jsonl`; **SAVE MILESTONE** (Hand poses tab) keeps a pose Tefa calls
+  good in `hand_poser\milestones\<gun>\`; **SAVE COMPLETE** keeps a finished gun (all its poses, moves, zones, shapes,
+  holds) in `hand_poser\complete\<gun> <time>\`.
+- After a posing session: `python tools/sim/posediary.py summary [since <date>]` (what moved most, start -> end, the
+  marks), then `posediary.py keep` (copies all of it into the repo's `pose-library/`), commit.
+- Before setting up a new gun: read the COMPLETE gun of the same kind (pistol slide, pump, magazine...) and its
+  milestones in `pose-library/`, and start the new gun's poses from them, not from guesses.
+
 ## The method (as of the LEMI, 2026-12-20)
 
 1. **References first, before the game.** Real photos of people doing that exact move (web search: "<move> technique",
