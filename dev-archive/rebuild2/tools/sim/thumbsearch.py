@@ -2,11 +2,12 @@
 import json, math, os, sys, time, itertools
 sys.path.insert(0, os.path.expanduser("~/github-backups/visceral-re8-vr/dev-archive/rebuild2/tools/sim"))
 import evp
-P = r"C:/Steam/steamapps/common/Resident Evil Village BIOHAZARD VILLAGE/reframework/data/hand_poser/guns/LEMI @ slide from the left.json"
+P = r"C:/Steam/steamapps/common/Resident Evil Village BIOHAZARD VILLAGE/reframework/data/hand_poser/guns/" + os.environ.get("POSEFILE", "LEMI @ slide from the left.json")
+Z0, Z1 = float(os.environ.get("ZMIN", "-22")), float(os.environ.get("ZMAX", "60"))
 def setj(j):
     d = json.load(open(P)); d["joints"].update(j); json.dump(d, open(P, "w"), separators=(",", ":"))
 def side_dist(p):   # to the slide's left face, x = 19 (skin), y 40..62, z -22..60
-    y = min(max(p[1], 40), 62); z = min(max(p[2], -22), 60); return math.dist(p, (19, y, z))
+    y = min(max(p[1], 40), 62); z = min(max(p[2], Z0), Z1); return math.dist(p, (19, y, z))
 res = []
 for y1, z1, y2, z2 in itertools.product((-30, -15, 0, 15, 30, 45), (0, 15, 30), (-30, 0, 30), (-40, -15, 10)):
     setj({"L_Thumb1": [0, y1, z1], "L_Thumb2": [0, y2, z2], "L_Thumb3": [0, 0, 0]}); time.sleep(0.35)

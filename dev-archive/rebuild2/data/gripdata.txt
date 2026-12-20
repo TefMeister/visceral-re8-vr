@@ -12,7 +12,11 @@
 # holds: the two-handed grip = b178 grip_spots.json "3046" ("the game's grip", 2026-10-25 01:10);
 # the slide = b178 hand_holds.json "ri3046_Inventory:slide:v2" and ":slide-from-left:v2"; the magazine has none yet
 hold ri3046_Inventory grip       -0.00132 -0.05783 -0.02048  0.130053  0.144182 -0.965801  0.171833
-hold ri3046_Inventory slide      -0.02046 -0.14456  0.12618  0.130034  0.144213 -0.965826  0.171680
+# 2026-12-20 (RE8-200, Tefa: the right-side rack = "2", the SLINGSHOT PINCH): the web of the hand behind the slide, palm
+# forward-down, index and middle hooked round the slide's right side at its rear, thumb along the top-left edge; placed
+# `placer.py place -1,0,0 0,0.87,0.5 5,77,-30` (HAND-HOLD-PLAYBOOK.md). Was (b178, floating 6-12 cm off):
+# hold ri3046_Inventory slide      -0.02046 -0.14456  0.12618  0.130034  0.144213 -0.965826  0.171680
+hold ri3046_Inventory slide -0.02837 -0.11780 0.09385 -0.525292 -0.753814 -0.348032 -0.186300
 # 2026-12-20 (RE8-200, rebuilt from real reference photos): THE OVERHAND RACK CLAW. The back of the hand up the slide's
 # left side, the knuckles 10-15 mm above its top-left edge, index and middle across the top and hooked down its right side
 # (pads on the rear serrations, behind the ejection port), the thumb lying forward along the left side. Placed by numbers

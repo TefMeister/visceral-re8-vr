@@ -52,6 +52,12 @@ built the same way. Each gun adds a section at the bottom; a lesson that holds f
   The thumb's base sits by the wrist, so a thumb pointing back toward the shooter crosses behind the slide into the
   right hand; a thumb pointing up floats in the air. Search it by numbers (`tools/sim/thumbsearch.py`; score: the pad near the part's side, the
   gap to everything > -1 mm) rather than by eye.
+- **Palm direction decides which way the fingers curl.** For Ethan's LEFT hand: palm normal = knuckle line (index->middle)
+  x the fingers' way. Check it before placing: the first slingshot try had the knuckle line pointing down, the palm
+  faced BACK and the fingers curled toward Ethan. Fingers pointing to the gun's right and curling forward need the
+  knuckle line pointing UP (index below the middle).
+- **The thumb's reach is set by the hold**: with the slingshot's high hand the thumb cannot reach down the slide's side;
+  the best is along the top-left edge. Decide the thumb's spot BEFORE placing the hand, not after.
 - **Leftover commands block things:** `placer.py` leaves `pose` set (the app's slider then does nothing): clear with
   `python evp.py set pose=` (`partproof.py free` clears it since 2026-12-20). `rackcheck.py` leaves the slider holding
   the part pulled: clear with `python evp.py set puppet=0 lg=0 zone= move= step=0` before a real pull.
@@ -70,8 +76,23 @@ built the same way. Each gun adds a section at the bottom; a lesson that holds f
   side (pads on the rear serrations), thumb along the upper left side, forward.
 - Hold: `hold ri3046_Inventory slide-left -0.05704 -0.09846 0.01652 0.521387 0.225671 0.816256 0.104662`
   (placed `place -0.49,0.87,0 0,0,1 20,76,8`). Pose: index/middle F1 -50, F2 -80, F3 -25; keys @18/42/60 F1 -62 / -56;
-  track `rack-left` keys 0 / 18 (+1.5 mm) / 42 (+1.5 mm, -2 deg) / 60 (same). Old `slide` zone off.
+  track `rack-left` keys 0 / 18 (+1.5 mm) / 42 (+1.5 mm, -2 deg) / 60 (same). The `slide` zone is back ON
+  (Tefa wants the right-side rack too: the slingshot below; nearest zone centre decides).
 - Result: every bone 0-1 mm from the slide on every frame; thumb clear of the right hand through the pull; on the grab
   frame alone the middle fingertip brushes the right trigger finger (3.7 mm), gone from frame 12.
-- Waiting: Tefa's look in the headset (RE8-200 / 201 / 199).
+- Tefa watched it live on the robot (17:0x): thumb fixed (it went through the right thumb), then "close enough for me
+  to fine tune it with mouse and keyboard".
 - Note: `2026-12-20b-lemi-rack-claw-from-real-references.md`.
+
+### LEMI (ri3046), slide from the right: the slingshot pinch (2026-12-20 17:1x, Tefa chose "2" over the mirror claw)
+- Real hold: the hand behind the slide's rear, palm forward-down, index (and the middle above it) hooked round the
+  slide's right side at the rear serrations, thumb on the left; the strong hand punches the gun forward.
+- Hold: `hold ri3046_Inventory slide -0.02837 -0.11780 0.09385 -0.525292 -0.753814 -0.348032 -0.186300`
+  (placed `place -1,0,0 0,0.87,0.5 5,77,-30`: wrist->knuckles to the gun's right, knuckle line up-forward, the middle
+  knuckle above the slide's rear). Pose `LEMI @ slide.json`: index F1 -30 F2 -75 F3 -30, middle F1 -30 F2 -70 F3 -30,
+  thumb `Thumb1 [0,30,15]`, `Thumb2 [0,0,-40]` (along the top-left edge; it cannot reach the side from this hold).
+  Track `rack` unchanged (b178's keys: -7 deg at 0).
+- Result: index, middle and thumb 0-0.9 mm from the slide on every frame (index 2.3 at full pull); the index tip
+  touches Ethan's right hand 3.6 mm on frames 0-20. No squeeze keys yet.
+- Waiting: Tefa fine-tunes it with mouse and keyboard (EVP app), like the left one.
+- Script: `tools/sim/setslidehold.py "<hold line>"` writes a hold line into the game's gripdata.txt.
