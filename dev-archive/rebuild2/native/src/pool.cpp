@@ -479,14 +479,15 @@ void step_ball(int i, float now) {
         return;                                                                   // no holder: asked again later
     }
     switch_on(b.go, b.mesh);                                                      // no material: see the top
-    // 2026-12-17 (RE8-164 stage 2 / RE8-178, b260): the finger shapes are as thick as the fingers or thinner, so a solid
-    // ball in the world sits INSIDE the skin and the sleeve and is never seen [measured b259: 44 made, none visible].
-    // Tefa wants "a colour that sits on top of the skin and clothing": these are drawn over everything instead.
-    if (i >= FINGER_FIRST && i < GUN_FIRST) {   // and (RE8-179) the added zone spheres on the hands; NOT the gun's shapes (RE8-198: drawn with depth, so the band that stands out of the gun shows)
-        dyn_ptr(b.mesh, "set_IgnoreDepth", {as_arg(true)});
+    // The finger shapes and the added zone spheres on the hands: until b285 drawn over everything (b260, Tefa then: "a colour
+    // that sits on top of the skin"). 2026-12-22 (RE8-218, Tefa: "solid, but tucked in"): drawn IN THE WORLD like the gun's
+    // shapes, so only what stands out of skin, cloth and gun shows. shapes_on_top.txt in the data folder = the old look.
+    if (i >= FINGER_FIRST && i < GUN_FIRST) {   // the finger shapes and (RE8-179) the added zone spheres on the hands
+        std::error_code ec; const bool on_top = std::filesystem::exists(paths::data(L"shapes_on_top.txt"), ec);
+        if (on_top) dyn_ptr(b.mesh, "set_IgnoreDepth", {as_arg(true)});
         bool over = false;
         dyn_value(b.mesh, "get_IgnoreDepth", &over, sizeof over);
-        if (i == FINGER_FIRST) LOGI("%s pool: the finger shapes are drawn over everything (read back: %s)", TAG, over ? "yes" : "NO");
+        if (i == FINGER_FIRST) LOGI("%s pool: the finger shapes are drawn %s (over everything, read back: %s)", TAG, on_top ? "ON TOP (shapes_on_top.txt)" : "in the world, tucked in", over ? "yes" : "no");
     }
     b.stage = Stage::CHECK;
     b.set_at = now;
