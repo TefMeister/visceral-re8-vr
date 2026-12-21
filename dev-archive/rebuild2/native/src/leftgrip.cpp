@@ -3,6 +3,7 @@
 #include "leftgrip.h"
 
 #include "bridge.h"
+#include "fingerwall.h"
 #include "gun.h"
 #include "json_mini.h"
 #include "jointwriter.h"
@@ -285,6 +286,30 @@ bool real_left(Vec3& out) {
     return room_point(lc, out);
 }
 
+// 2026-12-21 (F-504, Tefa: "i can't put my hand into a grip zone for the magazine"; the robot on the simulator: the drawn
+// hand 4.5 cm from the magazine zone's middle was NOT in it, while one 9.5 cm away was): the grip zones were measured from
+// the CONTROLLER's point, which sits several cm off the hand as drawn, and the small magazine zone (4.6 cm) missed it.
+// Now they are measured from the PALM AS DRAWN (the finger wall's palm: the wrist to the middle finger's knuckle, its
+// middle), where Tefa sees the hand; the controller only when the finger wall has no arms. The reload's well and the
+// moves keep the controller's point (real_left_hand), as tuned.
+bool zone_hand(Vec3& out) {
+    if (!switches::off("fingerwall")) {
+        if (const fingermath::Arm* arms = fingerwall::arms()) {
+            const fingermath::Tube& palm = arms[0].shape[fingermath::PALM];   // arm 0 = the left
+            const Vec3 p{(palm.a.x + palm.b.x) * 0.5f, (palm.a.y + palm.b.y) * 0.5f, (palm.a.z + palm.b.z) * 0.5f};
+            if (std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && (p.x != 0.0f || p.y != 0.0f || p.z != 0.0f)) { out = p; return true; }
+        }
+    }
+    return real_left(out);
+}
+
+// zones.json "_visual": { "see_through": false } turns the lit-when-inside look off
+bool see_through() {
+    const json::Value* v = g_zone_file.get("_visual");
+    const json::Value* st = v != nullptr ? v->get("see_through") : nullptr;
+    return !(st != nullptr && st->kind == json::Value::BOOL && !st->b);
+}
+
 MO* array_element(MO* arr, int i) {
     if (!is_managed(arr)) return nullptr;
     MO* e = dyn_ptr(arr, "GetValue(System.Int32)", {(void*)(intptr_t)i});
@@ -440,7 +465,7 @@ void pose() {
     puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
     const std::string gun = g.kind->id;
     Vec3 real{};
-    const bool have_real = real_left(real);
+    const bool have_real = zone_hand(real);   // F-504: the palm as drawn
     std::vector<Seen> seen;
     Part near_part = nearest(*g.kind, have_real ? &real : nullptr, rp, rq, seen);
     // 2026-12-02 (reload.h): a magazine that is not in the gun cannot be held there
@@ -464,7 +489,7 @@ void pose() {
         for (const auto& z : seen) {
             if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
             if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) {
-                const int slot = pool::ball_slot(pool::ZONE_FIRST + n, hand_inside_line(z.a, z.b, z.zone.r));
+                const int slot = pool::ball_slot(pool::ZONE_FIRST + n, have_real && seg_dist(real, z.a, z.b) < z.zone.r && see_through());
                 if (z.zone.len > 0.0f) pool::tube(slot, z.a, z.b, z.zone.r, colour_of(z.part));   // RE8-180: stretched
                 else pool::ball(slot, z.centre, z.zone.r, colour_of(z.part));
             }
@@ -548,9 +573,7 @@ bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
 }
 bool hand_inside(const Vec3& centre, float radius_m) { return hand_inside_line(centre, centre, radius_m); }
 bool hand_inside_line(const Vec3& a, const Vec3& b, float radius_m) {
-    const json::Value* v = g_zone_file.get("_visual");
-    const json::Value* st = v != nullptr ? v->get("see_through") : nullptr;
-    if (st != nullptr && st->kind == json::Value::BOOL && !st->b) return false;
+    if (!see_through()) return false;
     Vec3 hand{};
     return real_left(hand) && seg_dist(hand, a, b) < radius_m;
 }
