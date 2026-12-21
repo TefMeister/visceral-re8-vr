@@ -17,6 +17,10 @@ app). The method below is for placing the hand roughly and checking it; do not s
   `<game>\reframework\data\hand_poser\pose_diary.jsonl`; **SAVE MILESTONE** (Hand poses tab) keeps a pose Tefa calls
   good in `hand_poser\milestones\<gun>\`; **SAVE COMPLETE** keeps a finished gun (all its poses, moves, zones, shapes,
   holds) in `hand_poser\complete\<gun> <time>\`.
+- **Learn ONLY from the MILESTONE and COMPLETE saves** (Tefa 2026-12-21: *"just learn from the milestone ones and
+  complete ones, i think me messing around with sliders and you trying to make sense of this might be maddening"*). The
+  diary's slider-by-slider lines are Tefa trying things: never read them for meaning, never ask about them. They stay
+  only as a record (to rebuild a pose that was lost).
 - After a posing session: `python tools/sim/posediary.py summary [since <date>]` (what moved most, start -> end, the
   marks), then `posediary.py keep` (copies all of it into the repo's `pose-library/`), commit.
 - Before setting up a new gun: read the COMPLETE gun of the same kind (pistol slide, pump, magazine...) and its
