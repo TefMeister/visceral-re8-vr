@@ -16,7 +16,7 @@ from ctypes import wintypes
 u, g = ctypes.windll.user32, ctypes.windll.gdi32
 try: u.SetProcessDPIAware()
 except Exception: pass
-TITLE = "Enhanced VR Presence"
+TITLE = "Enhanced V"   # 2026-12-21: the app is titled "Enhanced Virtual Presence" now; both start so
 BM_CLICK = 0x00F5
 EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 

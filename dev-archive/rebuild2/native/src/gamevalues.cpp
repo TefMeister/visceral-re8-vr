@@ -116,23 +116,30 @@ void read(const File& f, float out[FILE_MAX]) {
 
 // F-373 (2026-12-17): each number keeps the look the file gave it ("6.0" stays "6.0", "7" stays "7"), and the line
 // ends in LF as the build's own file, so the builds check does not see a file changed when no number is
-void dotted(const File& f, bool out[FILE_MAX]) {
+// 2026-12-21 (F-373 again, fingerwall.txt): also says how many numbers the file holds, so a set writes no more than that
+int dotted(const File& f, bool out[FILE_MAX]) {
     for (int i = 0; i < FILE_MAX; i++) out[i] = false;
     FILE* in = _wfopen(paths::data(f.name).c_str(), L"r");
-    if (in == nullptr) return;
+    if (in == nullptr) return 0;
     char word[64];
-    for (int i = 0; i < f.count && std::fscanf(in, "%63s", word) == 1; i++) out[i] = std::strchr(word, '.') != nullptr;
+    int have = 0;
+    for (int i = 0; i < f.count && std::fscanf(in, "%63s", word) == 1; i++, have++) out[i] = std::strchr(word, '.') != nullptr;
     std::fclose(in);
+    return have;
 }
 
 // the whole file again, through a temporary one, so its owner never reads half a line
-bool write(const File& f, const float v[FILE_MAX]) {
+// 2026-12-21 (F-373 again): an older file with fewer numbers than the table (b283's fingerwall.txt holds 16 of 18) is
+// written back with its own count, the set number's place included: the numbers it lacked stay the reader's fallbacks
+// instead of being added, so a set and a set back leave the file as it was (the builds check saw it grow by "1 0.5")
+bool write(const File& f, const float v[FILE_MAX], int index) {
     bool dot[FILE_MAX];
-    dotted(f, dot);
+    const int have = dotted(f, dot);
+    const int count = have == 0 ? f.count : std::clamp(std::max(have, index + 1), 1, f.count);   // no file yet: all of them
     const std::wstring path = paths::data(f.name), tmp = path + L".bridge-new";
     FILE* out = _wfopen(tmp.c_str(), L"wb");
     if (out == nullptr) return false;
-    for (int i = 0; i < f.count; i++) {
+    for (int i = 0; i < count; i++) {
         const float n = std::round(v[i] * 10.0f) / 10.0f;
         const bool whole = std::fabs(n - std::round(n)) < 0.001f;
         if (i > 0) std::fputc(' ', out);
@@ -158,7 +165,7 @@ int set_value(const char* text, void* ctx) {
     float n[FILE_MAX];
     read(*v.file, n);
     n[v.index] = std::clamp(x / v.scale, v.lo, v.hi);
-    return write(*v.file, n) ? 0 : -1;
+    return write(*v.file, n, v.index) ? 0 : -1;
 }
 
 } // namespace

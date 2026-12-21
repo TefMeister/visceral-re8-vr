@@ -11,6 +11,11 @@ if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is
 # Game, whose autosave wrote over the Auto Save slot. So the whole save folder is copied away before every start.
 SAVES="$(ls -d /c/Steam/userdata/*/1196590/remote/win64_save 2>/dev/null | head -1)"
 if [ -n "$SAVES" ]; then KEEP="/d/claude video game stuff/save-backups/village-robot-starts/$(date +%Y-%m-%d_%H-%M-%S)"; mkdir -p "$KEEP" && cp -a "$SAVES/." "$KEEP/" && echo "saves copied away first"; fi
+# 2026-12-21 (memory named-saves-every-game): a NAME (savelib.py list) instead of a number puts that named save into
+# Load Game slot 1 and loads slot 1, so the run starts where the name says whatever Tefa did with the slots since.
+# The save folder's hashes are kept beside it (savelib.py same <file> afterwards says what the run changed).
+case "$SLOT" in [a-z]*) if [ "$SLOT" != "you" ]; then python "$S/savelib.py" put "$SLOT" 1 || exit 5; SLOT=1; fi;; esac
+python "$S/savelib.py" hashes --json > "$S/__pycache__/saves_before.json" 2>/dev/null
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
 # 2026-12-16: VR Bench's start was refused (another session's game lock) and the game started anyway: the robot's hands
 # never reached it and they hung down. Without VR Bench on, the game is not started.
