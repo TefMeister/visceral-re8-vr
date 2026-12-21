@@ -39,6 +39,8 @@ struct Shape {
     float len = 0.0f, r = 0.01f, yaw = 0.0f, pitch = 0.0f;
     bool own = false;
     float rgb[3]{1, 1, 1};
+    struct Node { V off{0, 0, 0}; float r = 0.004f; };
+    std::vector<Node> nodes;   // 2026-12-22 (RE8-219): small spheres of their own from the shape's middle (its joint's axes), measured and drawn with it
 };
 
 json::Value g_file;
@@ -57,6 +59,8 @@ bool g_dirty = true;                         // the file or the gun changed: the
 
 Tube g_tube[MAX];
 int g_n = 0;
+int g_node_sel = -1;          // RE8-219: the picked node of the picked shape (-1 = the shape itself)
+int g_tube_src[MAX]{};        // the shape each measured tube came from (a node's tube names its shape)
 bool g_sel_ok = false;
 Vec3 g_sel_at{};
 Quat g_sel_q{0, 0, 0, 1};
@@ -97,6 +101,8 @@ void read_file() {
     g_dirty = true;
     const json::Value* sel = v.get("sel");
     g_sel = sel != nullptr && sel->kind == json::Value::NUM ? (int)sel->n : -1;
+    const json::Value* nsel = v.get("node");
+    g_node_sel = nsel != nullptr && nsel->kind == json::Value::NUM ? (int)nsel->n : -1;
     const json::Value* show = v.get("show");
     g_show = show == nullptr || show->kind != json::Value::BOOL || show->b;
 }
@@ -146,6 +152,10 @@ void cut(const gun::Now& g) {
                 s.own = true;
                 for (int j = 0; j < 3; ++j) s.rgb[j] = c->arr[j].kind == json::Value::NUM ? (float)c->arr[j].n : 1.0f;
             }
+            if (const json::Value* nl = z.get("nodes"); nl != nullptr && nl->kind == json::Value::ARR)
+                for (const auto& n : nl->arr)
+                    if (n.kind == json::Value::OBJ && s.nodes.size() < 12)
+                        s.nodes.push_back({V{num(n, "x", 0.0f), num(n, "y", 0.0f), num(n, "z", 0.0f)}, std::fmin(0.1f, std::fmax(0.001f, num(n, "r", 0.004f)))});
             g_shapes.push_back(s);
             if (!s.on.empty() && g_joints.find(s.on) == g_joints.end() && g.transform != nullptr) {
                 MO* j = jointwriter::joint_by_name(g.transform, wide(s.on).c_str());   // a joint not on the candidates' list
@@ -183,6 +193,8 @@ void place() {
     if (g.transform == nullptr) { g_gun_gen = ~0u; return; }
     cut(g);
     constexpr float D2R = 3.14159265f / 180.0f;
+    static Vec3 line_a[MAX], line_b[MAX];
+    int lines = 0;
     for (int i = 0; i < (int)g_shapes.size() && g_n < MAX; ++i) {
         const Shape& s = g_shapes[i];
         Vec3 p{};
@@ -194,14 +206,35 @@ void place() {
         const float h = s.len * 0.5f;
         const Vec3 a{c.x - d.x * h, c.y - d.y * h, c.z - d.z * h}, b{c.x + d.x * h, c.y + d.y * h, c.z + d.z * h};
         g_tube[g_n] = {V{a.x, a.y, a.z}, V{b.x, b.y, b.z}, s.r, GUN_AIR_M};
+        g_tube_src[g_n] = i;
+        const float PALE[3] = {0.72f, 0.72f, 0.72f};
         if (g_show) {
             const int slot = pool::GUN_FIRST + g_n;
             pool::tube(slot, a, b, s.r, pool::Colour::WALL);
-            const float* rgb = i == g_sel ? PICKED_RGB : s.own ? s.rgb : DEFAULT_RGB;
+            const float* rgb = i != g_sel ? (s.own ? s.rgb : DEFAULT_RGB) : g_node_sel < 0 ? PICKED_RGB : PALE;
             pool::ball_rgb(slot, rgb[0], rgb[1], rgb[2]);
         }
         if (i == g_sel) { g_sel_ok = true; g_sel_at = c; g_sel_q = q; }
         ++g_n;
+        for (int n = 0; n < (int)s.nodes.size() && g_n < MAX; ++n) {   // RE8-219: its nodes, each a ball of its own
+            const Vec3 nw = c + rotate(q, Vec3{s.nodes[n].off.x, s.nodes[n].off.y, s.nodes[n].off.z});
+            g_tube[g_n] = {V{nw.x, nw.y, nw.z}, V{nw.x, nw.y, nw.z}, s.nodes[n].r, GUN_AIR_M};
+            g_tube_src[g_n] = i;
+            if (g_show) {
+                const int slot = pool::GUN_FIRST + g_n;
+                pool::ball(slot, nw, s.nodes[n].r, pool::Colour::WALL);
+                const float* rgb = i != g_sel ? (s.own ? s.rgb : DEFAULT_RGB) : (g_node_sel < 0 || n == g_node_sel) ? PICKED_RGB : PALE;
+                pool::ball_rgb(slot, rgb[0], rgb[1], rgb[2]);
+                if (lines < MAX) { line_a[lines] = nw; line_b[lines++] = c; }
+            }
+            ++g_n;
+        }
+    }
+    for (int k = 0; k < lines; ++k) {   // the thin lines node-to-shape, in the last slots (drawn only, never measured)
+        const int e = MAX - 1 - k;
+        if (e < g_n) break;
+        pool::tube(pool::GUN_FIRST + e, line_a[k], line_b[k], 0.0007f, pool::Colour::WALL);
+        pool::ball_rgb(pool::GUN_FIRST + e, 1.0f, 1.0f, 1.0f);
     }
 }
 
@@ -234,7 +267,7 @@ void after_flush() {
                 g_said_at[s][f] = now;
                 const int w = g_gaps[s].with[f];
                 LOGI("%s gunshapes: the %s %s is %.1f mm inside the gun's shape %d (%s)", TAG, s == 0 ? "left" : "right", FINGER_WORD[f],
-                     -g_gaps[s].gap[f] * 1000.0f, w, w < (int)g_shapes.size() ? g_shapes[w].name.c_str() : "?");
+                     -g_gaps[s].gap[f] * 1000.0f, w, w >= 0 && w < g_n && g_tube_src[w] < (int)g_shapes.size() ? g_shapes[g_tube_src[w]].name.c_str() : "?");
             }
             g_inside[s][f] = in;
         }

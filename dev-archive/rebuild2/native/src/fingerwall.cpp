@@ -173,9 +173,20 @@ void draw(const Arm arm[2]) {
 // WHITE, so it can be found among the others. Read again within HZ_CHECK_S of a change (a drag in the app writes it).
 constexpr float HZ_CHECK_S = 0.05f;
 const float HZ_PICKED_RGB[3] = {1.0f, 1.0f, 1.0f};
-struct HandZone { int side = 0; int shape = 0; V off{0, 0, 0}; float len = 0.0f, r = 0.01f; bool own = false; float rgb[3]{1, 1, 1}; };
+// 2026-12-22 (RE8-219, the app's Spheres tab): a sphere's line may be TURNED on its bone ("yaw" / "pitch", degrees, about
+// the bone joint's own y and x; 0 / 0 = along the bone, as before), and it may carry NODES: small spheres of their own at
+// a place from its middle (the joint's own axes), which collide and are drawn with it, each with a thin line to its middle.
+struct HzNode { V off{0, 0, 0}; float r = 0.004f; };
+constexpr int HZ_NODES_MAX = 12;
+constexpr float HZ_LINE_R = 0.0007f;        // the thin line from a node to its sphere
+const float HZ_PALE_RGB[3] = {0.72f, 0.72f, 0.72f};   // the picked sphere while one of its nodes is the picked thing
+struct HandZone { int side = 0; int shape = 0; V off{0, 0, 0}; float len = 0.0f, r = 0.01f; bool own = false; float rgb[3]{1, 1, 1};
+                  float yaw = 0.0f, pitch = 0.0f; std::vector<HzNode> nodes; };
+struct HzLine { Vec3 a, b; };
 std::vector<HandZone> g_hz;
-int g_hz_sel = -1;
+int g_hz_sel = -1, g_hz_node_sel = -1;
+int g_hz_node[2][EXTRA_MAX];                // which node of its sphere an added shape is (-1 = the sphere itself)
+std::vector<HzLine> g_hz_lines[2];          // drawn only (never measured): node to sphere
 bool g_hz_show = false;
 std::filesystem::file_time_type g_hz_time{};
 float g_hz_checked = -1000.0f;
@@ -203,6 +214,8 @@ void read_handzones() {
     };
     const json::Value* sel = v.get("sel");
     g_hz_sel = sel != nullptr && sel->kind == json::Value::NUM ? (int)sel->n : -1;
+    const json::Value* nsel = v.get("node");
+    g_hz_node_sel = nsel != nullptr && nsel->kind == json::Value::NUM ? (int)nsel->n : -1;
     const json::Value* show = v.get("show");
     g_hz_show = show != nullptr && show->kind == json::Value::BOOL && show->b;
     int per[2] = {0, 0};
@@ -221,6 +234,12 @@ void read_handzones() {
                 h.own = true;
                 for (int j = 0; j < 3; ++j) h.rgb[j] = c->arr[j].kind == json::Value::NUM ? (float)c->arr[j].n : 1.0f;
             }
+            h.yaw = num(&z, "yaw", 0.0f) * 0.01745329f; h.pitch = num(&z, "pitch", 0.0f) * 0.01745329f;
+            if (const json::Value* nl = z.get("nodes"); nl != nullptr && nl->kind == json::Value::ARR)
+                for (const auto& n : nl->arr) {
+                    if (n.kind != json::Value::OBJ || (int)h.nodes.size() >= HZ_NODES_MAX) continue;
+                    h.nodes.push_back({V{num(&n, "x", 0.0f), num(&n, "y", 0.0f), num(&n, "z", 0.0f)}, std::fmin(0.1f, std::fmax(0.001f, num(&n, "r", 0.004f)))});
+                }
             ++per[h.side];
             g_hz.push_back(h);
         }
@@ -234,6 +253,7 @@ MO* joint_of_shape(int s, int k);
 // every added zone sphere onto its arm, from the joints as drawn this frame
 void add_handzones(Arm arm[2]) {
     arm[0].extras = arm[1].extras = 0;
+    g_hz_lines[0].clear(); g_hz_lines[1].clear();
     g_hz_sel_ok = false;
     static Call rot("via.Joint", "get_Rotation", 0), pos("via.Joint", "get_Position", 0);
     for (int i = 0; i < (int)g_hz.size(); ++i) {
@@ -250,8 +270,25 @@ void add_handzones(Arm arm[2]) {
         V dir = base.b - base.a;
         const float l = len(dir);
         dir = l > 1e-5f ? dir * (1.0f / l) : V{1, 0, 0};
+        if (h.yaw != 0.0f || h.pitch != 0.0f) {   // the bone's line, turned about the joint's own x (tilt) then y (turn)
+            Vec3 d = rotate(conjugate(q), Vec3{dir.x, dir.y, dir.z});
+            const float cp = std::cos(h.pitch), sp = std::sin(h.pitch), cy = std::cos(h.yaw), sy = std::sin(h.yaw);
+            d = Vec3{d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp};
+            d = Vec3{d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy};
+            d = rotate(q, d);
+            dir = V{d.x, d.y, d.z};
+        }
         g_hz_src[h.side][a.extras] = i;
+        g_hz_node[h.side][a.extras] = -1;
         a.extra[a.extras++] = {c - dir * (h.len * 0.5f), c + dir * (h.len * 0.5f), h.r, base.air};
+        for (int n = 0; n < (int)h.nodes.size() && a.extras < EXTRA_MAX; ++n) {
+            const Vec3 nw = cw + rotate(q, Vec3{h.nodes[n].off.x, h.nodes[n].off.y, h.nodes[n].off.z});
+            const V nv{nw.x, nw.y, nw.z};
+            g_hz_src[h.side][a.extras] = i;
+            g_hz_node[h.side][a.extras] = n;
+            a.extra[a.extras++] = {nv, nv, h.nodes[n].r, base.air};
+            g_hz_lines[h.side].push_back({nw, cw});
+        }
         if (i == g_hz_sel) { g_hz_sel_ok = true; g_hz_sel_at = cw; g_hz_sel_q = q; }
     }
 }
@@ -265,8 +302,19 @@ void draw_added(const Arm arm[2]) {
             pool::tube(slot, Vec3{t.a.x, t.a.y, t.a.z}, Vec3{t.b.x, t.b.y, t.b.z}, t.r, pool::Colour::FINGER);
             const int src = g_hz_src[s][e];
             const HandZone& h = g_hz[src];
-            const float* c = src == g_hz_sel ? HZ_PICKED_RGB : h.own ? h.rgb : nullptr;
+            const int node = g_hz_node[s][e];
+            const float* c = src != g_hz_sel ? (h.own ? h.rgb : nullptr)
+                           : (g_hz_node_sel < 0 || node == g_hz_node_sel) ? HZ_PICKED_RGB : HZ_PALE_RGB;
             if (c != nullptr) pool::ball_rgb(slot, c[0], c[1], c[2]);
+        }
+    // the thin lines, in the arm's last slots (drawn only: a slot an added shape has is never taken)
+    for (int s = 0; s < 2; ++s)
+        for (int k = 0; k < (int)g_hz_lines[s].size(); ++k) {
+            const int e = pool::EXTRA_PER_ARM - 1 - k;
+            if (e < arm[s].extras) break;
+            const int slot = pool::EXTRA_FIRST + s * pool::EXTRA_PER_ARM + e;
+            pool::tube(slot, g_hz_lines[s][k].a, g_hz_lines[s][k].b, HZ_LINE_R, pool::Colour::FINGER);
+            pool::ball_rgb(slot, 1.0f, 1.0f, 1.0f);
         }
 }
 static_assert(EXTRA_MAX <= pool::EXTRA_PER_ARM, "pool.h EXTRA_PER_ARM is smaller than an arm's added shapes");
