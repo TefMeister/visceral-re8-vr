@@ -24,6 +24,13 @@ constexpr Vec3 PUMP_TRAVEL{0.0f, 0.0f, -0.080f};
 constexpr float SLAM_S = 0.07f;            // a part let go runs its whole travel home in this long (b163, Tefa's word)
 constexpr float SAME_M = 0.0002f;          // a joint read this near what was written last frame was NOT put back by the game
 constexpr int MAX_LINES = 400;
+// A BOLT'S LIFT (2026-12-22, RE8-223; the old build's rack.cpp, worn 2026-10-19 / 10-24): the bolt's joint turns about its
+// own z before it slides ("+60 went into the gun"), on a timer and not by the hand's turn (the controllers' turn readings
+// jumped). Up when a hand takes it, the pull only starts at the top; back home under BOLT_HOME it turns down by itself.
+constexpr float BOLT_TURN_DEG = -60.0f;
+constexpr float BOLT_LIFT_S = 0.12f;
+constexpr float BOLT_HOME = 0.08f;         // the bolt this near home turns down
+constexpr float BOLT_WAS_BACK = 0.50f;     // pulled past this, then home again: the stroke is over (it stays down until LT is let go)
 constexpr const char* MOVE_RACK = "rack";            // the slide's right side / the pump / the bolt
 constexpr const char* MOVE_RACK_LEFT = "rack-left";  // a pistol's slide taken from the left
 constexpr const char* MOVE_MAG = "mag-insert";       // the magazine's (puppet.cpp, reload.cpp): only its frame is told here
@@ -53,6 +60,10 @@ Vec3 g_written{};
 Vec3 g_lag_local{};              // the part's place wanted this frame minus where its joint stood when read
 bool g_pulling = false;          // the hand's pull is live (LT held on a docked part)
 float g_u0 = 0.0f, g_p0 = 0.0f;
+float g_turn = 0.0f;             // a bolt's lift, 0 = down, 1 = up
+Quat g_rest_rot{0, 0, 0, 1};     // the bolt joint's own turn at rest
+bool g_rest_rot_ok = false, g_turn_wrote = false;
+bool g_was_back = false, g_stroke_over = false;
 bool g_closed = false;           // rack.cpp: the part is kept shut until the game lets its own lock go
 constexpr float CLOSED_UNTIL = 0.5f;
 const char* g_by = "none";       // "app" | "hand" | "home" | "none"
@@ -147,6 +158,8 @@ void look(const gun::Now& g) {
     g_rest_ok = g_rest_from_bind = g_driving = g_wrote = g_pulling = false;
     g_p = g_game_p = 0.0f;
     g_closed = false;
+    g_turn = 0.0f;
+    g_rest_rot_ok = g_turn_wrote = g_was_back = g_stroke_over = false;
     g_lag_local = {0, 0, 0};
     g_by = "none";
     if (g.transform == nullptr || g.kind == nullptr || !(g.kind->rack || g.kind->pump)) return;
@@ -161,6 +174,11 @@ void look(const gun::Now& g) {
     for (const auto& f : FOLLOW)
         if (g.id == f.gun) g_follow = jointwriter::joint_by_name(g.transform, f.joint);
     g_travel = pump ? PUMP_TRAVEL : SLIDE_TRAVEL;
+    if (g.kind->bolt) {
+        g_rest_rot_ok = jointwriter::read_local_rotation(g_joint, g_rest_rot);
+        if (g_rest_rot_ok) g_rest_rot = qnorm(g_rest_rot);
+        say(g_rest_rot_ok ? "a bolt: it lifts (%.0f degrees in %.2f s) before it is pulled" : "a bolt, but its joint's turn was NOT READ: no lift", BOLT_TURN_DEG, BOLT_LIFT_S);
+    }
     // the rest: the joint's bind place when the engine gives it (an empty gun's slide is drawn locked back, so the place
     // at the first look can be the pulled one: the old build's worn fault of 2026-11-01), else the place now
     Vec3 now{}, bind{};
@@ -238,8 +256,12 @@ void pose() {
             const float len = length(tr);
             const Vec3 line = rotate(parent_turn(gun), scaled(tr, 1.0f / std::max(len, 1e-6f)));
             const float u = dot(hand - gun.p, line);
-            if (!g_pulling) { g_pulling = true; g_u0 = u; g_p0 = g_driving ? g_p : g_game_p; say("the hand's pull is live (LT on the docked part), from %.0f %% pulled", g_p0 * 100.0f); }
-            g_p = std::clamp(g_p0 + (u - g_u0) / std::max(len, 1e-6f), 0.0f, 1.0f);
+            if (!g_pulling) { g_pulling = true; g_u0 = u; g_p0 = g_driving ? g_p : g_game_p; g_was_back = g_stroke_over = false; say("the hand's pull is live (LT on the docked part), from %.0f %% pulled", g_p0 * 100.0f); }
+            const bool bolt = g.kind->bolt && g_rest_rot_ok;
+            if (bolt && (g_stroke_over || (g_turn < 1.0f && g_p0 <= BOLT_HOME))) g_u0 = u;   // not up yet (or done): the pull's zero is where the hand is
+            g_p = g_stroke_over ? 0.0f : std::clamp(g_p0 + (u - g_u0) / std::max(len, 1e-6f), 0.0f, 1.0f);
+            if (bolt && g_p >= BOLT_WAS_BACK) g_was_back = true;
+            if (bolt && g_was_back && g_p <= BOLT_HOME && !g_stroke_over) { g_stroke_over = true; g_p = 0.0f; say("the bolt is home again: it turns down"); }
             by = "hand";
             live = m;
             hold = true;
@@ -273,10 +295,25 @@ void pose() {
     }
     g_by = by;
 
+    // a bolt's lift: up while a hand has it (and its stroke is not over) or while it is off home, else down
+    bool turning = false;
+    if (g.kind->bolt && g_rest_rot_ok) {
+        const bool up = (hold && !g_stroke_over) || g_p > BOLT_HOME;
+        const float was = g_turn;
+        g_turn = std::clamp(g_turn + (up ? dt : -dt) / BOLT_LIFT_S, 0.0f, 1.0f);
+        if (was < 1.0f && g_turn >= 1.0f) say("the bolt is up");
+        if (was > 0.0f && g_turn <= 0.0f) say("the bolt is down");
+        turning = g_turn > 0.0f || g_turn_wrote;   // one more frame at rest after the way down
+    }
     g_wrote = false;
-    if (!g_driving) return;
+    if (!g_driving && !turning) { g_turn_wrote = false; return; }
     const Vec3 tr = travel_for(live[0] != 0 ? live : MOVE_RACK);
     const Vec3 want = g_rest + scaled(tr, g_p);
+    if (turning) {
+        const float h = BOLT_TURN_DEG * g_turn * 3.14159265f / 360.0f;
+        jointwriter::ask_joint_local(jointwriter::Owner::PartMove, g_joint, want, qnorm(qmul(g_rest_rot, Quat{0.0f, 0.0f, std::sin(h), std::cos(h)})));
+        g_turn_wrote = g_turn > 0.0f;
+    } else
     jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_joint, want);
     if (g_follow != nullptr) jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_follow, g_follow_rest + scaled(tr, g_p));
     g_written = want;
@@ -345,8 +382,8 @@ bool live_move(std::string& move, std::string& spot, float& frame, int& steps) {
 std::string state_json() {
     const auto& g = gun::now();
     char buf[256];
-    std::snprintf(buf, sizeof buf, ",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"game_p\":%.4f,\"travel\":%.4f,\"by\":\"%s\",\"bind\":%s}",
-                  g_joint_name.c_str(), g_joint != nullptr && g_rest_ok ? "true" : "false", g_p, g_game_p, length(g_travel), g_by, g_rest_from_bind ? "true" : "false");
+    std::snprintf(buf, sizeof buf, ",\"part\":{\"joint\":\"%s\",\"ok\":%s,\"p\":%.4f,\"game_p\":%.4f,\"travel\":%.4f,\"by\":\"%s\",\"bind\":%s,\"turn\":%.2f}",
+                  g_joint_name.c_str(), g_joint != nullptr && g_rest_ok ? "true" : "false", g_p, g_game_p, length(g_travel), g_by, g_rest_from_bind ? "true" : "false", g_turn);
     std::string out = buf, rows;
     Vec3 at{};   // the joint's local place as it stands after the joint writer: what is drawn
     if (local_of(g_joint, at)) {

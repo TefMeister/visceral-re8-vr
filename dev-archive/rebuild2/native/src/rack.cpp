@@ -3,6 +3,7 @@
 
 #include "ammo.h"
 #include "bridge.h"
+#include "eject.h"
 #include "gate.h"
 #include "gun.h"
 #include "partmove.h"
@@ -74,19 +75,19 @@ void pump_frame(const gun::Now& g, bool new_gun) {
             g_pump_back = false;
             LOGI("%s rack: the %s: %s: its %s is due (%d round(s) in it; no shot until it is worked)", TAG, g.kind->name, shot ? "a shot" : "the first round into an empty gun", g.kind->pump ? "pump" : "bolt", loaded);
         }
-        if (loaded == 0 && owed) { owed = false; LOGI("%s rack: the %s is empty: no pump due", TAG, g.kind->name); }
+        if (loaded == 0 && owed) { owed = false; LOGI("%s rack: the %s is empty: no %s due", TAG, g.kind->name, g.kind->pump ? "pump" : "bolt"); }
     }
     if (loaded >= 0) g_last_loaded = loaded;
     if (owed) {
         const bool held = partmove::by_someone();
         const float p = partmove::pulled();
-        if (held && p >= FULL && !g_pump_back) { g_pump_back = true; LOGI("%s rack: the %s's pump is back (%.0f %%): forward again and it is pumped", TAG, g.kind->name, p * 100.0f); }
+        if (held && p >= FULL && !g_pump_back) { g_pump_back = true; eject::by_hand(); LOGI("%s rack: the %s's %s is back (%.0f %%): forward again and it is worked", TAG, g.kind->name, g.kind->pump ? "pump" : "bolt", p * 100.0f); }
         if (g_pump_back && (!held || p <= PUMP_HOME)) {
             owed = false;
             g_pump_back = false;
             bridge::pulse(0, 0.8f);
             bridge::pulse(1, 0.5f);
-            LOGI("%s rack: the %s is PUMPED: it fires again", TAG, g.kind->name);
+            LOGI("%s rack: the %s is %s: it fires again", TAG, g.kind->name, g.kind->pump ? "PUMPED" : "BOLTED");
         }
     }
     bridge::write(bridge::S_BLOCK_FIRE, owed ? 1.0f : 0.0f);
