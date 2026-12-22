@@ -52,7 +52,9 @@ enum Ball : int {
     EXTRA_FIRST = 80, EXTRA_PER_ARM = 128,
     // 2026-12-19 (RE8-198): the gun in hand's own collision shapes (gunshapes.cpp, gunshapes.json), drawn WITH depth
     GUN_FIRST = EXTRA_FIRST + 2 * EXTRA_PER_ARM, GUN_COUNT = 64,
-    BALLS_MAX = GUN_FIRST + GUN_COUNT,
+    // 2026-12-22 (RE8-219 F / RE8-238): solids.cpp: the shapes on the body and in the world, drawn WITH depth
+    SOLID_FIRST = GUN_FIRST + GUN_COUNT, SOLID_COUNT = 96,
+    BALLS_MAX = SOLID_FIRST + SOLID_COUNT,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches

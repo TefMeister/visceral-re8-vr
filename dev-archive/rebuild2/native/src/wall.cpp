@@ -1,6 +1,8 @@
 // wall.cpp -- see wall.h
 #define _CRT_SECURE_NO_WARNINGS   // the record uses plain C file calls (as rec.cpp does)
 #include "wall.h"
+#include "solids.h"
+#include "switches.h"
 
 #include "base.h"
 #include "bridge.h"
@@ -169,6 +171,15 @@ void pose() {
     else if (puppet::on()) g_stand_down = "puppet";   // 2026-12-05: the app places the left hand (puppet.h)
     Vec3 push[2] = {v(g_out.push[0]), v(g_out.push[1])};
     if (g_stand_down[0] != 0) push[0] = push[1] = Vec3{0, 0, 0};
+    // 2026-12-22 (RE8-219 F / RE8-238, solids.h): each hand also stops at the shapes on the body and in the world, the hand
+    // wall on or off; not while a controller sleeps, the hand is docked on the gun, or the app places it
+    if (!switches::off("solids") && !bridge::flag(bridge::S_LEFT_ASLEEP) && !bridge::flag(bridge::S_RIGHT_ASLEEP) && !puppet::on())
+        for (int i = 0; i < 2; ++i) {
+            if (i == 0 && leftgrip::docked() != leftgrip::Part::NONE) { solids::push_out(fingermath::V{0, -1000, 0}, 0.0f); continue; }
+            const wallmath::V hm = wallmath::hand_middle(g_arms[i], g_palm_m);
+            const fingermath::V out = solids::push_out(fingermath::V{hm.x + push[i].x, hm.y + push[i].y, hm.z + push[i].z}, solids::HAND_R_M);
+            push[i] = push[i] + Vec3{out.x, out.y, out.z};
+        }
     for (int i = 0; i < 2; ++i) {
         g_expect[i] = wrist[i] + push[i];
         const float amount = length(push[i]);

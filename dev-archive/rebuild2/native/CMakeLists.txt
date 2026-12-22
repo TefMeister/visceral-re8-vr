@@ -29,6 +29,7 @@ add_library(visceral_re8 SHARED
     src/magtune.cpp
     src/approach.cpp
     src/fingerwall.cpp
+    src/solids.cpp
     src/gunshapes.cpp
     src/shells.cpp
     src/trigger.cpp

@@ -1,6 +1,7 @@
 // puppet.cpp -- see puppet.h
 #define _CRT_SECURE_NO_WARNINGS   // the state and learned files use plain C file calls (as leftgrip.cpp does)
 #include "puppet.h"
+#include "solids.h"
 
 #include "bridge.h"
 #include "gun.h"
@@ -406,6 +407,7 @@ void write_state() {
            "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
     out += shells::state_json() + trigger::state_json();   // 2026-12-19 (RE8-207 / RE8-209)
     out += gunshapes::state_json();    // 2026-12-19 (RE8-198): the gun's own shapes, the picked one, every finger's gap to them
+    out += solids::state_json();       // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes
     out += fingerwall::state_json();   // 2026-12-16 (RE8-164 stage 1): every finger's gap to the other arm
     out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
