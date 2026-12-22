@@ -19,6 +19,24 @@ GUNS = [("LEMI", 97158149, 3046), ("M1911", 2735256250, 3040), ("V61", 115734509
         ("Dragoon", 2146816802, 3125), ("SYG-12", 241847407, 3048)]
 SEQ = [100]
 
+# 2026-12-22 (found by Gold Digger the same day): a robot hand that takes a part or a magazine for the first time makes
+# the mod LEARN that hold and append it to these two files; left there, Tefa's own first grip on that gun would start
+# from the robot's hold (one was 2 m off). Every robot proof keeps the files and puts them back as they were.
+LEARNED_FILES = ("gripdata-learned.txt", "reload-learned.txt")
+def keep_learned():
+    out = {}
+    for n in LEARNED_FILES:
+        f = os.path.join(evp.DATA, n)
+        out[n] = open(f, "rb").read() if os.path.exists(f) else None
+    return out
+def put_learned_back(kept):
+    for n, data in kept.items():
+        f = os.path.join(evp.DATA, n)
+        if data is None:
+            if os.path.exists(f): os.remove(f)
+        else: open(f, "wb").write(data)
+    print("the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)")
+
 def say(**kw):
     d = evp.load(); d.update(kw); evp.save(d); evp.save(evp.said(d), evp.SAID)
 
@@ -74,14 +92,10 @@ def one(name, item, short):
 
 if __name__ == "__main__":
     want = [a.lower() for a in sys.argv[1:]]
-    LEARNED = os.path.join(evp.DATA, "gripdata-learned.txt")
-    kept = open(LEARNED, "rb").read() if os.path.exists(LEARNED) else None
+    kept = keep_learned()
     try:
         res = [one(*g) for g in GUNS if not want or g[0].lower() in want]
     finally:
-        if kept is None:
-            if os.path.exists(LEARNED): os.remove(LEARNED)
-        else: open(LEARNED, "wb").write(kept)
-        print("the learned holds file is as it was before the round (the running game still remembers the round's own until it closes)")
+        put_learned_back(kept)
     for name, text, ok in res: print("%-8s %s  %s" % (name, "PASS" if ok else "FAIL", text))
     print("%d of %d pass" % (sum(1 for r in res if r[2]), len(res)))

@@ -41,6 +41,8 @@ if __name__ == "__main__":
     name = (sys.argv[1] if len(sys.argv) > 1 else "M1911").lower()
     gun = next(g for g in M.GUNS if g[0].lower() == name)
     n0 = sum(1 for _ in open(LOG, "rb"))
+    import atexit
+    atexit.register(M.put_learned_back, M.keep_learned())   # the robot's own first grips are not left in Tefa's files
     d = evp.load(); M.say(cmd="gun:%d" % gun[1], cmd_seq=int(d.get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
     pup("hold", "village"); time.sleep(6)
     evp.head([0.0, 1.7, 0.0, 0.0, 0.0]); time.sleep(1.5)   # the pretend head straight and level first: the map file may hold a flown head
