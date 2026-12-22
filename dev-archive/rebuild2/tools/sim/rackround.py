@@ -32,6 +32,23 @@ def loaded_lines(n0):
 
 def glide(room, s=0.8): pup("glide", "left", "%.4f,%.4f,%.4f" % tuple(room), str(s)); time.sleep(s + 0.5)
 
+def hand_map():
+    """the room in the game world, measured with the LEFT hand: it is glided to two room points 30 cm apart and the
+    drawn hand read at each; the turn comes from the two differences (the controller-to-hand offset cancels), the
+    origin from the head. 2026-12-22: evp.room_map() moves the pretend HEAD and reads the camera, and in some runs the
+    camera does not follow the head at all (went_m 0.000): its turn was then noise and the robot steered the wrong way."""
+    import math
+    pa, pb = [-0.30, 1.30, -0.35], [0.00, 1.30, -0.35]
+    glide(pa, 0.6); time.sleep(0.6); wa = evp.fresh_state()["lhand_w"][:3]
+    glide(pb, 0.6); time.sleep(0.6); s = evp.fresh_state(); wb = s["lhand_w"][:3]
+    yaw = math.atan2(wb[2] - wa[2], wb[0] - wa[0]) - math.atan2(pb[2] - pa[2], pb[0] - pa[0])
+    c, sn = math.cos(yaw), math.sin(yaw)
+    cam, head = s["cam_w"], s.get("hmd_room") or [0.0, 1.7, 0.0]
+    origin = [cam[0] - (c * head[0] - sn * head[2]), cam[1] - head[1], cam[2] - (sn * head[0] + c * head[2])]
+    went = evp.dist(wa, wb)
+    if not 0.2 < went < 0.4: print("   WARNING: the hand went %.2f m for a 0.30 m glide: the map may be off" % went)
+    return {"yaw": yaw, "origin": origin, "went_m": went}
+
 def zone_room(m, row):
     s = evp.fresh_state()
     z = next((z for z in s.get("zones", []) if z["id"] == row), None)
@@ -45,8 +62,7 @@ if __name__ == "__main__":
     atexit.register(M.put_learned_back, M.keep_learned())   # the robot's own first grips are not left in Tefa's files
     d = evp.load(); M.say(cmd="gun:%d" % gun[1], cmd_seq=int(d.get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
     pup("hold", "village"); time.sleep(6)
-    evp.head([0.0, 1.7, 0.0, 0.0, 0.0]); time.sleep(1.5)   # the pretend head straight and level first: the map file may hold a flown head
-    m = evp.room_map()
+    m = hand_map()
     pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "rack", s.get("rack"), "part", (s.get("part") or {}).get("game_p"))
     pup("tap", "b", "0.25"); time.sleep(2.5)

@@ -17,6 +17,9 @@ namespace {
 std::map<std::string, int> g_kept;   // per gun id: the rounds waiting for its rack
 bool g_worked = false;               // the part has been at FULL under a hand since the rack became due
 std::string g_gun;                   // the gun g_worked belongs to
+std::map<std::string, bool> g_pump;  // per pump gun id: its pump is due
+int g_last_loaded = -1;              // the pump gun in hand's shells last frame (-1 = not known yet)
+bool g_pump_back = false;            // the pump has been at FULL under a hand since it became due
 
 int* kept_now() {
     const gun::Now& g = gun::now();
@@ -50,12 +53,51 @@ int take_back() {
 }
 
 bool due() { return kept_now() != nullptr; }
+bool pump_due() {
+    const gun::Now& g = gun::now();
+    if (g.transform == nullptr || g.kind == nullptr || !g.kind->pump) return false;
+    auto it = g_pump.find(g.kind->id);
+    return it != g_pump.end() && it->second;
+}
+
+// PUMP GUNS (step 2): the shells are counted frame to frame; one less = a shot, the first one in = loaded from empty
+void pump_frame(const gun::Now& g, bool new_gun) {
+    if (g.kind == nullptr || !g.kind->pump || g.transform == nullptr || switches::off("partmove")) { g_last_loaded = -1; bridge::write(bridge::S_BLOCK_FIRE, 0.0f); return; }
+    const int loaded = ammo::loaded();
+    if (new_gun) { g_last_loaded = loaded; g_pump_back = false; }
+    bool& owed = g_pump[g.kind->id];
+    if (loaded >= 0 && g_last_loaded >= 0 && loaded != g_last_loaded) {
+        const bool shot = loaded == g_last_loaded - 1 && loaded > 0, first_in = g_last_loaded == 0 && loaded > 0;
+        if ((shot || first_in) && !owed) {
+            owed = true;
+            g_pump_back = false;
+            LOGI("%s rack: the %s: %s: its pump is due (%d shell(s) in it; no shot until it is pumped)", TAG, g.kind->name, shot ? "a shot" : "the first shell into an empty gun", loaded);
+        }
+        if (loaded == 0 && owed) { owed = false; LOGI("%s rack: the %s is empty: no pump due", TAG, g.kind->name); }
+    }
+    if (loaded >= 0) g_last_loaded = loaded;
+    if (owed) {
+        const bool held = partmove::by_someone();
+        const float p = partmove::pulled();
+        if (held && p >= FULL && !g_pump_back) { g_pump_back = true; LOGI("%s rack: the %s's pump is back (%.0f %%): forward again and it is pumped", TAG, g.kind->name, p * 100.0f); }
+        if (g_pump_back && (!held || p <= PUMP_HOME)) {
+            owed = false;
+            g_pump_back = false;
+            bridge::pulse(0, 0.8f);
+            bridge::pulse(1, 0.5f);
+            LOGI("%s rack: the %s is PUMPED: it fires again", TAG, g.kind->name);
+        }
+    }
+    bridge::write(bridge::S_BLOCK_FIRE, owed ? 1.0f : 0.0f);
+}
 
 void frame() {
     if (switches::off("rack")) return;
     const gun::Now& g = gun::now();
     const std::string id = g.kind != nullptr ? g.kind->id : "";
-    if (id != g_gun) { g_gun = id; g_worked = false; }
+    const bool new_gun = id != g_gun;
+    if (new_gun) { g_gun = id; g_worked = false; }
+    pump_frame(g, new_gun);
     if (kept_now() == nullptr) { g_worked = false; return; }
     const bool held = partmove::by_someone();
     const float p = partmove::pulled();
@@ -84,7 +126,7 @@ void frame() {
 std::string state_json() {
     char text[96];
     const int* k = kept_now();
-    std::snprintf(text, sizeof text, ",\"rack\":{\"due\":%s,\"kept\":%d,\"worked\":%s}", k != nullptr ? "true" : "false", k != nullptr ? *k : 0, g_worked ? "true" : "false");
+    std::snprintf(text, sizeof text, ",\"rack\":{\"due\":%s,\"kept\":%d,\"worked\":%s,\"pump\":%s}", k != nullptr ? "true" : "false", k != nullptr ? *k : 0, g_worked ? "true" : "false", pump_due() ? "true" : "false");
     return text;
 }
 

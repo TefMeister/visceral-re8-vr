@@ -366,7 +366,8 @@ local function update_pad_device(device)
     local left_joystick = vrmod:get_left_joystick()
 
     local is_minimap_active = vrmod:is_action_active(action_minimap, right_joystick) or vrmod:is_action_active(action_minimap, left_joystick)
-    if vrmod:is_action_active(action_trigger, right_joystick) then
+    -- VISCERAL 2026-12-22 (RE8-223, native/src/rack.h): no shot while the plugin says a pump is due
+    if vrmod:is_action_active(action_trigger, right_joystick) and (is_inventory_open or rawget(_G, "__visceral_block_fire") ~= true) then
         device:call("set_AnalogR", 1.0)
         cur_button = cur_button | via.hid.GamePadButton.RTrigBottom
 

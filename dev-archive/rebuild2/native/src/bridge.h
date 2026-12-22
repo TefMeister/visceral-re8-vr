@@ -53,7 +53,8 @@ enum Slot : int {
     S_PULSE_L = 61,        // a handling pulse asked for the left controller (strength 0..1; the script fires it and writes 0)
     S_PULSE_R = 62,        // the right one's
     S_RUMBLE_SCALE = 63,   // 1 + the rumble strength (0 = the plugin has not said: the script scales by 1)
-    S_COUNT = 64,          // the array's length
+    S_BLOCK_FIRE = 64,     // 2026-12-22 (RE8-223, rack.h), WRITTEN BY THE PLUGIN: 1 = the right trigger is not handed to the game (a pump is due)
+    S_COUNT = 65,          // the array's length
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go
