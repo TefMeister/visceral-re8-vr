@@ -76,6 +76,7 @@
 #include "puppet.h"
 #include "gunpick.h"
 #include "holsters.h"
+#include "quickcross.h"
 #include "reload.h"
 #include "leanrec.h"
 #include "ready.h"
@@ -125,6 +126,7 @@ void measure() {                                   // after the joints are writt
 
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
+    if (!switches::off("quickcross")) { quickcross::install(); quickcross::pose(); }   // 2026-12-22 (RE8-220): the cross as the four holster points
     if (!switches::off("handpose")) handpose::pose();   // 2026-12-09: before fingers: a hand at a spot is this part's
     if (!switches::off("fingers")) fingers::pose();
     if (!switches::off("carryarms")) carryarms::pose();

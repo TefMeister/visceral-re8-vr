@@ -198,6 +198,17 @@ bool equip_item(MO* item, const char* who) {
     return true;
 }
 
+// RE8-220 (2026-12-22): the gun in hand put away, by the game's own call. Tried live one call at a time on the pretend
+// headset [measured, n=4]: removeWeapon(true) and removeWeapon(false) leave the gun in the hand; removeWeaponWithNoAction()
+// alone empties the hand with nothing left drawn, and the gun comes back by equip_item() each time.
+bool put_away(const char* who) {
+    MO* wc = weapon_change();
+    if (wc == nullptr) { LOGW("%s gunpick: %s: no weapon change part: nothing put away", TAG, who); return false; }
+    const bool ok = call(wc, "removeWeaponWithNoAction", {});
+    LOGI("%s gunpick: %s: the gun in hand put away (removeWeaponWithNoAction %s)", TAG, who, ok ? "called" : "missing or threw");
+    return ok;
+}
+
 bool pick(const std::string& id_text) {
     if (switches::off("gunpick")) { LOGI("%s gunpick: switched off in off.txt: \"gun:%s\" not done", TAG, id_text.c_str()); return false; }
     char* end = nullptr;

@@ -15,8 +15,10 @@
 // getItemFromQuickSlot(slot, false) (b178's call; the slot number from app.InventoryManager.QuickEquipSlotNo, else
 // app.QuickSlotName, by its name), then gunpick.cpp's equip route (proven b252: set_RequestedItem + equipWeapon). An
 // empty slot, a slot holding no gun (the knife, medicine) or the gun already in hand: one log line, nothing done.
-// NOT IN STEP B: putting the held gun away (step C: b178 needed Andyalpa's stow-to-bare-hands; set_RequestedItem(nil) is
-// only a guess).
+// STEP C (2026-12-22, RE8-220, b290): RG in the spot of the weapon in hand puts it back: the weapon change's
+// removeWeaponWithNoAction() alone (removeWeapon(true/false) leave it in the hand) [measured live, pretend headset: LEMI,
+// M1897 and the knife away and out again, 7 presses in a row]. Any weapon of a slot comes out, the knife too.
+// The quick-slot cross as the four holster points is quickcross.cpp.
 // Switch "holsters" in off.txt. [NOT built into the mod; syntax-checked only in a scratch folder, 2026-12-17]
 #pragma once
 #include "base.h"

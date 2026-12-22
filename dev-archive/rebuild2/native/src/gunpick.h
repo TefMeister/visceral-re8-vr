@@ -28,6 +28,8 @@ bool pick(const std::string& id_text);
 // gate makes. item: an app.ItemCore (or a wrapper with one in <Item>k__BackingField); who: for the log line.
 // true = the weapon change was asked (set_RequestedItem, then equipWeapon(item, true)).
 bool equip_item(MO* item, const char* who);
+// RE8-220: the gun in hand put away (the weapon change's removeWeaponWithNoAction). ONLY from a request the gate makes.
+bool put_away(const char* who);
 MO* active_inventory();
 const char* name_of_item(uint32_t id);   // "LEMI" ... for the 12 known guns, else "an item"      // app.InventoryManager -> get_activeInventory, nullptr when not in play
 // a method by full signature or bare name + parameter count, up the parents; false when missing or it threw

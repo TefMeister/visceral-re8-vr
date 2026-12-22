@@ -92,13 +92,20 @@ void draw_from(int s) {
     }
     MO* item = gunpick::as_item_core(got);
     auto* td = item != nullptr ? item->get_type_definition() : nullptr;
-    if (td == nullptr || !td->is_derived_from("app.WeaponGunCore")) {
-        LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a gun: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
+    // RE8-220: any weapon of the slot comes out (the knife too, as b178), not only guns
+    if (td == nullptr || !td->is_derived_from("app.WeaponCore")) {
+        LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a weapon: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
         return;
     }
     const uint32_t id = item_id(item), in_hand = item_id(gun::now().core);
-    if (item == gun::now().core || (id != 0 && id == in_hand)) {
-        LOGI("%s holsters: RG in %s: quick slot %s's gun (%u, %s) is in the hand already (putting it away is step C): nothing done", TAG, sp.key, sp.slot, id, gunpick::name_of_item(id));
+    // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
+    // and a melee weapon in this slot count as the same one (Village's slots hold one knife) [measured 2026-12-22]
+    const bool melee_back = !td->is_derived_from("app.WeaponGunCore") && gun::now().transform != nullptr && gun::now().core == nullptr;
+    if (item == gun::now().core || (id != 0 && id == in_hand) || melee_back) {
+        // RE8-220 step C: RG in the spot of the gun in hand puts it back there
+        char back[128];
+        std::snprintf(back, sizeof back, "holsters: RG in %s with its own gun in hand (%u, %s)", sp.key, id, gunpick::name_of_item(id));
+        gunpick::put_away(back);
         return;
     }
     char who[128];

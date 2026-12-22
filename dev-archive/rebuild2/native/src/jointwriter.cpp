@@ -1,6 +1,8 @@
 // jointwriter.cpp -- see jointwriter.h
 #include "jointwriter.h"
 
+#include "gunpick.h"
+
 #include <algorithm>
 #include <map>
 #include <set>
@@ -268,6 +270,11 @@ void flush() {
         g_written = g_refused = 0;
         g_last_report = now;
     }
+}
+
+bool place_gui_now(MO* gui_element, float x, float y) {
+    float v[4] = {x, y, 0.0f, 0.0f};          // a via.vec3 by pointer
+    return is_managed(gui_element) && gunpick::call(gui_element, "set_Position", {(void*)v});
 }
 
 } // namespace vr8::jointwriter

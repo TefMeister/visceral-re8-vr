@@ -39,6 +39,7 @@ add_library(visceral_re8 SHARED
     src/fireclip.cpp
     src/gunpick.cpp
     src/holsters.cpp
+    src/quickcross.cpp
     src/carryarms.cpp
     src/gamearms.cpp
     src/gate.cpp

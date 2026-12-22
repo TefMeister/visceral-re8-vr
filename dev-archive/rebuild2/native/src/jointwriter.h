@@ -84,6 +84,9 @@ bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation);
 // remembered so a frame drawn twice does not add the extra twice, and the frame the extra stops the joint is put
 // back once. One extra per joint per frame (a second is ignored).
 void ask_extra_turn(MO* joint, const Quat& extra);
+// 2026-12-22 (RE8-220, quickcross.cpp): a SCREEN element (a GUI panel or text, never a joint) put at x, y of the game's
+// GUI, now. It lives here only so every position setter stays in this one file (rules 2-3's scan). false = the call failed.
+bool place_gui_now(MO* gui_element, float x, float y);
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 
 } // namespace vr8::jointwriter
