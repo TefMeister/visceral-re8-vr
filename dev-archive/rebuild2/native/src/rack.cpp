@@ -1,5 +1,6 @@
 // rack.cpp -- see rack.h
 #include "rack.h"
+#include "ready.h"
 
 #include "ammo.h"
 #include "boltright.h"
@@ -97,6 +98,14 @@ void pump_frame(const gun::Now& g, bool new_gun) {
 
 void frame() {
     if (switches::off("rack")) return;
+    // 2026-12-22: the plugin outlives a load. Rounds kept for a rack, and a pump or bolt that was due, belong to the player
+    // they were kept for: on a new player (a load, a death, a new scene) they are let go, or a load of an older save
+    // handed the gun rounds that save never had.
+    static unsigned player_gen = ~0u;
+    if (const unsigned gen = ready::now().generation; gen != player_gen) {
+        if (player_gen != ~0u && (!g_kept.empty() || !g_pump.empty())) LOGI("%s rack: a new player (a load): the kept rounds and the due pumps of the old one are let go", TAG);
+        player_gen = gen; g_kept.clear(); g_pump.clear(); g_last_loaded = -1; g_pump_back = false;
+    }
     const gun::Now& g = gun::now();
     const std::string id = g.kind != nullptr ? g.kind->id : "";
     const bool new_gun = id != g_gun;

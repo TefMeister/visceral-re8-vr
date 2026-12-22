@@ -344,6 +344,12 @@ void find_iks(const ready::Snapshot& player) {
     MO* arr = field_obj(touch, "HandIK");
     g_ik[0] = array_element(arr, 0);
     g_ik[1] = array_element(arr, 1);
+    // 2026-12-22 (Gold Digger: 15,000 of a run's 19,900 log lines): while they are not there yet (menus, a load) this is
+    // tried again every frame; the line is written only when what was found CHANGES
+    static int said = -1;
+    const int what = (g_ik[0] && g_ik[1] ? 4 : 0) | (touch ? 2 : 0) | (arr ? 1 : 0);
+    if (what == said) return;
+    said = what;
     LOGI("%s leftgrip: the hand IKs %s (touch %s, list %s)", TAG, g_ik[0] && g_ik[1] ? "found" : "NOT found",
          touch ? "found" : "none", arr ? "found" : "none");
 }

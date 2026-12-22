@@ -58,6 +58,7 @@ def run(prefix=None, moments=(2.0, 6.0, 10.0), views=("left", "bottom")):
     for i in range(12):
         shs, sp, pp = shell()
         if shs["st"] != 1: t_in = time.time(); break
+        print("  step %d: the shell is %.1f cm from the port (the mod's own port_d %s)" % (i, float(np.linalg.norm(pp - sp)) * 100.0, shs.get("port_d")))
         d = np.linalg.lstsq(M, pp - sp, rcond=None)[0]
         pcmd(left=list(np.array(left()[:3]) + d * 0.8) + [0, 0])
     print("sliding in:", t_in is not None)

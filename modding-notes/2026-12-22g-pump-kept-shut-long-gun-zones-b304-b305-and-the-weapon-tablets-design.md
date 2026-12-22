@@ -101,3 +101,39 @@ and moving the motion controller to select, let go to pick". The groundwork:
 held back; proof: `maground.py` still drops and seats a magazine, a hold drops nothing). T2 a flat model found, one tablet
 shown at the hand. T3 the four slot guns' copies on their tablets. T4 the pick by hand movement, the take through the
 request gate. T5 quickcross out.
+
+## b306: the kept rounds are let go when a save is loaded (RE8-223, found by the reader)
+
+`rack.cpp` kept its per-gun "rounds waiting for a rack" and "pump is due" for as long as the plugin lived, and the plugin
+outlives a load: a rack due with rounds kept, then an older save loaded, would hand that gun rounds the save never had
+`[inferred-static]`. Now `rack::frame()` clears both on a new `ready::now().generation` and logs one line.
+`[compile-verified]`; normal play unchanged (`pumpround.py W870` PASS on b306, 0 exceptions). NOT tried: the load case
+itself; and whether `generation` also goes up outside a load (a cutscene, a chapter change), where a due rack would then be
+forgiven. The other half (the kept rounds are lost if the game SAVES while a rack is due) is open: three shapes in
+`engine-research/inbox/2026-12-22-reader-save-hook-for-the-kept-rounds.md`; shape B changes what b292 does and needs Tefa's yes.
+
+## b307: one log line was written every frame in menus and loads (found by Gold Digger's read)
+
+"leftgrip: the hand IKs NOT found" made up 15,000 of a run's 19,900 log lines (`find_iks` tries again every frame until the
+player's hands are there, and logged every try). Now it logs only when what it found changes. `[compile-verified]`, not run.
+
+## RE8-207: the W870's shell port is too deep inside the gun, the slide-in itself works
+
+- `[measured 2026-12-22, simulator, b306]` the port (the rest place of `ShotgunCartridge_FK_0`) sits at 0, 43, 280 mm in the
+  gun's frame (left, up, to the muzzle): inside the magazine tube, 17 cm behind the pump.
+- `[verified-live 2026-12-22, n=2, simulator]` `shelltest.py` with the reach at 5 cm and at 8 cm: the robot's shell stops 9.6
+  cm from the port (the mod's own `port_d` 12.1 cm) and gets no nearer in ten more steps.
+- `[verified-live 2026-12-22, n=1, simulator]` with the reach at 13 cm: "the shell is at the port (12.5 cm): it slides in",
+  "one round added (loaded 1, carried 19)". So the take, the slide and the count all work on the W870.
+- `[hypothesis]` the hand is kept off the gun's metal (the gun's collision shapes) or the robot's arm ends there; either way
+  the port must be on the gun's skin, not in the tube. Next: `LoadingGate_FK_0` for the place (the reader's diff in
+  `engine-research/inbox/2026-12-22-reader-w870-shell-port.md`: the old build never used that joint, its port was the same
+  joint with an 8.1 cm zone the hand docked to), or a per-gun port offset in `shells.txt`. `shells.txt` is back at 5.
+- `shelltest.py` now prints the shell's distance to the port at every step.
+- `q_gunjoints.lua` gave no answer: the probe script is not in rebuild 2's install list. Joint places need it put in for a
+  run, or the REFramework connector.
+
+## The reader's notes (all in `engine-research/inbox/`, 2026-12-22-reader-*)
+
+The save hook; the W870's shell port; the old-build reads for RE8-225, 226, 227, 228, 229, 230, 232, 233, 235, 236. Questions
+for Tefa that came out of them are on the board rows.
