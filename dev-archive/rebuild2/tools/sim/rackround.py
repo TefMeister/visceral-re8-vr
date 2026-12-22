@@ -65,7 +65,7 @@ if __name__ == "__main__":
     m = hand_map()
     pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "rack", s.get("rack"), "part", (s.get("part") or {}).get("game_p"))
-    pup("tap", "b", "0.25"); time.sleep(2.5)
+    pup("tap", "b", "0.12"); time.sleep(2.5)
     print("1 B, nobody under it: mag", evp.fresh_state().get("mag"))
     glide([-0.20, 1.08, -0.02]); pup("set", "lg=1"); time.sleep(1.0)
     print("2 LG at the pouch: mag", evp.fresh_state().get("mag"))

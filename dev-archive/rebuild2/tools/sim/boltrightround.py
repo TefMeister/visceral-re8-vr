@@ -76,7 +76,7 @@ if __name__ == "__main__":
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "zones", [z["id"] for z in s.get("zones", [])])
     ok = True
     if rounds:   # the magazine in by the left hand (boltproof.py's step 1)
-        R.pup("tap", "b", "0.25"); time.sleep(2.5)
+        R.pup("tap", "b", "0.12"); time.sleep(2.5)
         R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(1.0)
         well, _ = R.zone_room(m, "well"); hand = list(well); R.glide(hand, 1.0)
         for _ in range(16):

@@ -26,7 +26,7 @@ def st(*keys):
     return {k: s.get(k) for k in keys} if keys else s
 
 def tap_b():
-    subprocess.run([sys.executable, os.path.join(HERE, "puppet.py"), "tap", "b", "0.25"], capture_output=True)
+    subprocess.run([sys.executable, os.path.join(HERE, "puppet.py"), "tap", "b", "0.12"], capture_output=True)
 
 def pose_at(t0, dy=0.0, dz=0.0):
     return [t0[0], t0[1] + dy, t0[2] + dz] + list(t0[3:7])

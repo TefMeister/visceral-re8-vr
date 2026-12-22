@@ -55,6 +55,11 @@ MO* g_lhand = nullptr;
 // shells.txt are then a shift on top (cm, the shell's own axes) and a roll
 MO* g_tip_j[3][2]{};                     // thumb, index, middle: their last two joints (F2/F3, Thumb2/Thumb3)
 MO* g_bullet = nullptr;                  // the gun's own shell joint, at rest at the loading port
+// 2026-12-22 (RE8-207, b308): the W870's shell joint rests INSIDE the magazine tube (0, 43, 280 mm in the gun's frame),
+// where no hand gets; its loading gate's joint sits on the gun's underside (0, 29, 134 mm) [measured 2026-12-22,
+// simulator, q_gunjoints.lua]. A gun that has this joint takes it as the port's PLACE; the turn and the way in stay
+// the shell joint's. The M1897 has no such joint and keeps its shell joint (which rests at its receiver).
+MO* g_gate = nullptr;
 unsigned g_gun_gen = ~0u;
 
 bool shotgun() {
@@ -124,7 +129,7 @@ void find_joints() {
         for (int i = 0; i < 3; ++i) for (int k = 0; k < 2; ++k) g_tip_j[i][k] = jointwriter::joint_by_name(player.transform, names[i][k]);
     }
     const auto& g = gun::now();
-    if (g.generation != g_gun_gen) { g_gun_gen = g.generation; g_bullet = nullptr; if (g.transform) for (const wchar_t* n : gun::SHELL_JOINTS) if ((g_bullet = jointwriter::joint_by_name(g.transform, n)) != nullptr) break; }
+    if (g.generation != g_gun_gen) { g_gun_gen = g.generation; g_bullet = nullptr; g_gate = g.transform ? jointwriter::joint_by_name(g.transform, L"LoadingGate_FK_0") : nullptr; if (g.transform) for (const wchar_t* n : gun::SHELL_JOINTS) if ((g_bullet = jointwriter::joint_by_name(g.transform, n)) != nullptr) break; }
 }
 
 void track_pouch() {
@@ -181,6 +186,7 @@ void pose() {
     Vec3 bp{};
     Quat bq{};
     const bool port_ok = joint_at(g_bullet, bp, bq);
+    if (port_ok && g_gate != nullptr) { Vec3 gp{}; Quat gq{}; if (joint_at(g_gate, gp, gq)) bp = gp; }   // the port on the gun's skin (see g_gate)
     if (port_ok) g_port_p = bp;
     if (g_st == St::HAND) {
         Vec3 tip[3];

@@ -13,6 +13,9 @@
 #include "gunshapes.h"
 #include "shells.h"
 #include "trigger.h"
+#include "bbutton.h"
+#include "poolshow.h"
+#include "tablets.h"
 #include "leftgrip.h"
 #include "magtune.h"
 #include "paths.h"
@@ -408,7 +411,7 @@ void write_state() {
     // 2026-12-11 (the Hand poses tab): the gun's plain name (the pose files are named by it) and the fingers as drawn
     out += ",\"gunname\":\"" + (gun::now().kind != nullptr ? std::string(gun::now().kind->name) : gun::now().id) +
            "\",\"lj\":" + handpose::live_json(0) + ",\"rj\":" + handpose::live_json(1);
-    out += shells::state_json() + trigger::state_json();   // 2026-12-19 (RE8-207 / RE8-209)
+    out += shells::state_json() + trigger::state_json() + bbutton::state_json() + tablets::state_json() + poolshow::state_json();   // 2026-12-19 (RE8-207 / RE8-209)
     out += gunshapes::state_json();    // 2026-12-19 (RE8-198): the gun's own shapes, the picked one, every finger's gap to them
     out += solids::state_json();       // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes
     out += fingerwall::state_json();   // 2026-12-16 (RE8-164 stage 1): every finger's gap to the other arm

@@ -18,6 +18,9 @@ add_library(visceral_re8 SHARED
     src/nodock.cpp
     src/jointwriter.cpp
     src/pool.cpp
+    src/poolmake.cpp
+    src/poolshow.cpp
+    src/tablets.cpp
     src/armstretch.cpp
     src/bodyposer.cpp
     src/kick.cpp
@@ -38,6 +41,7 @@ add_library(visceral_re8 SHARED
     src/gunshapes.cpp
     src/shells.cpp
     src/trigger.cpp
+    src/bbutton.cpp
     src/fingers.cpp
     src/handpose.cpp
     src/fireclip.cpp

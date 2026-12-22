@@ -441,7 +441,14 @@ local function update_pad_device(device)
         cur_button = cur_button | via.hid.GamePadButton.Decide | via.hid.GamePadButton.RDown
     end
 
-    if vrmod:is_action_active(action_b_button, right_joystick) then
+    -- VISCERAL 2026-12-22 (RE8-246 T1, native/src/bbutton.h): in play the plugin says what the game sees of B (a tap is
+    -- handed over as a short pulse after B is let go, a hold never); the case open or the plugin silent: B as it is
+    local visceral_b = rawget(_G, "__visceral_game_b") or 0
+    if is_inventory_open or visceral_b == 0 then
+        if vrmod:is_action_active(action_b_button, right_joystick) then
+            cur_button = cur_button | via.hid.GamePadButton.RLeft
+        end
+    elseif visceral_b == 2 then
         cur_button = cur_button | via.hid.GamePadButton.RLeft
     end
 

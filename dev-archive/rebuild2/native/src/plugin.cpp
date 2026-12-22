@@ -73,9 +73,12 @@
 #include "nodock.h"
 #include "partmove.h"
 #include "armstretch.h"
+#include "bbutton.h"
 #include "bodyposer.h"
 #include "kick.h"
 #include "pool.h"
+#include "poolshow.h"
+#include "tablets.h"
 #include "puppet.h"
 #include "gunpick.h"
 #include "holsters.h"
@@ -103,13 +106,16 @@ void on_update() {
     bridge::frame();
     ready::refresh();
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
-    if (switches::off("frame")) return;
+    if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); return; }
+    bbutton::frame();                              // 2026-12-22 (RE8-246 T1): B's tap and hold, before every part that reads them
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
     if (!switches::off("puppet")) gunpick::frame();  // 2026-12-17 (RE8-174): which known guns the case holds, once a second
     holsters::frame();                             // 2026-12-17 (RE8-160): the four holster spots, the right hand in / out
     if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
+    tablets::frame();                              // 2026-12-22 (RE8-246): the weapon tablets: open on B held, where they stand
+    if (!switches::off("pool")) poolshow::frame(); // ... and their pieces' making steps, show / hide (rule 4, as the pool's)
     if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
     if (!switches::off("doorsounds")) doorsounds::frame();
     if (!switches::off("doors")) doors::frame();
@@ -155,6 +161,7 @@ void on_prepare_rendering() {
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::pose();   // 2026-12-19 (RE8-207): the shell in the hand / sliding in, before the pool places it
     floormag::pose();                                  // 2026-12-22 (RE8-222): the magazines lying on the floor, before the pool places them
+    if (!switches::off("pool")) { tablets::pose(); poolshow::pose(); }   // 2026-12-22 (RE8-246): the tablets where they stand
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked

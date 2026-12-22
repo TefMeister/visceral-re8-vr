@@ -51,7 +51,7 @@ if __name__ == "__main__":
     m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "rack", s.get("rack"), "moves", s.get("partmoves"))
     steps = 60   # a move's length when tracks.json names none for this gun (puppet.cpp DEFAULT_STEPS)
-    R.pup("tap", "b", "0.25"); time.sleep(2.5)
+    R.pup("tap", "b", "0.12"); time.sleep(2.5)
     R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(1.0)
     well, _ = R.zone_room(m, "well"); hand = list(well); R.glide(hand, 1.0)
     for _ in range(16):

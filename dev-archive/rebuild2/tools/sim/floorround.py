@@ -27,7 +27,7 @@ if __name__ == "__main__":
     give(gun[1])
     m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "floormag", s.get("floormag"))
-    R.pup("tap", "b", "0.25"); time.sleep(2.5)
+    R.pup("tap", "b", "0.12"); time.sleep(2.5)
     f1 = evp.fresh_state().get("floormag") or {}
     print("0 B (the given gun's own magazine drops): floormag", f1)
     R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(1.0)
@@ -41,7 +41,7 @@ if __name__ == "__main__":
     time.sleep(1.5); R.pup("set", "lg=0"); time.sleep(0.5); R.pup("hold", "village"); time.sleep(4)
     s = evp.fresh_state(); print("1 a fresh magazine is in: mag", s.get("mag"), "floormag", s.get("floormag"))
     before = (s.get("floormag") or {}).get("landed", 0)
-    R.pup("tap", "b", "0.25"); time.sleep(2.5)
+    R.pup("tap", "b", "0.12"); time.sleep(2.5)
     s = evp.fresh_state(); f = s.get("floormag") or {}; g = s.get("gun_w") or [0, 0, 0]
     side = ((f.get("at", [0, 0, 0])[0] - g[0]) ** 2 + (f.get("at", [0, 0, 0])[2] - g[2]) ** 2) ** 0.5
     drop = g[1] - f.get("at", [0, 0, 0])[1]

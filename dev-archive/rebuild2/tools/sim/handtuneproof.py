@@ -122,7 +122,7 @@ def t_mag(m):
         s = evp.fresh_state()
         seat1 = P.in_gun(s, "mag_w")
         print("MAG    seated, the file in: the magazine moved (mm) %s (must be 0) | %s" % (mm(sub(seat1, seat0)), s.get("magtune")))
-        pup("tap", "b"); time.sleep(0.8)
+        pup("tap", "b", "0.12"); time.sleep(0.8)
         s = evp.fresh_state()
         print("MAG    B: magazine state %s, moved from its seat (mm) %s (fade %s)" % (s.get("mag"), mm(sub(P.in_gun(s, "mag_w"), seat0)), (s.get("magtune") or {}).get("fade")))
         at, _ = room_of(m, s, "mag", (0, -0.14, 0))

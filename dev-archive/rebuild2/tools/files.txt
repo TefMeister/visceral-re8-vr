@@ -39,3 +39,5 @@ data/holsters.txt reframework/data/visceral_re8/holsters.txt keep
 lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua
 # 2026-12-19 (RE8-207) TEST ONLY: 20 shotgun shells whenever the M1897 is in the case and none are carried
 lua/visceral_re8_test_shells.lua reframework/autorun/visceral_re8_test_shells.lua
+# 2026-12-22 (RE8-246): the weapon tablets: which model, its size and turn, the thumb flick
+data/tablets.txt reframework/data/visceral_re8/tablets.txt keep

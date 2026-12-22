@@ -6,6 +6,7 @@
 #include "jointwriter.h"
 #include "paths.h"
 #include "ready.h"
+#include "poolmake.h"
 
 #include <cstring>
 #include <filesystem>
@@ -16,6 +17,7 @@
 namespace vr8::pool {
 
 namespace {
+using namespace vr8::poolmake;   // 2026-12-22: the making helpers moved to poolmake.cpp (poolshow.cpp uses them too)
 // ---- the named numbers -----------------------------------------------------------------------------------------
 constexpr float STEADY_S = 3.0f;             // the player the same object, hands the player's, this long: making may start
 constexpr float STEP_EVERY_S = 0.10f;        // one making step at most this often (never a burst of new objects)
@@ -34,7 +36,6 @@ constexpr float SPHERE_HALF_M = 0.030f;      // the test ball's half size by its
 constexpr float BODY_AWAY_M = 100.0f;        // the copy's Body joint this far under the magazine: only the magazine is seen
 constexpr int PARTS_MAX = 256;
 constexpr int COPIES = 6;                    // second magazines kept at once (one per gun object met in this scene)
-constexpr uint32_t RENDER_OUTPUT_ALL = 31u;  // via.render.RenderOutputID.All when the game does not tell
 const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mesh",
                                      "vfx/mesh/mesh_primitive/sphere_mediumpolygon.mesh"};
 // NO MATERIAL ON THE SPHERES (2026-12-09) [verified-live 2026-12-09, simulator, n=3 spheres with, 13 without]: the orange
@@ -77,7 +78,6 @@ constexpr float COLOURS_CHECK_S = 0.5f;
 const wchar_t* const DEPTH_OBJECTS[] = {L"pl1000HandR", L"pl1000HandL"};   // the body and the gun come from ready / gun
 constexpr int DEPTH_MAX = 8;                 // meshes held at once (body, two hands, a gun or two after a switch)
 constexpr float DEPTH_LOOK_EVERY_S = 1.0f;   // while on, the hands are looked up again this often (a swap, a load)
-const wchar_t* const FOLDERS[] = {L"ModdedTemporaryObjects", L"Debug", L"Master"};
 
 enum class Stage { NONE, OBJECT, CHECK, READY, FAILED };
 
@@ -161,92 +161,6 @@ Quat qmul(Quat a, Quat b) {
 Quat qnorm(Quat q) {
     const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     return n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : Quat{0, 0, 0, 1};
-}
-
-void* as_arg(bool b) { return (void*)(uintptr_t)(b ? 1 : 0); }
-// a method called straight (a static one, or one met by listing a type's methods): the arguments as a named list
-auto invoke(API::Method* m, MO* self, std::vector<void*> args) { return m->invoke(self, args); }
-
-bool valid(MO* go) {
-    if (!is_managed(go)) return false;
-    bool v = false;
-    return dyn_value(go, "get_Valid", &v, sizeof v) && v;
-}
-
-MO* current_scene() {
-    static Call current("via.SceneManager", "get_CurrentScene", 0);
-    return current.ptr(API::get()->get_native_singleton("via.SceneManager"));
-}
-
-// a new, empty object in the scene's folder for made things; held by ONE add_ref (released in let_go)
-MO* make_object(const wchar_t* name) {
-    static API::Method* create_in = API::get()->tdb()->find_method("via.GameObject", "create(System.String, via.Folder)");
-    static API::Method* create = API::get()->tdb()->find_method("via.GameObject", "create(System.String)");
-    static Call find_folder("via.Scene", "findFolder", 1);
-    MO* text = managed_string(name);
-    if (text == nullptr || (create == nullptr && create_in == nullptr)) return nullptr;
-    MO* folder = nullptr;
-    MO* scene = current_scene();
-    for (const wchar_t* f : FOLDERS)
-        if (folder == nullptr && scene != nullptr) folder = find_folder.ptr(scene, {(void*)managed_string(f)});
-    MO* go = nullptr;
-    if (folder != nullptr && create_in != nullptr) {
-        auto r = invoke(create_in, nullptr, {(void*)text, (void*)folder});
-        if (!r.exception_thrown) go = (MO*)r.ptr;
-    }
-    if (go == nullptr && create != nullptr) {
-        auto r = invoke(create, nullptr, {(void*)text});
-        if (!r.exception_thrown) go = (MO*)r.ptr;
-    }
-    if (!is_managed(go)) return nullptr;
-    go->add_ref();
-    dyn_ptr(go, ".ctor");                       // as b178's scripts and Andyalpa's holster visuals did
-    return go;
-}
-
-MO* make_mesh(MO* go) {
-    static Call create_component("via.GameObject", "createComponent(System.Type)", 1);
-    auto* type = API::get()->typeof("via.render.Mesh");
-    MO* mesh = type != nullptr ? create_component.ptr(go, {(void*)type}) : nullptr;
-    if (!is_managed(mesh)) return nullptr;
-    mesh->add_ref();
-    dyn_ptr(mesh, ".ctor");
-    return mesh;
-}
-
-MO* holder_of(API::Resource* res, const char* holder_type) {
-    if (res == nullptr) return nullptr;
-    auto* h = (MO*)API::get()->sdk()->resource->create_holder((REFrameworkResourceHandle)res, holder_type);
-    if (!is_managed(h)) return nullptr;
-    h->add_ref();
-    return h;
-}
-
-uint32_t render_output_all() {
-    static uint32_t id = 0;
-    if (id != 0) return id;
-    id = RENDER_OUTPUT_ALL;
-    if (auto* td = API::get()->tdb()->find_type("via.render.RenderOutputID"))
-        if (auto* f = td->find_field("All"))
-            if (void* d = f->get_data_raw(nullptr, false)) { uint32_t v = 0; std::memcpy(&v, d, sizeof v); if (v != 0 && v < 0x10000u) id = v; }
-    return id;
-}
-
-// a mesh made by us draws only once enabled, set to draw by default and sent to every render output (b178)
-void switch_on(MO* go, MO* mesh) {
-    dyn_ptr(mesh, "set_Enabled", {as_arg(true)});
-    dyn_ptr(mesh, "set_DrawDefault", {as_arg(true)});
-    dyn_ptr(mesh, "set_RenderOutputID", {(void*)(uintptr_t)render_output_all()});
-    dyn_ptr(mesh, "set_DrawShadowCast", {as_arg(false)});
-    dyn_ptr(mesh, "set_IgnoreDepth", {as_arg(false)});   // (b178's zone spheres set it so)
-    dyn_ptr(go, "set_UpdateSelf", {as_arg(true)});
-    dyn_ptr(go, "set_DrawSelf", {as_arg(false)});      // hidden until a part asks for it
-}
-
-void let_go(MO*& go, MO*& mesh) {              // rule 7: our two holds back, nothing else touched
-    if (is_managed(mesh)) mesh->release();
-    if (is_managed(go)) go->release();
-    go = mesh = nullptr;
 }
 
 // the model's file, asked for ahead of the first sphere (see FILE_LOAD_S); true once model `m` has had its time
@@ -496,40 +410,6 @@ void step_ball(int i, float now) {
 // ---- the second magazine ---------------------------------------------------------------------------------------
 // the gun's own plain drawing settings (true / false, whole numbers) onto the copy, once: its layer, outputs and
 // draw flags (b178, 2026-11-14: a copy with a fresh mesh part drew in the world, so the hand showed through it)
-void copy_settings(MO* from, MO* to) {
-    auto* td = API::get()->tdb()->find_type("via.render.Mesh");
-    if (td == nullptr || !is_managed(from) || !is_managed(to)) return;
-    std::string changed;
-    for (API::Method* m : td->get_methods()) {
-        const char* raw = m != nullptr ? m->get_name() : nullptr;
-        if (raw == nullptr || std::strncmp(raw, "get_", 4) != 0 || m->get_num_params() != 0) continue;
-        const std::string prop = raw + 4;
-        if (prop == "Mesh" || prop == "Material" || prop == "Enabled" || prop == "PartsEnable" || prop == "GameObject" ||
-            prop == "Owner" || prop == "Transform" || prop == "Valid") continue;
-        auto* rt = m->get_return_type();
-        const std::string rn = rt != nullptr ? rt->get_full_name() : "";
-        size_t size = 0;
-        if (rn == "System.Boolean" || rn == "System.Byte") size = 1;
-        else if (rn == "System.Int32" || rn == "System.UInt32" || (rt != nullptr && rt->is_enum())) size = 4;
-        if (size == 0) continue;
-        auto* setter = td->find_method("set_" + prop);
-        if (setter == nullptr || setter->get_num_params() != 1) continue;
-        auto a = invoke(m, from, {});
-        auto b = invoke(m, to, {});
-        if (a.exception_thrown || b.exception_thrown) continue;
-        uint32_t va = 0, vb = 0;
-        std::memcpy(&va, a.bytes.data(), size);
-        std::memcpy(&vb, b.bytes.data(), size);
-        if (va == vb) continue;
-        auto r = invoke(setter, to, {(void*)(uintptr_t)va});
-        if (r.exception_thrown) continue;
-        char buf[96];
-        std::snprintf(buf, sizeof buf, "%s%s %u -> %u", changed.empty() ? "" : ", ", prop.c_str(), vb, va);
-        changed += buf;
-    }
-    LOGI("%s pool: the gun's drawing settings copied onto the second magazine: %s", TAG, changed.empty() ? "none differed" : changed.c_str());
-}
-
 int int_field(MO* o, const char* name, int fallback) {
     const auto* p = (const int*)field_data(o, name);
     return p != nullptr ? *p : fallback;

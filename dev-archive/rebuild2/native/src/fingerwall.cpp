@@ -8,6 +8,7 @@
 #include "gun.h"
 #include "shells.h"
 #include "trigger.h"
+#include "bbutton.h"
 #include "leftgrip.h"
 #include "puppet.h"
 #include "reload.h"
@@ -408,7 +409,8 @@ void pose() {
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
             // RE8-209: the right index's trigger pull rides on its bend (jointwriter takes one extra turn a joint a frame)
-            const float total = g_bend[s][f] + (s == 1 && f == 0 ? trigger::finger_deg() : 0.0f);
+            const float total = g_bend[s][f] + (s == 1 && f == 0 ? trigger::finger_deg() : 0.0f)
+                              + (s == 1 && f == FINGERS - 1 ? bbutton::thumb_deg() : 0.0f);   // RE8-246 T1: the thumb's flick off B
             if (std::fabs(total) < BEND_ASK_MIN) continue;
             for (int b = 0; b < BONES; ++b) {
                 const float half = total * BEND_SHARE[b] * 3.14159265f / 360.0f;

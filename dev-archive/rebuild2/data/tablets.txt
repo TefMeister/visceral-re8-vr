@@ -1,0 +1,16 @@
+# tablets.txt -- the weapon tablets (RE8-246; native/src/tablets.h and poolshow.h say what each line is). Read again
+# within a second of a change, so a model or a number can be tried in a running game.
+# A tablet: a sheet of old parchment of the game's own (46.7 x 60.6 cm, lying flat in its file: turned up by 90).
+# The backdrop: the Duke's own shop wall (the game's gui/prefab/guishopbg.pfb names it; 123 x 68 cm), pressed to a square.
+mesh environment/props/resource/sm9x/sm91_166_villagememo/sm91_166_villagememo_00.mesh
+mat environment/props/resource/sm9x/sm91_166_villagememo/sm91_166_villagememo_00.mdf2
+size 0.26 0.26 0.31
+turn 90 0 0
+backmesh environment/props/resource/sm8x/sm84_176_menu/sm84_176_menu_00.mesh
+backmat environment/props/resource/sm8x/sm84_176_menu/sm84_176_menu_00.mdf2
+backcentre 0.0013 0.0091 0
+backsize 0.37 0.68 0.3
+backturn 0 0 0
+gap 16
+flick 14 0.18
+show 0

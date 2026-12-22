@@ -482,3 +482,19 @@ Full write-up: `modding-notes/2026-11-29c-the-slide-start-two-jumps-the-hold-and
   `[measured, n=3 files]`: free hands overlap by up to 3.1 cm in 30 s of crossing them; docking the left hand on the
   LEMI never brings a hand ball into the other forearm's tube (smallest gaps 2.9 and 1.0 cm).
 - Full write-up: `modding-notes/2026-12-02-b203-doors-a-path-the-pool-two-magazines-the-hand-wall.md`.
+
+## Made objects from the game's own models, and the B button (2026-12-22, b308; note 2026-12-22h)
+
+- Any model of the game's files draws from our pool with its own material when both are asked for by path first and the
+  model goes on the part 2 s later (the pool's rule): the test ball, a plywood board, a parchment sheet, the Duke's shop
+  wall `environment/props/resource/sm8x/sm84_176_menu/sm84_176_menu_00.mesh` `[verified-live 2026-12-22, simulator, n=4 models]`.
+- `via.render.Mesh.setMaterialsEnable(i, false)` on such a piece: the WHOLE piece stops drawing and does not come back when
+  switched on again `[disproved as a way to show one material alone, 2026-12-22, n=8 pieces]`.
+- A list of the game's 113,918 file paths is on this PC (the REE.PAK.Tool project list on D:, named in the reader's note
+  2026-12-22 "flat models and the emporium wall"); the pool's path form = that path without `natives/stm/` and the version.
+- Made pieces are lit by the scene only (no glow variable in the Env_* materials looked at) `[measured, the plywood's list]`.
+- The right B reaches the game only through `re8_vr.lua`'s pad word (RLeft); a plugin-written bridge slot can hold it back
+  or press it for the game (slot 66, as slots 64 / 65 do for the trigger and the grip) `[verified-live 2026-12-22, n=3]`.
+- Menus are closed by the LEFT controller's X (pad Cancel), never by B `[verified-live 2026-12-22, n=1; Tefa the same day]`.
+- The W870's joints in the gun's frame (mm): LoadingGate_FK_0 0, 29.0, 133.7; ShotgunCartridge_FK_0 0, 43.3, 280.1 (in the
+  tube); Slide 0, 42.4, 446.7; Trigger 0, 35.7, 62.6 `[measured 2026-12-22, simulator, n=1]`.

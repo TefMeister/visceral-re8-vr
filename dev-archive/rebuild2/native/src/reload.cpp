@@ -7,6 +7,7 @@
 
 #include "ammo.h"
 #include "base.h"
+#include "bbutton.h"
 #include "bridge.h"
 #include "gate.h"
 #include "gun.h"
@@ -461,7 +462,8 @@ void frame() {
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
     const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
-    const bool lg_pressed = lg && !g_lg_was, b_pressed = b && !g_b_was;
+    // 2026-12-22 (RE8-246 T1): the magazine's B is the TAP (let go before 0.25 s, bbutton.h); B's press only while that part is off
+    const bool lg_pressed = lg && !g_lg_was, b_pressed = bbutton::managing() ? bbutton::tapped() : b && !g_b_was;
     g_lg_was = lg;
     g_b_was = b;
     if (!ours) return;
@@ -522,6 +524,7 @@ void frame() {
     switch (g_st) {
     case St::SEATED:
         if (b_pressed && now >= g_dwell_until) {
+            bbutton::flick();   // Tefa 2026-12-22: "right thumb has to do a little flick when let go"
             take_rounds_out();
             g_same = true;
             g_armed = false;
