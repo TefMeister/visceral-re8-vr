@@ -55,14 +55,15 @@ int take_back() {
 bool due() { return kept_now() != nullptr; }
 bool pump_due() {
     const gun::Now& g = gun::now();
-    if (g.transform == nullptr || g.kind == nullptr || !g.kind->pump) return false;
+    if (g.transform == nullptr || g.kind == nullptr || !(g.kind->pump || g.kind->bolt)) return false;
     auto it = g_pump.find(g.kind->id);
     return it != g_pump.end() && it->second;
 }
 
 // PUMP GUNS (step 2): the shells are counted frame to frame; one less = a shot, the first one in = loaded from empty
 void pump_frame(const gun::Now& g, bool new_gun) {
-    if (g.kind == nullptr || !g.kind->pump || g.transform == nullptr || switches::off("partmove")) { g_last_loaded = -1; bridge::write(bridge::S_BLOCK_FIRE, 0.0f); return; }
+    // a bolt-action rifle (the F2) follows the same rule with its bolt: worked after every shot
+    if (g.kind == nullptr || !(g.kind->pump || g.kind->bolt) || g.transform == nullptr || switches::off("partmove")) { g_last_loaded = -1; bridge::write(bridge::S_BLOCK_FIRE, 0.0f); return; }
     const int loaded = ammo::loaded();
     if (new_gun) { g_last_loaded = loaded; g_pump_back = false; }
     bool& owed = g_pump[g.kind->id];
@@ -71,7 +72,7 @@ void pump_frame(const gun::Now& g, bool new_gun) {
         if ((shot || first_in) && !owed) {
             owed = true;
             g_pump_back = false;
-            LOGI("%s rack: the %s: %s: its pump is due (%d shell(s) in it; no shot until it is pumped)", TAG, g.kind->name, shot ? "a shot" : "the first shell into an empty gun", loaded);
+            LOGI("%s rack: the %s: %s: its %s is due (%d round(s) in it; no shot until it is worked)", TAG, g.kind->name, shot ? "a shot" : "the first round into an empty gun", g.kind->pump ? "pump" : "bolt", loaded);
         }
         if (loaded == 0 && owed) { owed = false; LOGI("%s rack: the %s is empty: no pump due", TAG, g.kind->name); }
     }
@@ -115,6 +116,7 @@ void frame() {
         const int n = it->second;
         it->second = 0;
         ammo::set_loaded(n);
+        g_last_loaded = n;   // a bolt gun: these rounds are the rack's own, not "the first one in" (its bolt was just worked)
         ammo::tell_display();
         partmove::close_now();
         bridge::pulse(0, 0.8f);

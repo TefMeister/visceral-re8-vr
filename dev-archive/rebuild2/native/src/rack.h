@@ -18,7 +18,8 @@
 // empty gun, the pump is due: the right trigger is not handed to the game (bridge slot S_BLOCK_FIRE, read by
 // re8_vr.lua) until the pump is pulled to FULL and pushed back under PUMP_HOME (or let go). The shells stay in the
 // game's record (shells.cpp counts them), so nothing is kept back here and a save loses nothing.
-// NOT HERE YET: the F2's bolt (lift, then pull), the right hand on a bolt, the spent case.
+// The F2 (bolt action) follows the pump's rule with its bolt: worked after every shot (2026-12-22).
+// NOT HERE YET: a bolt's lift before its pull, the right hand on a bolt, the spent case.
 // Switch "rack" in off.txt. [compile-verified 2026-12-22]
 #pragma once
 #include "base.h"

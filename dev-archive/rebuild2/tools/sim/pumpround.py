@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import evp, maground as M, rackround as R
 
-GUNS = {"m1897": (2838037082, 3036), "w870": (738899953, 3021)}
+GUNS = {"m1897": (2838037082, 3036), "w870": (738899953, 3021), "f2": (4186049118, 3042)}   # the F2: its bolt, the same rule
 
 def lines(n0, *words):
     out = []
@@ -35,7 +35,7 @@ if __name__ == "__main__":
     m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); rows = [z["id"] for z in s.get("zones", [])]
     print("gun", s.get("gun"), "rows", rows, "rack", s.get("rack"), "moves", s.get("partmoves"))
-    row = next((r for r in ("grip", "pump", "part") if r in rows), None)
+    row = ((s.get("partmoves") or [{}])[0]).get("row")   # the row that has the move (the pump's "grip", the bolt's "part")
     if row is None: sys.exit("no pump row")
     was_due = bool((s.get("rack") or {}).get("pump"))   # a run may start with the pump already due: then shot 1 is refused too
     R.pup("tap", "rt", "0.3"); time.sleep(2.0)
