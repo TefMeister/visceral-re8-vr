@@ -520,6 +520,7 @@ void pose() {
                 g_glide_from = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
                 g_glide_at = now_s();
             }
+            bridge::pulse(0, 0.5f);   // RE8-221: the hand feels it take hold
             LOGI("%s leftgrip: LG took the %s of the %s (%s; glides on over %.2f s)", TAG, part_name(p), g.kind->name, how, GLIDE_S);
         }
     }

@@ -114,6 +114,23 @@ re.on_pre_application_entry("UpdateHID", function()
     -- the guns' controls (b178's bridge, the same calls): all 0 (the grip axes -1) when not active
     for s = S_L_GRIP, S_R_B do w(s, 0.0) end
     w(S_L_GRIP_AXIS, -1.0) w(S_R_GRIP_AXIS, -1.0) w(S_R_STICK_CLICK, 0.0)
+    -- RUMBLE (2026-12-22, RE8-221, native/src/haptics.h): what the plugin says, for re8_vr.lua's forward; and its handling
+    -- pulses, fired here and taken off the array
+    do
+        local on_gun, scale = arr:read_float(ARRAY_DATA_AT + 60 * 4), arr:read_float(ARRAY_DATA_AT + 63 * 4)
+        rawset(_G, "__visceral_left_on_gun", on_gun ~= nil and on_gun > 0.5)
+        rawset(_G, "__visceral_rumble_scale", (scale ~= nil and scale >= 1.0) and (scale - 1.0) or nil)
+        for hand = 0, 1 do
+            local amp = arr:read_float(ARRAY_DATA_AT + (61 + hand) * 4)
+            if amp ~= nil and amp > 0.0 then
+                w(61 + hand, 0.0)
+                if active then pcall(function()
+                    local joy = hand == 0 and vrmod:get_left_joystick() or vrmod:get_right_joystick()
+                    vrmod:trigger_haptic_vibration(0.0, 0.05, 1, math.min(1.0, amp * ((scale ~= nil and scale >= 1.0) and math.max(0.4, scale - 1.0) or 1.0)), joy)
+                end) end
+            end
+        end
+    end
     if active then
         pcall(function()
             local lj, rj = vrmod:get_left_joystick(), vrmod:get_right_joystick()

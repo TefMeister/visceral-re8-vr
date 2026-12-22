@@ -115,6 +115,7 @@ const char* st_name(St s) {
 void set_state(St s, const char* why) {
     if (g_lines++ < MAX_LINES) LOGI("%s reload: %s magazine: %s -> %s (%s)", TAG, g_gun_id.c_str(), st_name(g_st), st_name(s), why);
     g_st = s;
+    bridge::pulse(0, 0.6f);   // RE8-221: every step of the magazine by hand is felt in the left hand
     g_t0 = now_s();
 }
 
@@ -267,6 +268,7 @@ void seat_rounds(bool fresh, int own_rounds) {
         ammo::set_loaded(chamber + std::max(0, in));
         const int took = fresh ? ammo::fill_from_carried() : 0;
         ammo::tell_display();
+        bridge::pulse(1, 0.7f);   // RE8-221: the gun hand feels the magazine seat
         LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)%s", TAG,
              fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap,
              chamber == 0 ? "; the gun was EMPTY: a rack will be due here once step 5 is built" : "");

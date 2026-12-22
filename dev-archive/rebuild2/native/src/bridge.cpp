@@ -1,5 +1,6 @@
 // bridge.cpp -- see bridge.h
 #include "bridge.h"
+#include "switches.h"
 
 #include "base.h"
 #include "paths.h"
@@ -81,5 +82,10 @@ bool live() { return g_data != nullptr && g_stale <= STALE_FRAMES / 4; }
 float read(Slot slot) { return live() ? g_data[slot] : 0.0f; }
 
 void write(Slot slot, float value) { if (live()) g_data[slot] = value; }
+void pulse(int hand, float strength) {
+    if (!live() || hand < 0 || hand > 1 || switches::off("haptics")) return;
+    float& v = g_data[S_PULSE_L + hand];
+    if (strength > v) v = strength;
+}
 
 } // namespace vr8::bridge

@@ -83,6 +83,7 @@
 #include "sleephands.h"
 #include "spinestill.h"
 #include "switches.h"
+#include "haptics.h"
 #include "solids.h"
 #include "wall.h"
 
@@ -137,6 +138,7 @@ void on_prepare_rendering() {
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
     if (!switches::off("leftgrip")) holsters::pose();   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
     if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand
+    if (!switches::off("haptics")) haptics::pose();     // 2026-12-22 (RE8-221): the left-on-gun flag and the rumble strength, for the script
     if (!switches::off("solids")) solids::place();      // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes, before the hands are pushed
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::pose();   // 2026-12-19 (RE8-207): the shell in the hand / sliding in, before the pool places it

@@ -21,6 +21,7 @@ add_library(visceral_re8 SHARED
     src/armstretch.cpp
     src/bodyposer.cpp
     src/kick.cpp
+    src/haptics.cpp
     src/ammo.cpp
     src/reload.cpp
     src/wall.cpp

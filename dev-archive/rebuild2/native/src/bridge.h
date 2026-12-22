@@ -48,13 +48,19 @@ enum Slot : int {
     S_RIGHT_TURN = 54,     // 54..57 the right one's
     S_R_STICK_CLICK = 58,
     S_FLY = 59,            // WRITTEN BY THE PLUGIN (puppet.h, 2026-12-05): 1 = the fly switch: the head does not move the body
-    S_COUNT = 64,          // the array's length (60..63 free)
+    // 2026-12-22 (RE8-221, haptics.h), all WRITTEN BY THE PLUGIN:
+    S_LEFT_ON_GUN = 60,    // 1 = the left hand is on the gun: it feels the shot's rumble
+    S_PULSE_L = 61,        // a handling pulse asked for the left controller (strength 0..1; the script fires it and writes 0)
+    S_PULSE_R = 62,        // the right one's
+    S_RUMBLE_SCALE = 63,   // 1 + the rumble strength (0 = the plugin has not said: the script scales by 1)
+    S_COUNT = 64,          // the array's length
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go
 bool live();                  // attached and the frame counter moved within the last STALE_FRAMES frames
 float read(Slot slot);        // 0 when not live
 inline float read_at(Slot first, int n) { return read((Slot)((int)first + n)); }
+void pulse(int hand, float strength);   // 0 = left, 1 = right: one short tick on that controller (RE8-221)
 void write(Slot slot, float value);   // only the slots marked WRITTEN BY THE PLUGIN; nothing when not live
 inline bool flag(Slot slot) { return read(slot) > 0.5f; }
 

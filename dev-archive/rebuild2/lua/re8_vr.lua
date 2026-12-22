@@ -2125,11 +2125,15 @@ local function re8_on_pre_order_vibration(args)
     local left_power = task:get_field("MotorPower_0")
     local right_power = task:get_field("MotorPower_1")
     local duration = task:get_field("TimeSecond")
+    -- Visceral RE8 (2026-12-22, RE8-221, native/src/haptics.h): every forward scaled by the plugin's strength; the LEFT
+    -- hand feels a shot only while it is on the gun (the plugin's dock, or praydog's own two-hand grip)
+    local vscale = rawget(_G, "__visceral_rumble_scale")
+    if vscale ~= nil then left_power = math.min(1.5, left_power * vscale); right_power = math.min(1.5, right_power * vscale) end
 
     if left_power > 0 then
         local left_joystick = vrmod:get_left_joystick()
         vrmod:trigger_haptic_vibration(0.0, duration, 1, left_power, left_joystick)
-    elseif re8vr.was_gripping_weapon then
+    elseif re8vr.was_gripping_weapon or rawget(_G, "__visceral_left_on_gun") then
         local left_joystick = vrmod:get_left_joystick()
         vrmod:trigger_haptic_vibration(0.0, duration, 1, right_power, left_joystick)
     end
@@ -2156,6 +2160,8 @@ local function re8_on_pre_order_vibration2(args)
 
     local left_power = sdk.to_float(args[4])
     local duration = sdk.to_float(args[3])
+    local vscale = rawget(_G, "__visceral_rumble_scale")   -- Visceral RE8 (RE8-221): the plugin's strength
+    if vscale ~= nil then left_power = math.min(1.5, left_power * vscale) end
 
     if left_power > 0 then
         local left_joystick = vrmod:get_left_joystick()

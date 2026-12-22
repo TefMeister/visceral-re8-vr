@@ -194,6 +194,7 @@ void frame() {
     const bool rg = bridge::flag(bridge::S_R_GRIP);
     if (rg && !g_rg_was && g_in >= 0) {
         const int s = g_in;
+        bridge::pulse(1, 0.6f);   // RE8-221
         LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);
         gate::ask(gate::Kind::GunPick, [s]() { draw_from(s); });
     }
