@@ -293,6 +293,9 @@ bool real_left(Vec3& out) {
 // middle), where Tefa sees the hand; the controller only when the finger wall has no arms. The reload's well and the
 // moves keep the controller's point (real_left_hand), as tuned.
 bool zone_hand(Vec3& out) {
+    // 2026-12-22 (found by maground.py): the APP's hand is put on a named zone by its point, not by its palm; measured
+    // from the palm, a hand the app put on "mag" read as in "slide" and the magazine could not be taken. So: its point.
+    if (puppet::on()) return real_left(out);
     if (!switches::off("fingerwall")) {
         if (const fingermath::Arm* arms = fingerwall::arms()) {
             const fingermath::Tube& palm = arms[0].shape[fingermath::PALM];   // arm 0 = the left
