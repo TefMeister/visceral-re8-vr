@@ -58,6 +58,7 @@
 #include "doors.h"
 #include "doorsounds.h"
 #include "eject.h"
+#include "floormag.h"
 #include "fingers.h"
 #include "fireclip.h"
 #include "gamearms.h"
@@ -148,6 +149,7 @@ void on_prepare_rendering() {
     if (!switches::off("solids")) solids::place();      // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes, before the hands are pushed
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::pose();   // 2026-12-19 (RE8-207): the shell in the hand / sliding in, before the pool places it
+    floormag::pose();                                  // 2026-12-22 (RE8-222): the magazines lying on the floor, before the pool places them
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked

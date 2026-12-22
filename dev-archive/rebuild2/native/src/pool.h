@@ -84,8 +84,10 @@ inline int ball_slot(int solid_slot, bool see_through) { return see_through && s
 // THE SECOND MAGAZINE of the gun in hand. want_mag_copy(): called every frame a part may need it soon (the copy is
 // made once per gun, in the background of play); mag_copy(): asked every frame it should show, the magazine's place
 // and turn in the world and how many rounds it holds (0 = the empty look).
-void want_mag_copy();
-bool mag_copy_ready();
-void mag_copy(const Vec3& position, const Quat& rotation, int rounds);
+// 2026-12-22 (RE8-222, floormag.h): which = 1 is a SECOND copy per gun, the magazine lying on the floor; it is made after
+// the hand's, stays drawn with another gun in hand (its look as last set), and is asked by its own gun object.
+void want_mag_copy(int which = 0);
+bool mag_copy_ready(int which = 0);
+void mag_copy(const Vec3& position, const Quat& rotation, int rounds, int which = 0, MO* gun_object = nullptr);
 
 } // namespace vr8::pool

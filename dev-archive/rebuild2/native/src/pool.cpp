@@ -33,7 +33,7 @@ constexpr float VALID_EVERY_S = 1.0f;        // how often the pool asks the game
 constexpr float SPHERE_HALF_M = 0.030f;      // the test ball's half size by its own box [measured 2026-10-29, b178]
 constexpr float BODY_AWAY_M = 100.0f;        // the copy's Body joint this far under the magazine: only the magazine is seen
 constexpr int PARTS_MAX = 256;
-constexpr int COPIES = 3;                    // second magazines kept at once (one per gun object met in this scene)
+constexpr int COPIES = 6;                    // second magazines kept at once (one per gun object met in this scene)
 constexpr uint32_t RENDER_OUTPUT_ALL = 31u;  // via.render.RenderOutputID.All when the game does not tell
 const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mesh",
                                      "vfx/mesh/mesh_primitive/sphere_mediumpolygon.mesh"};
@@ -130,10 +130,10 @@ struct Copy {
     unsigned asked_frame = 0;
     Vec3 position{};
     Quat rotation{0, 0, 0, 1};
-    int rounds = 1;
+    int rounds = 1, which = 0;     // which: 0 the hand's, 1 the one lying on the floor (floormag.cpp, 2026-12-22)
 };
 Copy g_copy[COPIES];
-unsigned g_copy_wanted_frame = 0;
+unsigned g_copy_wanted_frame = 0, g_floor_wanted_frame = 0;
 
 unsigned g_frame = 1;
 unsigned g_seq = 0;            // 2026-12-20 (F-488): every ball()/tube() ask numbered
@@ -579,21 +579,23 @@ void set_look(Copy& c, int rounds) {
          look == 1 ? "loaded" : "empty", part, second, vanish_n, g.custom_mag ? "the high-capacity" : "the normal");
 }
 
-Copy* copy_for(MO* gun_object) {
-    for (Copy& c : g_copy) if (c.gun_object == gun_object && c.stage != Stage::NONE) return &c;
+Copy* copy_for(MO* gun_object, int which = 0) {
+    for (Copy& c : g_copy) if (c.gun_object == gun_object && c.which == which && c.stage != Stage::NONE) return &c;
     return nullptr;
 }
 
 void step_copy(float now) {
     const auto& g = gun::now();
     const bool round_gun = g.kind != nullptr && g.kind->reload == gun::Reload::ROUND;   // RE8-207: the shell, not a magazine
-    if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || g_copy_wanted_frame + 2 < g_frame) return;
+    if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || std::max(g_copy_wanted_frame, g_floor_wanted_frame) + 2 < g_frame) return;
     Copy* c = copy_for(g.object);
+    const int which = c != nullptr && c->stage != Stage::OBJECT && g_floor_wanted_frame + 2 >= g_frame ? 1 : 0;   // the hand's first
+    if (which == 1) c = copy_for(g.object, 1);
     if (c == nullptr) {
         for (Copy& k : g_copy) if (c == nullptr && k.stage == Stage::NONE) c = &k;
         if (c == nullptr) { static bool told = false; if (!told) { told = true; say("no room for one more second magazine (three guns have one in this scene)"); } return; }
         *c = Copy{};
-        c->gun_object = g.object;
+        c->gun_object = g.object; c->which = which;
         c->go = make_object(L"visceral_re8_second_magazine");
         c->mesh = c->go != nullptr ? make_mesh(c->go) : nullptr;
         if (c->mesh == nullptr) { c->stage = Stage::FAILED; LOGW("%s pool: the second magazine's object could not be made for the %s", TAG, g.kind->name); return; }
@@ -673,8 +675,8 @@ void frame() {
     depth_frame(any_shown, now);
     for (Copy& c : g_copy) {
         if (c.stage != Stage::READY) continue;
-        const bool want = c.asked_frame + 1 >= g_frame && c.gun_object == gun::now().object;
-        if (want) set_look(c, c.rounds);
+        const bool mine = c.gun_object == gun::now().object, want = c.asked_frame + 1 >= g_frame && (mine || c.which == 1);
+        if (want && mine) set_look(c, c.rounds);
         if (want != c.shown) { c.shown = want; dyn_ptr(c.go, "set_DrawSelf", {as_arg(want)}); }
     }
     // the making: only in steady play, one step at a time
@@ -731,15 +733,15 @@ void ball_rgb(int index, float r, float g, float b) {
     c[0] = std::fmin(1.0f, std::fmax(0.0f, r)); c[1] = std::fmin(1.0f, std::fmax(0.0f, g)); c[2] = std::fmin(1.0f, std::fmax(0.0f, b));
 }
 
-void want_mag_copy() { g_copy_wanted_frame = g_frame; }
+void want_mag_copy(int which) { (which == 1 ? g_floor_wanted_frame : g_copy_wanted_frame) = g_frame; }
 
-bool mag_copy_ready() {
-    const Copy* c = copy_for(gun::now().object);
+bool mag_copy_ready(int which) {
+    const Copy* c = copy_for(gun::now().object, which);
     return c != nullptr && c->stage == Stage::READY;
 }
 
-void mag_copy(const Vec3& position, const Quat& rotation, int rounds) {
-    Copy* c = copy_for(gun::now().object);
+void mag_copy(const Vec3& position, const Quat& rotation, int rounds, int which, MO* gun_object) {
+    Copy* c = copy_for(gun_object != nullptr ? gun_object : gun::now().object, which);
     if (c == nullptr || c->stage != Stage::READY || !std::isfinite(position.x) || !std::isfinite(rotation.w)) return;
     c->asked_frame = g_frame;
     c->position = position;

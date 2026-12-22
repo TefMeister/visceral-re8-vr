@@ -1,6 +1,8 @@
 // reload.cpp -- see reload.h
 #define _CRT_SECURE_NO_WARNINGS   // the learned-hold file uses a plain C file call (as leftgrip.cpp does)
 #include "reload.h"
+
+#include "floormag.h"
 #include "reloadparts.h"   // the named numbers, the states and the small maths (split off 2026-12-06)
 
 #include "ammo.h"
@@ -720,6 +722,7 @@ void pose() {
         const float t = now - g_t0;
         Pose m = g_fall_from;
         m.p = m.p + scaled(g_fall_v, t) + Vec3{0, -0.5f * GRAVITY * t * t, 0};
+        if (t <= FALL_S && floormag::reached(m.p)) { floormag::land(m.p, m.q, 0); g_t0 = now - FALL_S - 1.0f; }   // 2026-12-22: it lies there; this one is gone
         write(m);
         break;
     }
@@ -760,8 +763,10 @@ void pose() {
         pool::mag_copy(s.p, s.q, g_extra_rounds);
     } else if (g_extra_fall_t0 >= 0.0f) {
         const float t = now - g_extra_fall_t0;
+        const Vec3 at = g_extra_fall.p + Vec3{0, -0.5f * GRAVITY * t * t, 0};
         if (t > FALL_S) g_extra_fall_t0 = -1.0f;
-        else pool::mag_copy(g_extra_fall.p + Vec3{0, -0.5f * GRAVITY * t * t, 0}, g_extra_fall.q, g_extra_fall_rounds);
+        else if (floormag::reached(at)) { floormag::land(at, g_extra_fall.q, g_extra_fall_rounds); g_extra_fall_t0 = -1.0f; }
+        else pool::mag_copy(at, g_extra_fall.q, g_extra_fall_rounds);
     }
     // the tuning spheres: the pouch and the well
     Vec3 spot{}, world{};

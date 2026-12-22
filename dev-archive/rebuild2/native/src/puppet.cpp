@@ -34,6 +34,7 @@
 #include "fireclip.h"
 #include "handpose.h"
 #include "partmove.h"
+#include "floormag.h"
 #include "rack.h"
 #include "gunpick.h"
 #include "holsters.h"
@@ -412,6 +413,7 @@ void write_state() {
     out += fingerwall::state_json();   // 2026-12-16 (RE8-164 stage 1): every finger's gap to the other arm
     out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
+    out += floormag::state_json();   // 2026-12-22 (RE8-222): the magazine lying on the floor
     out += rack::state_json();       // 2026-12-22 (RE8-223): a rack due, the rounds kept for it
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     out += gunpick::state_json();    // 2026-12-17 (RE8-174): the known guns the case holds (looked at once a second)
