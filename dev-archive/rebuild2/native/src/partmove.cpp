@@ -214,7 +214,7 @@ Vec3 travel_for(const char* move) {
 float pulled() { return g_p; }
 void close_now() { g_closed = true; }
 void keep_shut(bool on) {
-    if (on != g_keep_shut) say(on ? "the bolt is due: kept shut and down until a hand works it" : "the bolt is no longer kept shut");
+    if (on != g_keep_shut) say(on ? "the part (bolt or pump) is due: kept shut until a hand works it" : "the part is no longer kept shut");
     g_keep_shut = on;
 }
 bool by_someone() { return g_by[0] == 'h' && g_by[1] == 'a' || g_by[0] == 'a'; }   // "hand" or "app", not "home" / "none"

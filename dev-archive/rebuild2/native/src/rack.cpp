@@ -91,7 +91,7 @@ void pump_frame(const gun::Now& g, bool new_gun) {
             LOGI("%s rack: the %s is %s: it fires again", TAG, g.kind->name, g.kind->pump ? "PUMPED" : "BOLTED");
         }
     }
-    partmove::keep_shut(owed && g.kind->bolt);   // the F2: no run of the bolt by itself after the shot
+    partmove::keep_shut(owed);   // no run of the bolt or the pump by itself after the shot (pump guns too: Tefa 2026-12-22 "yes")
     bridge::write(bridge::S_BLOCK_FIRE, owed || boltright::active() ? 1.0f : 0.0f);   // ... and none while the right hand is on the bolt
 }
 
