@@ -51,6 +51,9 @@ bool zone_numbers(const char* key, Vec3& offset, float& radius_m);
 bool controller_left(Vec3& world);                   // the left controller in the game world, never the puppet
 bool ik_target_left(Vec3& p, Quat& q);               // the left hand IK's target as it stands right now
 bool grip_held();                                    // the left grip: the controller's, or the app's while puppet is on
+// 2026-12-22 (boltright.h): a controller itself (never the puppet) in the game world, its place and its turn
+bool controller_world(bool right, Vec3& p, Quat& q);
+bool controller_room(bool right, Vec3& p, Quat& q);    // ... and in the bridge's room space, as the loader reports it
 MO* ik_left();            // the player's left / right hand IK (app.PlayerHandTouch HandIK [1] / [0]); nullptr = none
 MO* ik_right();
 // 2026-12-06 (RE8-107 step 2c, Enhanced VR Presence's Grip zones tab): every zone of the gun in hand as measured at the last

@@ -47,6 +47,11 @@ Call& joint_set_local_scale() { static Call c("via.Joint", "set_LocalScale", 1);
 Call& target_set_position() { static Call c("via.Transform", "set_Position", 1); return c; }
 Call& target_set_rotation() { static Call c("via.Transform", "set_Rotation", 1); return c; }
 Call& transform_set_local_scale() { static Call c("via.Transform", "set_LocalScale", 1); return c; }
+Call& transform_set_local_position() { static Call c("via.Transform", "set_LocalPosition", 1); return c; }
+Call& transform_set_local_rotation() { static Call c("via.Transform", "set_LocalRotation", 1); return c; }
+MO* g_carried = nullptr;           // the gun carried this frame (carry_gun_now): written again at the end of flush()
+Vec3 g_carried_p{};
+Quat g_carried_q{0, 0, 0, 1};
 Call& ik_calc() { static Call c("app.AnimIK2Bone", "calc", 0); return c; }
 
 bool finite3(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
@@ -76,6 +81,7 @@ const char* owner_name(Owner owner) {
     case Owner::SpineStill: return "spine-still";
     case Owner::DoorLeaf: return "door-leaf";
     case Owner::PartMove: return "part-move";
+    case Owner::BoltRight: return "bolt-right";
     case Owner::Reload: return "reload";
     case Owner::LeftGrip: return "left-grip";
     case Owner::Puppet: return "puppet";
@@ -165,6 +171,20 @@ bool place_own_object_now(MO* transform, const Vec3& position, const Quat& rotat
     return true;
 }
 
+bool carry_gun_now(MO* gun_transform, const Vec3& position, const Quat& rotation) {
+    if (gun_transform == nullptr || !is_managed(gun_transform) || !finite3(position) || !finite4(rotation)) return false;
+    if (!target_set_position().set_value(gun_transform, &position) || !target_set_rotation().set_value(gun_transform, &rotation)) return false;
+    g_carried = gun_transform;
+    g_carried_p = position;
+    g_carried_q = rotation;
+    ++g_written;
+    return true;
+}
+bool put_gun_back_now(MO* gun_transform, const Vec3& local_position, const Quat& local_rotation) {
+    g_carried = nullptr;
+    if (gun_transform == nullptr || !is_managed(gun_transform) || !finite3(local_position) || !finite4(local_rotation)) return false;
+    return transform_set_local_position().set_value(gun_transform, &local_position) && transform_set_local_rotation().set_value(gun_transform, &local_rotation);
+}
 bool read_local_rotation(MO* joint, Quat& out) {
     if (!get_local_rotation().value(joint, &out, sizeof out)) return false;
     return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z) && std::isfinite(out.w);
@@ -216,6 +236,13 @@ void flush() {
         g_hand_asks.clear();
         for (MO* ik : solve_again) ik_calc().ptr(ik);   // an arm whose bones changed and whose target nobody moved
     }
+    // 2026-12-22 (carry_gun_now): the arms are solved: the carried gun put where it was asked again, BEFORE its own joints
+    // (the bolt) are written on it
+    if (g_carried != nullptr && is_managed(g_carried)) {
+        target_set_position().set_value(g_carried, &g_carried_p);
+        target_set_rotation().set_value(g_carried, &g_carried_q);
+    }
+    g_carried = nullptr;
     std::stable_sort(g_asks.begin(), g_asks.end(),
                      [](const Ask& a, const Ask& b) { return (int)a.owner < (int)b.owner; });
     // one writer per joint: its turn / place is one thing, its scale another (the same owner asks both for a magazine), and

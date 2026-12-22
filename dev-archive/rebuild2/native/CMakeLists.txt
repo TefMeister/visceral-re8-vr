@@ -25,6 +25,7 @@ add_library(visceral_re8 SHARED
     src/ammo.cpp
     src/reload.cpp
     src/rack.cpp
+    src/boltright.cpp
     src/eject.cpp
     src/floormag.cpp
     src/wall.cpp

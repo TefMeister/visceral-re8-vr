@@ -29,6 +29,7 @@ enum class Owner : int {
     SpineStill,          // spinestill.cpp: the lower spine's turn toward the view taken out again
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
     PartMove,            // partmove.cpp: a gun's moving part (slide, pump, bolt) as far as it is pulled (2026-12-14, RE8-140)
+    BoltRight,           // boltright.cpp: the right hand on a bolt while the left hand carries the rifle (2026-12-22, RE8-223)
     Reload,              // reload.cpp: the magazine's joints; the left hand while it seats a magazine (2026-12-02)
     LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
@@ -87,6 +88,13 @@ void ask_extra_turn(MO* joint, const Quat& extra);
 // 2026-12-22 (RE8-220, quickcross.cpp): a SCREEN element (a GUI panel or text, never a joint) put at x, y of the game's
 // GUI, now. It lives here only so every position setter stays in this one file (rules 2-3's scan). false = the call failed.
 bool place_gui_now(MO* gui_element, float x, float y);
+// 2026-12-22 (boltright.h, RE8-223): THE GUN IN HAND CARRIED BY THE OTHER HAND. The one game object's transform this file
+// writes: the gun's own, its place and turn in the world, NOW (the parts that run after it this frame read the gun where it
+// is carried) and once more at the end of flush() (the arm solves in flush() move the hand it hangs on). One gun per
+// frame; only boltright.cpp asks. false = could not be written.
+bool carry_gun_now(MO* gun_transform, const Vec3& position, const Quat& rotation);
+// ... and its own place and turn on its parent put back when the carrying ends (what was read before the first carry)
+bool put_gun_back_now(MO* gun_transform, const Vec3& local_position, const Quat& local_rotation);
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 
 } // namespace vr8::jointwriter

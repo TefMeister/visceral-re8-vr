@@ -48,6 +48,7 @@
 // count (rule 8).
 #include "base.h"
 #include "bodyturn.h"
+#include "boltright.h"
 #include "approach.h"
 #include "bridge.h"
 #include "fingerwall.h"
@@ -139,7 +140,11 @@ void on_prepare_rendering() {
     if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
     if (!switches::off("doors")) doors::pose();
     if (!switches::off("kick") && !switches::off("fireclip")) kick::pose();   // 2026-12-11 (RE8-133): before every hand part: they read the kicked gun hand
+    const bool boltright_on = !switches::off("boltright") && !switches::off("partmove") && !switches::off("leftgrip");
+    if (!boltright_on) bridge::write(bridge::S_BLOCK_AIM, 0.0f);
+    if (boltright_on) boltright::carry();              // 2026-12-22 (RE8-223): the rifle carried by the left hand, BEFORE everything that reads the gun
     if (!switches::off("partmove") && !switches::off("leftgrip")) partmove::pose();   // 2026-12-14 (RE8-140): the part's pull, before the hands read it
+    if (boltright_on) boltright::hand();               // ... and the right hand on the bolt as far as it is pulled now
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare

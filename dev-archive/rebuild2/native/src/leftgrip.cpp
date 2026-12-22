@@ -1,6 +1,7 @@
 // leftgrip.cpp -- see leftgrip.h
 #define _CRT_SECURE_NO_WARNINGS   // the learned-holds file uses a plain C file call (as rec.cpp does)
 #include "leftgrip.h"
+#include "boltright.h"
 
 #include "bridge.h"
 #include "fingerwall.h"
@@ -31,6 +32,7 @@ namespace vr8::leftgrip {
 
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
+constexpr float FRONT_K = 0.40f;            // a long gun with no kept hold: its front grip zone, this far from the part's joint to the muzzle
 constexpr float FILE_CHECK_S = 2.0f;        // gripdata.txt is read again when it changed (tuning without a relaunch)
 constexpr float ZONES_CHECK_S = 0.05f;      // zones.json (the Grip Zones window and Enhanced VR Presence write it): read again within a
                                             // twentieth of a second (was a third: Tefa 2026-12-06, the zone followed "with quite a bit of lag")
@@ -279,6 +281,16 @@ bool room_point(const Vec3& room, Vec3& out) {
     out = cp + rotate(qmul(qnorm(cq), conjugate(hq)), room - hmd);
     return std::isfinite(out.x);
 }
+bool room_turn(const Quat& room, Quat& out) {
+    static Call cam_rot("via.Transform", "get_Rotation", 0);
+    MO* cam = ready::camera_transform();
+    Quat cq{};
+    if (cam == nullptr || !cam_rot.value(cam, &cq, sizeof cq)) return false;
+    const Quat hq = qnorm({bridge::read_at(bridge::S_HMD_TURN, 0), bridge::read_at(bridge::S_HMD_TURN, 1),
+                           bridge::read_at(bridge::S_HMD_TURN, 2), bridge::read_at(bridge::S_HMD_TURN, 3)});
+    out = qnorm(qmul(qmul(qnorm(cq), conjugate(hq)), qnorm(room)));
+    return std::isfinite(out.w);
+}
 bool real_left(Vec3& out) {
     if (puppet::on()) return puppet::left_controller(out);   // 2026-12-05: the app's hand is the hand (puppet.h)
     const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
@@ -388,7 +400,19 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     // 2026-12-14 (RE8-140): a pump gun with no kept hold yet: the front grip zone sits on the pump's own joint (rebuild 2
     // has holds for the LEMI only; with no anchor the zone was never there, so the first hold could never be taken)
     if (h != g_holds.end()) consider(Part::GRIP, true, rp + rotate(rq, h->second.p));
-    else consider(Part::GRIP, kind.pump && have_slide, slide_at);
+    else if (kind.pump) consider(Part::GRIP, have_slide, slide_at);
+    else {
+        // 2026-12-22 (RE8-223, the right hand works the bolt needs LG on the front): a LONG gun with no kept hold yet had
+        // no front grip zone at all (no anchor). Now it sits on the gun: FRONT_K of the way from the part's joint to the
+        // muzzle; the first LG there keeps "the hand as it came" as that gun's hold, as on a pump gun.
+        static unsigned gen = ~0u;
+        static MO* muzzle = nullptr;
+        if (gen != g.generation) { gen = g.generation; muzzle = jointwriter::joint_by_name(g.transform, L"vfx_muzzle"); }
+        Vec3 muzzle_at{};
+        const bool have_front = kind.shape == gun::Shape::LONG && have_slide && joint_at(muzzle, muzzle_at);
+        const Vec3 d = muzzle_at - slide_at;
+        consider(Part::GRIP, have_front, slide_at + Vec3{d.x * FRONT_K, d.y * FRONT_K, d.z * FRONT_K});
+    }
     return best;
 }
 
@@ -465,6 +489,7 @@ void pose() {
     Vec3 rp{}, lp{};
     Quat rq{}, lq{};
     if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
+    boltright::gun_hand(rp, rq);   // 2026-12-22 (RE8-223): the rifle is carried by the left hand: the grip's frame is the carried gun's
     puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
     const std::string gun = g.kind->id;
     Vec3 real{};
@@ -587,6 +612,22 @@ bool spheres_on() {
     const json::Value* v = g_zone_file.get("_visual");
     const json::Value* show = v != nullptr ? v->get("show") : nullptr;
     return show != nullptr && show->kind == json::Value::BOOL && show->b;
+}
+bool controller_room(bool right, Vec3& p, Quat& q) {
+    if (bridge::flag(right ? bridge::S_RIGHT_ASLEEP : bridge::S_LEFT_ASLEEP)) return false;
+    const bridge::Slot at = right ? bridge::S_RIGHT_AT : bridge::S_LEFT_AT, turn = right ? bridge::S_RIGHT_TURN : bridge::S_LEFT_TURN;
+    q = {bridge::read_at(turn, 0), bridge::read_at(turn, 1), bridge::read_at(turn, 2), bridge::read_at(turn, 3)};
+    if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 0.5f) return false;
+    q = qnorm(q);
+    p = {bridge::read_at(at, 0), bridge::read_at(at, 1), bridge::read_at(at, 2)};
+    return std::isfinite(p.x);
+}
+bool controller_world(bool right, Vec3& p, Quat& q) {
+    if (bridge::flag(right ? bridge::S_RIGHT_ASLEEP : bridge::S_LEFT_ASLEEP)) return false;
+    const bridge::Slot at = right ? bridge::S_RIGHT_AT : bridge::S_LEFT_AT, turn = right ? bridge::S_RIGHT_TURN : bridge::S_LEFT_TURN;
+    const Quat rq{bridge::read_at(turn, 0), bridge::read_at(turn, 1), bridge::read_at(turn, 2), bridge::read_at(turn, 3)};
+    if (rq.x * rq.x + rq.y * rq.y + rq.z * rq.z + rq.w * rq.w < 0.5f) return false;   // the bridge has no turn for it
+    return room_point({bridge::read_at(at, 0), bridge::read_at(at, 1), bridge::read_at(at, 2)}, p) && room_turn(rq, q);
 }
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }

@@ -620,9 +620,10 @@ void step_copy(float now) {
     switch_on(c->go, c->mesh);
     if (!tf_local_scale().value(g.transform, &c->scale, sizeof c->scale) || !(c->scale.x > 0.01f)) c->scale = Vec3{1, 1, 1};
     c->body = jointwriter::joint_by_name(c->transform, L"Body");
-    c->mag = jointwriter::joint_by_name(c->transform, round_gun ? L"Bullet" : L"Magazine");   // RE8-207: a shotgun's shell rides "Bullet"
+    c->mag = round_gun ? nullptr : jointwriter::joint_by_name(c->transform, L"Magazine");   // RE8-207: a shell rides "Bullet" (the W870's: "ShotgunCartridge_FK_0")
+    if (round_gun) for (const wchar_t* n : gun::SHELL_JOINTS) if ((c->mag = jointwriter::joint_by_name(c->transform, n)) != nullptr) break;
     c->mag2 = jointwriter::joint_by_name(c->transform, L"Magazine_second");
-    if (c->mag == nullptr) { c->stage = Stage::FAILED; LOGW("%s pool: the copy has no Magazine joint: no second magazine for the %s", TAG, g.kind->name); return; }
+    if (c->mag == nullptr) { c->stage = Stage::FAILED; LOGW("%s pool: the copy has no %s joint: no second %s for the %s", TAG, round_gun ? "shell" : "Magazine", round_gun ? "shell" : "magazine", g.kind->name); return; }
     Vec3 p1{}, p2{};
     Quat q1{}, q2{};
     if (c->mag2 != nullptr && joint_position().value(c->mag, &p1, sizeof p1) && joint_rotation().value(c->mag, &q1, sizeof q1) &&

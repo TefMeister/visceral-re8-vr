@@ -2,6 +2,7 @@
 #include "rack.h"
 
 #include "ammo.h"
+#include "boltright.h"
 #include "bridge.h"
 #include "eject.h"
 #include "gate.h"
@@ -64,7 +65,7 @@ bool pump_due() {
 // PUMP GUNS (step 2): the shells are counted frame to frame; one less = a shot, the first one in = loaded from empty
 void pump_frame(const gun::Now& g, bool new_gun) {
     // a bolt-action rifle (the F2) follows the same rule with its bolt: worked after every shot
-    if (g.kind == nullptr || !(g.kind->pump || g.kind->bolt) || g.transform == nullptr || switches::off("partmove")) { g_last_loaded = -1; bridge::write(bridge::S_BLOCK_FIRE, 0.0f); return; }
+    if (g.kind == nullptr || !(g.kind->pump || g.kind->bolt) || g.transform == nullptr || switches::off("partmove")) { g_last_loaded = -1; bridge::write(bridge::S_BLOCK_FIRE, 0.0f); partmove::keep_shut(false); return; }
     const int loaded = ammo::loaded();
     if (new_gun) { g_last_loaded = loaded; g_pump_back = false; }
     bool& owed = g_pump[g.kind->id];
@@ -90,7 +91,8 @@ void pump_frame(const gun::Now& g, bool new_gun) {
             LOGI("%s rack: the %s is %s: it fires again", TAG, g.kind->name, g.kind->pump ? "PUMPED" : "BOLTED");
         }
     }
-    bridge::write(bridge::S_BLOCK_FIRE, owed ? 1.0f : 0.0f);
+    partmove::keep_shut(owed && g.kind->bolt);   // the F2: no run of the bolt by itself after the shot
+    bridge::write(bridge::S_BLOCK_FIRE, owed || boltright::active() ? 1.0f : 0.0f);   // ... and none while the right hand is on the bolt
 }
 
 void frame() {

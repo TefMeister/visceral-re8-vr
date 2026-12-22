@@ -377,7 +377,8 @@ local function update_pad_device(device)
     end
 
     -- gripping right joystick causes "left trigger" to be pressed (aiming)
-    if vrmod:is_action_active(action_grip, right_joystick) then
+    -- VISCERAL 2026-12-22 (RE8-223, native/src/boltright.h): not while the plugin says the right grip works the bolt
+    if vrmod:is_action_active(action_grip, right_joystick) and rawget(_G, "__visceral_block_aim") ~= true then
         cur_button = cur_button | via.hid.GamePadButton.LTrigBottom
         device:call("set_AnalogL", 1.0)
     end

@@ -1,6 +1,7 @@
 // partmove.cpp -- see partmove.h
 #include "partmove.h"
 
+#include "boltright.h"
 #include "bridge.h"
 #include "gun.h"
 #include "jointwriter.h"
@@ -65,6 +66,7 @@ Quat g_rest_rot{0, 0, 0, 1};     // the bolt joint's own turn at rest
 bool g_rest_rot_ok = false, g_turn_wrote = false;
 bool g_was_back = false, g_stroke_over = false;
 bool g_closed = false;           // rack.cpp: the part is kept shut until the game lets its own lock go
+bool g_keep_shut = false;        // rack.cpp: a bolt whose action is due stays shut while no hand has it (keep_shut())
 constexpr float CLOSED_UNTIL = 0.5f;
 const char* g_by = "none";       // "app" | "hand" | "home" | "none"
 float g_last = -1.0f;
@@ -91,6 +93,7 @@ Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return 
 
 bool local_of(MO* joint, Vec3& out) { return joint != nullptr && joint_local_position().value(joint, &out, sizeof out) && std::isfinite(out.x); }
 bool gun_world(Pose& out) {
+    if (boltright::gun(out.p, out.q)) return true;   // 2026-12-22: the rifle as the left hand carries it this frame
     MO* tf = gun::now().transform;
     if (tf == nullptr || !tf_position().value(tf, &out.p, sizeof out.p) || !tf_rotation().value(tf, &out.q, sizeof out.q)) return false;
     out.q = qnorm(out.q);
@@ -210,6 +213,10 @@ Vec3 travel_for(const char* move) {
 
 float pulled() { return g_p; }
 void close_now() { g_closed = true; }
+void keep_shut(bool on) {
+    if (on != g_keep_shut) say(on ? "the bolt is due: kept shut and down until a hand works it" : "the bolt is no longer kept shut");
+    g_keep_shut = on;
+}
 bool by_someone() { return g_by[0] == 'h' && g_by[1] == 'a' || g_by[0] == 'a'; }   // "hand" or "app", not "home" / "none"
 
 void pose() {
@@ -250,12 +257,19 @@ void pose() {
         Pose gun{};
         Vec3 hand{};
         const bool lt = bridge::flag(bridge::S_L_TRIGGER);
-        if (m[0] != 0 && lt && gun_world(gun) && leftgrip::real_left_hand(hand)) {
+        // THE THIRD SOURCE (2026-12-22, boltright.h): the RIGHT hand on the bolt; boltright.cpp measures its controller along
+        // the bolt's line on the rifle as the left hand carries it
+        float u = 0.0f;
+        bool have_u = !puppet::on() && boltright::pull_u(u);
+        if (have_u) m = MOVE_RACK;
+        else if (m[0] != 0 && lt && gun_world(gun) && leftgrip::real_left_hand(hand)) {
             // the controller along the part's travel line, in the gun's own frame (moving the whole gun pulls nothing)
-            const Vec3 tr = travel_for(m);
-            const float len = length(tr);
-            const Vec3 line = rotate(parent_turn(gun), scaled(tr, 1.0f / std::max(len, 1e-6f)));
-            const float u = dot(hand - gun.p, line);
+            const Vec3 tr0 = travel_for(m);
+            u = dot(hand - gun.p, rotate(parent_turn(gun), scaled(tr0, 1.0f / std::max(length(tr0), 1e-6f))));
+            have_u = true;
+        }
+        if (have_u) {
+            const float len = length(travel_for(m));
             if (!g_pulling) { g_pulling = true; g_u0 = u; g_p0 = g_driving ? g_p : g_game_p; g_was_back = g_stroke_over = false; say("the hand's pull is live (LT on the docked part), from %.0f %% pulled", g_p0 * 100.0f); }
             const bool bolt = g.kind->bolt && g_rest_rot_ok;
             if (bolt && (g_stroke_over || (g_turn < 1.0f && g_p0 <= BOLT_HOME))) g_u0 = u;   // not up yet (or done): the pull's zero is where the hand is
@@ -271,7 +285,7 @@ void pose() {
         }
     }
     if (g_closed && (g_game_p < CLOSED_UNTIL || hold)) g_closed = false;   // the game let its own lock go (a shot), or a hand has it
-    if (!hold && g_closed) {   // 2026-12-22 (rack.h): racked: shut, though the game still draws its empty-gun lock
+    if (!hold && (g_closed || g_keep_shut)) {   // 2026-12-22 (rack.h): racked: shut, though the game still draws its empty-gun lock; or a bolt that is due
         g_p = std::max(0.0f, g_p - dt / SLAM_S);
         g_driving = true;
         by = "closed";
@@ -298,7 +312,7 @@ void pose() {
     // a bolt's lift: up while a hand has it (and its stroke is not over) or while it is off home, else down
     bool turning = false;
     if (g.kind->bolt && g_rest_rot_ok) {
-        const bool up = (hold && !g_stroke_over) || g_p > BOLT_HOME;
+        const bool up = (hold && !g_stroke_over) || (g_p > BOLT_HOME && !(g_keep_shut && !hold));
         const float was = g_turn;
         g_turn = std::clamp(g_turn + (up ? dt : -dt) / BOLT_LIFT_S, 0.0f, 1.0f);
         if (was < 1.0f && g_turn >= 1.0f) say("the bolt is up");
@@ -313,8 +327,8 @@ void pose() {
         const float h = BOLT_TURN_DEG * g_turn * 3.14159265f / 360.0f;
         jointwriter::ask_joint_local(jointwriter::Owner::PartMove, g_joint, want, qnorm(qmul(g_rest_rot, Quat{0.0f, 0.0f, std::sin(h), std::cos(h)})));
         g_turn_wrote = g_turn > 0.0f;
-    } else
-    jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_joint, want);
+    } else if (g.kind->bolt && g_rest_rot_ok) jointwriter::ask_joint_local(jointwriter::Owner::PartMove, g_joint, want, g_rest_rot);   // down: the game's motion lifts it too
+    else jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_joint, want);
     if (g_follow != nullptr) jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_follow, g_follow_rest + scaled(tr, g_p));
     g_written = want;
     g_wrote = true;
@@ -353,6 +367,20 @@ bool hand_shift(leftgrip::Part part, Vec3& world_dp, Quat& world_dq, bool ride) 
 bool hand_shift_row(const std::string& window_row, Vec3& world_dp, Quat& world_dq, bool ride) {
     return hand_shift(part_of_row(window_row), world_dp, world_dq, ride);
 }
+
+bool part_frame(Vec3& rest_world, Vec3& travel_world, Vec3& axis_world) {
+    static Call joint_position("via.Joint", "get_Position", 0);
+    Pose gun{};
+    Vec3 at{};
+    Quat jq{};
+    if (g_joint == nullptr || !g_rest_ok || !gun_world(gun) || !joint_position.value(g_joint, &at, sizeof at) || !std::isfinite(at.x) ||
+        !joint_rotation().value(g_joint, &jq, sizeof jq) || !std::isfinite(jq.w)) return false;
+    travel_world = rotate(parent_turn(gun), travel_for(MOVE_RACK));
+    rest_world = at - scaled(travel_world, g_driving ? g_p : g_game_p);
+    axis_world = rotate(qnorm(jq), Vec3{0.0f, 0.0f, 1.0f});
+    return true;
+}
+float lift_deg() { return BOLT_TURN_DEG * g_turn; }
 
 Vec3 joint_lag(MO* joint) {
     Pose gun{};

@@ -43,6 +43,9 @@ struct Now {
     unsigned generation = 0;      // +1 whenever the gun object changes (or goes away)
 };
 
+// 2026-12-22 (RE8-207): the joint a shotgun's shell rides, by gun (gun survey 2026-10-24: the M1897 has "Bullet", the
+// W870 "ShotgunCartridge_FK_0"; the old build's reload.cpp asked both, rebuild 2 had carried over only the first)
+inline const wchar_t* const SHELL_JOINTS[] = {L"Bullet", L"ShotgunCartridge_FK_0"};
 void refresh();          // UpdateBehavior pre, after ready::refresh()
 const Now& now();
 bool is(const char* kind_id);   // the gun in hand is this one ("ri3046_Inventory")

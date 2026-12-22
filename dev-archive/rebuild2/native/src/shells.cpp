@@ -124,7 +124,7 @@ void find_joints() {
         for (int i = 0; i < 3; ++i) for (int k = 0; k < 2; ++k) g_tip_j[i][k] = jointwriter::joint_by_name(player.transform, names[i][k]);
     }
     const auto& g = gun::now();
-    if (g.generation != g_gun_gen) { g_gun_gen = g.generation; g_bullet = g.transform ? jointwriter::joint_by_name(g.transform, L"Bullet") : nullptr; }
+    if (g.generation != g_gun_gen) { g_gun_gen = g.generation; g_bullet = nullptr; if (g.transform) for (const wchar_t* n : gun::SHELL_JOINTS) if ((g_bullet = jointwriter::joint_by_name(g.transform, n)) != nullptr) break; }
 }
 
 void track_pouch() {

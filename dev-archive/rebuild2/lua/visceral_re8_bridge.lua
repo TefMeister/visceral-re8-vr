@@ -32,7 +32,7 @@ local S_L_X, S_L_Y, S_R_A, S_R_B = 44, 45, 46, 47
 local S_L_GRIP_AXIS, S_R_GRIP_AXIS = 48, 49
 local S_LEFT_TURN, S_RIGHT_TURN = 50, 54
 local S_R_STICK_CLICK = 58
-local S_COUNT = 65   -- 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due)
+local S_COUNT = 66   -- 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due)
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
 -- off.txt when `scriptbody` is asked for: the loader's own placing and its own slide stand then.
@@ -121,6 +121,8 @@ re.on_pre_application_entry("UpdateHID", function()
         rawset(_G, "__visceral_left_on_gun", on_gun ~= nil and on_gun > 0.5)
         local nofire = arr:read_float(ARRAY_DATA_AT + 64 * 4)   -- 2026-12-22 (RE8-223): a pump gun waits for its pump
         rawset(_G, "__visceral_block_fire", nofire ~= nil and nofire > 0.5)
+        local noaim = arr:read_float(ARRAY_DATA_AT + 65 * 4)    -- 2026-12-22 (RE8-223): the right grip works the bolt, it is not the aim
+        rawset(_G, "__visceral_block_aim", noaim ~= nil and noaim > 0.5)
         rawset(_G, "__visceral_rumble_scale", (scale ~= nil and scale >= 1.0) and (scale - 1.0) or nil)
         for hand = 0, 1 do
             local amp = arr:read_float(ARRAY_DATA_AT + (61 + hand) * 4)
