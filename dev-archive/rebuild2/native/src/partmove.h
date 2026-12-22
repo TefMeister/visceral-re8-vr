@@ -34,6 +34,10 @@ namespace vr8::partmove {
 
 void pose();           // PrepareRendering post, BEFORE puppet::pose() and leftgrip::pose(): the pull, the part's joint
 float pulled();        // 0..1, the gun in hand's part now
+// 2026-12-22 (rack.h): the gun was just racked: the part runs shut and stays shut until the game lets go of the lock
+// it draws on an empty gun (its first shot), or a hand takes the part again
+void close_now();
+bool by_someone();     // 2026-12-22 (rack.h): a hand (LT on the docked part) or the app's slider holds the part now
 // the shift of the left hand's target while it is on a part with a move: world metres to add, a world turn to put in
 // front of the target's own. false = that part has no move on this gun (nothing to add).
 // ride: true = the travel so far is in (a kept hold, in the gun hand's frame, does not ride the joint by itself);

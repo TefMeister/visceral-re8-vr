@@ -15,6 +15,7 @@
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
+#include "rack.h"
 #include "ready.h"
 
 #include <algorithm>
@@ -253,7 +254,7 @@ void place_hook() {
 void take_rounds_out() {
     const int loaded = std::max(0, ammo::loaded());
     const int chamber = loaded > 0 ? 1 : 0;          // a round stays in the chamber (b178 CHAMBER_ROUND)
-    g_mag_rounds = loaded - chamber;
+    g_mag_rounds = loaded - chamber + rack::take_back();   // rounds kept for a rack still due leave with their magazine
     gate::ask(gate::Kind::Reload, [chamber]() { ammo::set_loaded(chamber); ammo::tell_display(); });
     say("the magazine leaves with %.0f round(s), %.0f stays in the chamber (carried %.0f)", (float)g_mag_rounds, (float)chamber, (float)ammo::carried());
 }
@@ -271,7 +272,8 @@ void seat_rounds(bool fresh, int own_rounds) {
         bridge::pulse(1, 0.7f);   // RE8-221: the gun hand feels the magazine seat
         LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)%s", TAG,
              fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap,
-             chamber == 0 ? "; the gun was EMPTY: a rack will be due here once step 5 is built" : "");
+             chamber == 0 ? "; the gun was EMPTY: a rack is due (rack.cpp)" : "");
+        if (chamber == 0) rack::hold_back();   // RE8-223: kept back until the part is worked
     });
 }
 

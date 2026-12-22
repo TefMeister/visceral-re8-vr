@@ -24,6 +24,7 @@ add_library(visceral_re8 SHARED
     src/haptics.cpp
     src/ammo.cpp
     src/reload.cpp
+    src/rack.cpp
     src/wall.cpp
     src/puppet.cpp
     src/partmove.cpp

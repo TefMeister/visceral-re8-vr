@@ -53,6 +53,8 @@ Vec3 g_written{};
 Vec3 g_lag_local{};              // the part's place wanted this frame minus where its joint stood when read
 bool g_pulling = false;          // the hand's pull is live (LT held on a docked part)
 float g_u0 = 0.0f, g_p0 = 0.0f;
+bool g_closed = false;           // rack.cpp: the part is kept shut until the game lets its own lock go
+constexpr float CLOSED_UNTIL = 0.5f;
 const char* g_by = "none";       // "app" | "hand" | "home" | "none"
 float g_last = -1.0f;
 int g_lines = 0;
@@ -144,6 +146,7 @@ void look(const gun::Now& g) {
     g_joint_name.clear();
     g_rest_ok = g_rest_from_bind = g_driving = g_wrote = g_pulling = false;
     g_p = g_game_p = 0.0f;
+    g_closed = false;
     g_lag_local = {0, 0, 0};
     g_by = "none";
     if (g.transform == nullptr || g.kind == nullptr || !(g.kind->rack || g.kind->pump)) return;
@@ -188,6 +191,8 @@ Vec3 travel_for(const char* move) {
 } // namespace
 
 float pulled() { return g_p; }
+void close_now() { g_closed = true; }
+bool by_someone() { return g_by[0] == 'h' && g_by[1] == 'a' || g_by[0] == 'a'; }   // "hand" or "app", not "home" / "none"
 
 void pose() {
     const auto& g = gun::now();
@@ -243,7 +248,12 @@ void pose() {
             say("the pull was let go at %.0f %%: the part runs home", g_p * 100.0f);
         }
     }
-    if (!hold) {
+    if (g_closed && (g_game_p < CLOSED_UNTIL || hold)) g_closed = false;   // the game let its own lock go (a shot), or a hand has it
+    if (!hold && g_closed) {   // 2026-12-22 (rack.h): racked: shut, though the game still draws its empty-gun lock
+        g_p = std::max(0.0f, g_p - dt / SLAM_S);
+        g_driving = true;
+        by = "closed";
+    } else if (!hold) {
         if (g_driving) {   // home: toward where the game has it, the whole travel in SLAM_S
             const float stepd = dt / SLAM_S;
             if (std::fabs(g_p - g_game_p) <= stepd) { g_p = g_game_p; g_driving = false; }

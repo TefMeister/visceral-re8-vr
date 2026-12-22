@@ -1,0 +1,38 @@
+// rack.h -- rebuild 2 (2026-12-22, RE8-223 step 1; the reload's "step 5"): AN EMPTY GUN THAT GETS A MAGAZINE NEEDS A RACK
+// BEFORE IT FIRES.
+//
+// Tefa's rule for every game (2026-12-17): a magazine + 1 in the chamber, and a rack only after running dry.
+// b178 (rack.cpp) learned the hard part (b096, 2026-11-09: "the slide closes as soon as the mag is in"): the game holds
+// an EMPTY gun's slide back by itself and lets it go the moment the gun counts as loaded. So this file never fights
+// the slide. It keeps the gun EMPTY for the game:
+//   1. reload.cpp seats a magazine into a gun whose chamber was empty: the rounds it just put in are TAKEN BACK and
+//      kept here for that gun (hold_back(), inside the reload's own gate request). The game still sees an empty gun:
+//      the slide stays back, the trigger clicks dry, the counter says 0.
+//   2. The player works the part (partmove.cpp: the hand docked on it with LT, or the app's slider): pulled to FULL or
+//      past it (a slide the game holds back is there already when it is taken), then let go.
+//   3. The kept rounds go into the gun through the request gate; the game lets its slide run home by itself.
+// A magazine pulled out again before the rack takes the kept rounds with it (take_back()). What is kept is per gun,
+// so a rack still due survives putting the gun away (b178's Kept, Tefa 2026-10-24).
+// KNOWN GAP: the kept rounds are not in the game's record while a rack is due; a save made in that moment loses them.
+// NOT HERE YET: the pump after every shot, the F2's bolt (lift, then pull), the right hand on a bolt, the spent case.
+// Switch "rack" in off.txt. [compile-verified 2026-12-22]
+#pragma once
+#include "base.h"
+
+#include <string>
+
+namespace vr8::rack {
+
+constexpr float FULL = 0.85f;      // pulled this far (0..1) counts as worked
+constexpr float HOME = 0.60f;      // ... and let go, or back under this while still held, finishes it
+
+void frame();                      // UpdateBehavior pre, after reload::frame(): the pull watched, the kept rounds given
+// ONLY inside a request-gate ask: the gun in hand was empty and has just been given rounds: take them back and keep
+// them until it is racked. false = this gun needs no rack (or the part is switched off): nothing done.
+bool hold_back();
+// the magazine leaves the gun in hand: the rounds kept for a rack go with it (0 = none were kept)
+int take_back();
+bool due();                        // the gun in hand waits for its rack
+std::string state_json();          // for evp_state.json: ,"rack":{"due":true,"kept":10,"worked":false}
+
+} // namespace vr8::rack
