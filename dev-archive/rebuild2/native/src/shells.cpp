@@ -2,6 +2,7 @@
 #include "shells.h"
 
 #include "ammo.h"
+#include "armstretch.h"
 #include "bridge.h"
 #include "gate.h"
 #include "gun.h"
@@ -196,6 +197,9 @@ void pose() {
             if (!joint_at(g_tip_j[i][0], a, q) || !joint_at(g_tip_j[i][1], b, q)) return;
             tip[i] = b + Vec3{(b.x - a.x) * 0.8f, (b.y - a.y) * 0.8f, (b.z - a.z) * 0.8f};   // the tip: the last bone carried on (fingermath TIP_K)
         }
+        Vec3 hp{};
+        Quat hq{};
+        if (joint_at(g_lhand, hp, hq)) { const Vec3 s = armstretch::shift(true, hp); for (Vec3& t : tip) t = t + s; }   // the hand as the rubber arm will draw it
         const Vec3 nose{(tip[1].x + tip[2].x) * 0.5f, (tip[1].y + tip[2].y) * 0.5f, (tip[1].z + tip[2].z) * 0.5f};
         Vec3 ax = nose - tip[0];
         const float l = length(ax);

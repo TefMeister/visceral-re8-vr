@@ -55,6 +55,8 @@ int take_back() {
     return n;
 }
 
+void ours(int change) { if (g_last_loaded >= 0) g_last_loaded += change; }
+
 bool due() { return kept_now() != nullptr; }
 bool pump_due() {
     const gun::Now& g = gun::now();

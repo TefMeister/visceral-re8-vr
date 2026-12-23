@@ -49,12 +49,15 @@ if __name__ == "__main__":
     if out:
         os.makedirs(out, exist_ok=True)
         try:
-            R.pup("glide", "right", "0.45,1.45,0.10", "0.6"); time.sleep(1.0)   # the gun out of the way of the look down
-            hm = s.get("hmd_room") or [0, 1.7, 0]
-            R.glide([-0.75, 1.20, 0.40], 0.6)   # the left arm out of the way too, the head over the spot
-            evp.head([hm[0], hm[1], hm[2] + 1.0, 0, -50]); time.sleep(2.5)   # a step back: the body is under the head, so a look straight down hides the spot
-            import gameshot; img, _ = gameshot.grab(); img.save(os.path.join(out, "floormag-%s.png" % name)); print("   picture: floormag-%s.png" % name)
-            evp.head([hm[0], hm[1], hm[2], 0, 0]); time.sleep(1.0)
+            # 2026-12-23: the free camera beside the magazine: from the player's own eyes the jacket hid the spot
+            import gameshot, gunview
+            d = evp.load(); d["fly"] = 1; evp.save(d); time.sleep(2.0); rm = evp.room_map(); at = f["at"]
+            try:
+                gunview.look(at, [at[0] + 0.05, at[1] + 0.45, at[2] + 0.30], rm); time.sleep(1.2)
+                gameshot.grab()[0].save(os.path.join(out, "floormag-%s.png" % name)); print("   picture: floormag-%s.png" % name)
+            finally:
+                evp.head([0.0, 1.7, 0.0, 0.0, 0.0]); time.sleep(0.6)   # the head home BEFORE the camera is let go, or the body walks after it
+                d = evp.load(); d["fly"] = 0; evp.save(d); time.sleep(0.8)
         except Exception as e: print("   no picture:", e)
     other = next(g for g in M.GUNS if g[0] != gun[0] and g[0] == "LEMI") if gun[0] != "LEMI" else M.GUNS[1]
     give(other[1])

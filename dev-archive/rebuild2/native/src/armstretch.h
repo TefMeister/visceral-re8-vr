@@ -16,9 +16,14 @@
 // local-POSITION ask (the joints' turns stay whoever's they are), written after the arm solves (rule 1, PrepareRendering).
 // Switch in off.txt: armstretch.
 #pragma once
+#include "base.h"
 
 namespace vr8::armstretch {
 
 void pose();      // PrepareRendering post, after every other part asked, right before jointwriter::flush()
+// How far this frame's stretch will move that arm's hand from where its joint stands NOW. pose() runs after the parts that
+// hang something on a finger or the palm (a shell, a magazine), so they add this to what they read, or the thing is left
+// behind (2026-12-23, F-537: 23 cm at 0.93 m of reach; the M1897's shell stopped 5.5 cm short of its port at arm's length).
+Vec3 shift(bool left, const Vec3& hand);
 
 } // namespace vr8::armstretch

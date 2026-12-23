@@ -38,6 +38,9 @@ void frame();                      // UpdateBehavior pre, after reload::frame():
 bool hold_back();
 // the magazine leaves the gun in hand: the rounds kept for a rack go with it (0 = none were kept)
 int take_back();
+// our own write of the round count (a magazine leaving with its rounds), said from inside the same request-gate ask:
+// the pump / bolt watch must not take it for a shot (2026-12-23: B on the F2 with 2 rounds left "a shot: its bolt is due")
+void ours(int change);
 bool due();                        // the gun in hand waits for its rack
 bool pump_due();                   // the pump gun in hand waits for its pump (no shot until then)
 std::string state_json();          // for evp_state.json: ,"rack":{"due":true,"kept":10,"worked":false}

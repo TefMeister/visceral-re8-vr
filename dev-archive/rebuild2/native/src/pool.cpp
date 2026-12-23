@@ -35,7 +35,10 @@ constexpr float VALID_EVERY_S = 1.0f;        // how often the pool asks the game
 constexpr float SPHERE_HALF_M = 0.030f;      // the test ball's half size by its own box [measured 2026-10-29, b178]
 constexpr float BODY_AWAY_M = 100.0f;        // the copy's Body joint this far under the magazine: only the magazine is seen
 constexpr int PARTS_MAX = 256;
-constexpr int COPIES = 6;                    // second magazines kept at once (one per gun object met in this scene)
+// second magazines kept at once: one for the hand and, for a magazine gun, one for the floor (b296). 2026-12-23: it was 6, so
+// from the FOURTH gun on nothing was drawn in the hand or on the floor [verified-live, simulator]. The whole gun table needs
+// 41; one is made only when its gun is held. A load makes new gun objects: the same gun takes its old ones over (step_copy).
+constexpr int COPIES = 44;
 const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mesh",
                                      "vfx/mesh/mesh_primitive/sphere_mediumpolygon.mesh"};
 // NO MATERIAL ON THE SPHERES (2026-12-09) [verified-live 2026-12-09, simulator, n=3 spheres with, 13 without]: the orange
@@ -112,6 +115,7 @@ std::vector<BallObj> g_ball(BALLS);
 
 struct Copy {
     MO* gun_object = nullptr;      // the gun this is a copy of (compared only, never called)
+    const gun::Kind* kind = nullptr;   // ... and which gun it is: after a load the new object of the same gun takes it over
     MO* go = nullptr;
     MO* mesh = nullptr;
     MO* transform = nullptr;
@@ -468,14 +472,19 @@ void step_copy(float now) {
     const auto& g = gun::now();
     const bool round_gun = g.kind != nullptr && g.kind->reload == gun::Reload::ROUND;   // RE8-207: the shell, not a magazine
     if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || std::max(g_copy_wanted_frame, g_floor_wanted_frame) + 2 < g_frame) return;
+    for (Copy& k : g_copy)
+        if (k.kind == g.kind && k.gun_object != g.object && k.stage == Stage::READY) {
+            k.gun_object = g.object; k.look = -1;
+            LOGI("%s pool: the %s's %s from before is taken over by the gun now in hand", TAG, g.kind->name, k.which == 1 ? "floor copy" : "second magazine");
+        }
     Copy* c = copy_for(g.object);
     const int which = c != nullptr && c->stage != Stage::OBJECT && g_floor_wanted_frame + 2 >= g_frame ? 1 : 0;   // the hand's first
     if (which == 1) c = copy_for(g.object, 1);
     if (c == nullptr) {
         for (Copy& k : g_copy) if (c == nullptr && k.stage == Stage::NONE) c = &k;
-        if (c == nullptr) { static bool told = false; if (!told) { told = true; say("no room for one more second magazine (three guns have one in this scene)"); } return; }
+        if (c == nullptr) { static bool told = false; if (!told) { told = true; say("no room for one more second magazine (every slot is taken)"); } return; }
         *c = Copy{};
-        c->gun_object = g.object; c->which = which;
+        c->gun_object = g.object; c->kind = g.kind; c->which = which;
         c->go = make_object(L"visceral_re8_second_magazine");
         c->mesh = c->go != nullptr ? make_mesh(c->go) : nullptr;
         if (c->mesh == nullptr) { c->stage = Stage::FAILED; LOGW("%s pool: the second magazine's object could not be made for the %s", TAG, g.kind->name); return; }

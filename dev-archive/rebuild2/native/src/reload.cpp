@@ -6,6 +6,7 @@
 #include "reloadparts.h"   // the named numbers, the states and the small maths (split off 2026-12-06)
 
 #include "ammo.h"
+#include "armstretch.h"
 #include "base.h"
 #include "bbutton.h"
 #include "bridge.h"
@@ -258,7 +259,12 @@ void take_rounds_out() {
     const int loaded = std::max(0, ammo::loaded());
     const int chamber = loaded > 0 ? 1 : 0;          // a round stays in the chamber (b178 CHAMBER_ROUND)
     g_mag_rounds = loaded - chamber + rack::take_back();   // rounds kept for a rack still due leave with their magazine
-    gate::ask(gate::Kind::Reload, [chamber]() { ammo::set_loaded(chamber); ammo::tell_display(); });
+    gate::ask(gate::Kind::Reload, [chamber]() {
+        const int was = ammo::loaded();
+        ammo::set_loaded(chamber);
+        if (was >= 0) rack::ours(ammo::loaded() - was);   // 2026-12-23: not a shot
+        ammo::tell_display();
+    });
     say("the magazine leaves with %.0f round(s), %.0f stays in the chamber (carried %.0f)", (float)g_mag_rounds, (float)chamber, (float)ammo::carried());
 }
 void seat_rounds(bool fresh, int own_rounds) {
@@ -454,7 +460,18 @@ void frame() {
     const auto& player = ready::now();
     const auto& g = gun::now();
     const float now = now_s();
-    if (player.generation != g_player_generation) { g_player_generation = player.generation; g_lhand = nullptr; }
+    if (player.generation != g_player_generation) {
+        g_player_generation = player.generation; g_lhand = nullptr;
+        // 2026-12-23: the plugin outlives a load (rack.cpp has the same rule): rounds of dropped magazines and "this gun was
+        // put away without its magazine" belong to the player they happened to. After a load the save's own gun came back
+        // with no magazine in it, and the next fresh one got 3 rounds that save never had [verified-live, simulator, n=1].
+        if (g_kept != 0 || g_mag_rounds != 0 || g_extra_rounds != 0 || !g_left_out.empty())
+            LOGI("%s reload: a new player (a load): %d kept round(s) and %d missing magazine(s) of the old one are let go", TAG, g_kept + g_mag_rounds + g_extra_rounds, (int)g_left_out.size());
+        g_kept = g_mag_rounds = g_extra_rounds = 0;
+        g_left_out.clear();
+        g_st = St::SEATED;       // or new_gun() below counts the old gun's magazine again
+        g_extra = Extra::NONE;
+    }
     if (g.generation != g_gun_generation) new_gun();
     const bool ours = managed();
     g_block.store(g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.magazine != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE), std::memory_order_relaxed);
@@ -669,6 +686,7 @@ void pose() {
     Pose gun_pose{}, hand{};
     if (!gun_world(gun_pose)) return;
     bool have_hand = hand_world(hand);             // the hand as praydog's layer placed it this frame
+    if (have_hand) hand.p = hand.p + armstretch::shift(true, hand.p);   // ... and as the rubber arm will draw it
     const Pose ctl = hand;                         // (the controller's: the glide back after a finished way in ends there)
     const bool have_ctl = have_hand;
     const Pose seat = mul(gun_pose, g_seat);

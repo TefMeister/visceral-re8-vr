@@ -7,6 +7,7 @@
 #include "jointwriter.h"
 #include "leftgrip.h"
 #include "ready.h"
+#include "switches.h"
 
 #include <cmath>
 
@@ -67,6 +68,17 @@ void find_chain(Arm& a, MO* tf) {
     LOGI("%s armstretch: the %s arm's %d joints from the elbow to the hand found", TAG, a.left ? "left" : "right", a.n);
 }
 
+// how long the arm must be made for its hand's target (1 = it reaches). d: the target from the shoulder, metres
+float wanted(const Arm& a, float arm, Vec3& shoulder, float& d) {
+    Vec3 target{};
+    MO* ik = a.left ? leftgrip::ik_left() : leftgrip::ik_right();
+    const bool have_target = ik != nullptr && (jointwriter::asked_hand_target(ik, target) ||
+                                               (field_obj(ik, "Target") != nullptr && tf_position().value(field_obj(ik, "Target"), &target, sizeof target)));
+    if (arm <= MIN_ARM_M || !have_target || !joint_position().value(a.upper, &shoulder, sizeof shoulder) || !std::isfinite(target.x)) return 1.0f;
+    d = length(target - shoulder);
+    return d > arm * FROM && d < arm * FAR_IGNORE ? std::fmin(MAX, d / arm) : 1.0f;
+}
+
 void ask(Arm& a, float k) {
     for (int i = 0; i < a.n; ++i) {
         if (!a.have_rest[i]) continue;
@@ -99,13 +111,10 @@ void one(Arm& a, MO* tf, bool allowed, bool body_on) {
         arm += length(a.rest[i]) * a.body[i];
     }
     float want = 1.0f;
-    Vec3 shoulder{}, target{};
-    MO* ik = a.left ? leftgrip::ik_left() : leftgrip::ik_right();
-    const bool have_target = ik != nullptr && (jointwriter::asked_hand_target(ik, target) ||
-                                               (field_obj(ik, "Target") != nullptr && tf_position().value(field_obj(ik, "Target"), &target, sizeof target)));
-    if (allowed && arm > MIN_ARM_M && have_target && joint_position().value(a.upper, &shoulder, sizeof shoulder) && std::isfinite(target.x)) {
-        const float d = length(target - shoulder);
-        if (d > arm * FROM && d < arm * FAR_IGNORE) want = std::fmin(MAX, d / arm);
+    if (allowed) {
+        Vec3 shoulder{};
+        float d = 0.0f;
+        want = wanted(a, arm, shoulder, d);
         if (want > 1.0f && now_s() - a.logged_at > LOG_EVERY_S) {   // what it measures, every 5 s while it stretches
             a.logged_at = now_s();
             LOGI("%s armstretch: the %s hand's target is %.3f m from the shoulder, the arm %.3f m: x%.2f (now x%.2f)", TAG,
@@ -123,6 +132,26 @@ void one(Arm& a, MO* tf, bool allowed, bool body_on) {
     ask(a, a.k);
 }
 } // namespace
+
+Vec3 shift(bool left, const Vec3& hand) {
+    Arm& a = g_arm[left ? 0 : 1];
+    const auto& player = ready::now();
+    if (switches::off("armstretch") || player.generation != g_generation || !player.hands_are_players || a.n == 0 ||
+        bridge::flag(left ? bridge::S_LEFT_ASLEEP : bridge::S_RIGHT_ASLEEP)) return {};
+    float arm = 0.0f;
+    for (int i = 0; i < a.n; ++i) { if (!a.have_rest[i]) return {}; arm += length(a.rest[i]) * a.body[i]; }
+    Vec3 shoulder{}, elbow{};
+    float d = 0.0f;
+    const float want = wanted(a, arm, shoulder, d);
+    const float k = a.k + (want - a.k) * EASE;   // as one() will make it at the end of this frame
+    if ((k < 1.002f && a.k == 1.0f) || !joint_position().value(a.upper, &shoulder, sizeof shoulder)) return {};
+    // the length the arm has as it is read now: the game's own, or still last frame's stretch if the game left it alone
+    const float bone = length(a.rest[a.n - 1]) * a.body[a.n - 1];
+    if (!joint_local_position().value(a.chain[a.n - 1], &elbow, sizeof elbow) || !(length(elbow) > 0.01f) || !(bone > 0.01f)) return {};
+    const float f = k * bone / length(elbow) - 1.0f;
+    const Vec3 v = hand - shoulder;
+    return std::isfinite(f) && std::fabs(f) < MAX ? Vec3{v.x * f, v.y * f, v.z * f} : Vec3{};
+}
 
 void pose() {
     const auto& player = ready::now();

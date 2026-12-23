@@ -498,3 +498,13 @@ Full write-up: `modding-notes/2026-11-29c-the-slide-start-two-jumps-the-hold-and
 - Menus are closed by the LEFT controller's X (pad Cancel), never by B `[verified-live 2026-12-22, n=1; Tefa the same day]`.
 - The W870's joints in the gun's frame (mm): LoadingGate_FK_0 0, 29.0, 133.7; ShotgunCartridge_FK_0 0, 43.3, 280.1 (in the
   tube); Slide 0, 42.4, 446.7; Trigger 0, 35.7, 62.6 `[measured 2026-12-22, simulator, n=1]`.
+
+## What a load and the rubber arm do to our own parts (2026-12-23, b309; note 2026-12-23-robot-check-of-b308)
+
+- The plugin outlives a load: every count or list a part keeps about the player or a gun must be let go when
+  `ready::now().generation` changes (rack.cpp since b306, reload.cpp since b309). A load makes new gun objects, but a pool
+  object made before it still draws and can be handed to the same gun's new object `[verified-live 2026-12-23, simulator, n=1]`.
+- At PrepareRendering the arm joints are read UNSTRETCHED (`armstretch::pose` runs last). A part that hangs something on the
+  hand adds `armstretch::shift(left, hand)`; without it the thing trails 23 to 25 cm at 0.93 m of reach
+  `[verified-live 2026-12-23, simulator, M1911 and M1897]`. Ethan's own arm reaches 0.549 m `[measured]`.
+- `off.txt` is read once at the start: a switch cannot be tried in a running game `[verified-live 2026-12-23, n=1]`.

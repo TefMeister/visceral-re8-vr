@@ -64,6 +64,11 @@ if __name__ == "__main__":
     pup("hold", "village"); time.sleep(6)
     m = hand_map()
     pup("hold", "village"); time.sleep(1.5)
+    if "empty" in sys.argv[2:]:   # 2026-12-23: a gun that came with rounds (the save's LEMI) is shot empty first, or no rack is due
+        for _ in range(24):
+            pup("tap", "rt", "0.12"); time.sleep(0.55)
+            if ((evp.fresh_state().get("part") or {}).get("game_p") or 0) > 0.6: break   # the slide stays back: empty
+        time.sleep(0.8); print("shot empty after", _ + 1, "pulls; slide", (evp.fresh_state().get("part") or {}).get("game_p"))
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "rack", s.get("rack"), "part", (s.get("part") or {}).get("game_p"))
     pup("tap", "b", "0.12"); time.sleep(2.5)
     print("1 B, nobody under it: mag", evp.fresh_state().get("mag"))
