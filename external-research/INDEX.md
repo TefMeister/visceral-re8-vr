@@ -1,6 +1,8 @@
 # Research index
 
-**Last `/gr` pass: 2026-12-12 — CHECK-IN.** REFramework moved: nightlies 01465, 01466, 01467 and 01470 since our 01451; 01470 runs every REFramework callback inside the engine's managed frame (a per-frame scripting crash, #1910/#1912) and adds plugin API 1.17 for plugin threads; a Village third-person VR helper reports a nightly broke its bridge. For the hand wall: the physics system's sphere and capsule sweeps (RE2's list; Village to confirm). Two topics, one pointer in `engine-research/inbox/`.
+**Last `/gr` pass: 2026-12-23 — CHECK-IN.** Inbox empty. REFramework nightlies 01471 to 01481 (2026-12-23): **01476 fixes a real fault in how it hands the picture to the headset, and our installed 01451 has that fault** (read in both versions); also a crash fix in its file handling and Lua API fixes. One topic: if the base is swapped, take 01476 or later. The loose-file loader RE8-246 would lean on has an open fault report about clearing its cache.
+
+_Previous: **Last `/gr` pass: 2026-12-12 — CHECK-IN.** REFramework moved: nightlies 01465, 01466, 01467 and 01470 since our 01451; 01470 runs every REFramework callback inside the engine's managed frame (a per-frame scripting crash, #1910/#1912) and adds plugin API 1.17 for plugin threads; a Village third-person VR helper reports a nightly broke its bridge. For the hand wall: the physics system's sphere and capsule sweeps (RE2's list; Village to confirm). Two topics, one pointer in `engine-research/inbox/`._
 
 _Previous: **Last `/gr` pass: 2026-11-28 — CHECK-IN.** Inbox: the /gs correction folded in (the heap-lock fix is not supported as the b164 freeze cause; row now ❌). REFramework quiet: no nightly after 01451 (11-23), no master commits since 11-24, `pd-upscaler` unchanged since 2026-10-11._
 
@@ -18,6 +20,7 @@ Status tags: 🆕 new · 👀 being looked at · ✅ used / confirmed · ❌ dea
 
 | Date | Topic | Status | Summary |
 | --- | --- | --- | --- |
+| 2026-12-23 | [REFramework handed the headset a picture description that had already expired; fixed in nightly 01476, ours is 01451](topics/2026-12-23-reframework-hands-the-headset-a-dead-picture-description-fixed-in-01476.md) | 🆕 | Checked in the source of our installed version: the fault is there. No symptom of ours is tied to it; it sets the lowest version worth swapping to. |
 | 2026-12-12 | [REFramework's callbacks now run inside the engine's managed frame (nightly 01470), and what else moved since our 01451](topics/2026-12-12-reframework-callbacks-now-run-inside-the-engines-managed-frame.md) | 🆕 | Our plugin's per-frame callback and Lua scripts are the callers #1912 protects; Lua ValueType and hook fixes and a third-party "a nightly broke our bridge" report make a swap a planned, on-a-copy test. Pointer in `engine-research/inbox/`. |
 | 2026-12-12 | [The engine's physics system has sphere and capsule sweeps: a rounder hand wall than rays](topics/2026-12-12-sphere-and-capsule-sweeps-for-a-rounder-hand-wall.md) | 🆕 | `castSphere` / `castCapsule` / `closestSphere` (listed for RE2) give the hand its thickness, for the "finicky" b142-b144 world wall; confirm in Village's type database first. |
 | 2026-11-25 | [A thread-freezing deadlock fixed in REFramework's helper library (11-17), not in our build](topics/2026-11-25-kananlib-heap-lock-fix-startup-hang.md) | ❌ | For the b164 freeze: a frozen thread holding the heap lock hangs the next allocation; our March build predates the fix. **Not supported by the freeze logs** (every frozen thread was resumed, /gs 2026-11-25); the upstream fix stays a fact. |

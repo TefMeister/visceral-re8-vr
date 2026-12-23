@@ -60,3 +60,7 @@ GitHub issue on this repo and we will correct it as soon as possible.
 - The reporter of REFramework issue #1910 (RE4 remake, managed frame crashes from `on_frame`) — https://github.com/praydog/REFramework/issues/1910
 - The author of Nexus Mods Resident Evil Village mod 784 (third-person gamepad VR fix, v2.1), and the original mod it credits (mod 647) — https://www.nexusmods.com/residentevilvillage/mods/784
 - **godlock2000-eng**, ResidentEvil2_CustomAnimationFramework_NonRTX, `docs/RaycastingAndPhysiscsCollistion.md` — https://github.com/godlock2000-eng/ResidentEvil2_CustomAnimationFramework_NonRTX
+
+## Sources (2026-12-23)
+
+- **praydog**, **armax9** and the REFramework contributors: nightlies 01471 to 01481, pull requests #1898, #1902, #1920 to #1925, issue #1916, `src/mods/vr/runtimes/OpenXR.cpp` at three versions, read online: https://github.com/praydog/REFramework
