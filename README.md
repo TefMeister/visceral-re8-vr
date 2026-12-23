@@ -7,6 +7,10 @@ holsters on the body, recoil and haptics.
 
 ## Where it stands (2026-12-23)
 
+<!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
+**Newest (2026-12-23):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest: a held shell or magazine stays in the hand however far the arm reaches, and dropped magazines lie on the floor for every gun (pretend headset, not yet worn); before that the right hand works the bolt-action rifle's bolt while the left hand carries the rifle (build 303), and a pump or bolt gun throws its spent case when the action is worked (build 296). All checked with the robot on the pretend headset; not worn yet.
+<!-- /where it stands -->
+
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
   game from the beginning, so each part is made when it is needed and tried in play.
 - **The first version** (October and November 2026) was a C++ port of Andyalpa's "Hands Off" pack, with manual reloads
