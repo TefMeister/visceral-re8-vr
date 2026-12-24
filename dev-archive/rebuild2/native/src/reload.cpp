@@ -21,9 +21,9 @@
 #include "puppet.h"
 #include "rack.h"
 #include "ready.h"
+#include "reloadhook.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -92,11 +92,7 @@ bool g_lg_was = false, g_b_was = false, g_in_pouch = false;
 float g_well_m = WELL_CM * 0.01f, g_pull_m = PULL_OUT_CM * 0.01f, g_pouch[4] = {POUCH_CM[0] * 0.01f, POUCH_CM[1] * 0.01f, POUCH_CM[2] * 0.01f, POUCH_CM[3] * 0.01f};
 float g_file_at = -FILE_EVERY_S;
 int g_lines = 0;
-bool g_hook_tried = false;
-std::atomic<bool> g_block{false};          // read by the hook: the game's own reload is skipped
-std::atomic<unsigned> g_blocked_n{0};
 unsigned g_blocked_told = 0;
-thread_local bool t_blocked = false;
 
 void say(const char* fmt, float a = 0, float b = 0, float c = 0) {
     if (g_lines++ >= MAX_LINES) return;
@@ -222,36 +218,6 @@ void save_hold(const std::string& gun, const Pose& h) {
     if (f == nullptr) return;
     std::fprintf(f, "maghold %s %.5f %.5f %.5f %.6f %.6f %.6f %.6f\n", gun.c_str(), h.p.x, h.p.y, h.p.z, h.q.x, h.q.y, h.q.z, h.q.w);
     std::fclose(f);
-}
-
-// ---- the game's own reload request, skipped for our guns (rule 8: one flag read, one count) ---------------------
-int pre_reload_request(int, void**, REFrameworkTypeDefinitionHandle*, unsigned long long) {
-    t_blocked = g_block.load(std::memory_order_relaxed);
-    if (!t_blocked) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
-    g_blocked_n.fetch_add(1, std::memory_order_relaxed);
-    return REFRAMEWORK_HOOK_SKIP_ORIGINAL;
-}
-void post_reload_request(void** ret, REFrameworkTypeDefinitionHandle, unsigned long long) {
-    if (t_blocked && ret != nullptr) *ret = nullptr;
-    t_blocked = false;
-}
-void place_hook() {
-    if (g_hook_tried) return;
-    g_hook_tried = true;
-    auto* tdb = API::get()->tdb();
-    int n = 0;
-    for (const char* t : {"app.PlayerGun", "app.PlayerGunFPS", "app.PlayerGunPl2001", "app.PlayerGunPl2001FPS", "app.WeaponGunCore"}) {
-        auto* td = tdb->find_type(t);
-        if (td == nullptr) continue;
-        for (const char* name : {"tryReload", "requestReload"}) {
-            auto* m = td->find_method(name);
-            if (m == nullptr || m->get_declaring_type() != td) continue;
-            m->add_hook(pre_reload_request, post_reload_request, false);
-            ++n;
-            LOGI("%s reload: hooked %s.%s (the game's own reload, skipped for a gun reloaded by hand)", TAG, t, name);
-        }
-    }
-    if (n == 0) LOGW("%s reload: no tryReload / requestReload found: the game's own reload stays on", TAG);
 }
 
 // ---- the rounds (the writes go through the gate) ---------------------------------------------------------------
@@ -456,7 +422,7 @@ void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const ch
 } // namespace
 
 void frame() {
-    place_hook();
+    reloadhook::place();
     const auto& player = ready::now();
     const auto& g = gun::now();
     const float now = now_s();
@@ -474,8 +440,8 @@ void frame() {
     }
     if (g.generation != g_gun_generation) new_gun();
     const bool ours = managed();
-    g_block.store(g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.magazine != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE), std::memory_order_relaxed);
-    const unsigned blocked = g_blocked_n.load(std::memory_order_relaxed);
+    reloadhook::block(g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.magazine != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE));
+    const unsigned blocked = reloadhook::blocked();
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
     const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
