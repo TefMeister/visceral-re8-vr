@@ -1,0 +1,41 @@
+gun 3042 mag 0 zones ['part', 'mag', 'mag-hc', 'grip', 'well']
+B1 the magazine is in: mag 0 rack {'due': True, 'kept': 4, 'worked': False, 'pump': False}
+A1 the left hand to the front, LG + LT:
+   the left hand at the front: dock 1
+B2 the rack by the right hand:
+   RG: boltright {'phase': 'on', 'k': 1.0, 'drawn_off': 0.0, 'taken_back': 0.1312, 'gun': [27.7656, -32.9824, 89.3428]}; the right hand went 15.9 cm, the gun 0.1 cm; drawn off 0.0 mm
+   the right controller 9 cm back: pulled 1.00 turn 1.00 by hand; the hand rode 4.4 cm; rack {'due': True, 'kept': 4, 'worked': True, 'pump': False}
+   forward again: pulled 0.00 turn 0.00
+   RG let go: boltright off; the gun 0.2 cm from where it began; turn 0.00
+   rack {'due': False, 'kept': 0, 'worked': False, 'pump': False}
+B3 RT, RT: shots 1 1 rack {'due': False, 'kept': 0, 'worked': False, 'pump': True}
+   RG: boltright {'phase': 'on', 'k': 1.0, 'drawn_off': 0.0, 'taken_back': 0.1322, 'gun': [27.7657, -32.9824, 89.3393]}; the right hand went 15.9 cm, the gun 0.0 cm; drawn off 0.0 mm
+   the right controller 9 cm back: pulled 1.00 turn 1.00 by hand; the hand rode 4.5 cm; rack {'due': False, 'kept': 0, 'worked': False, 'pump': True}
+   forward again: pulled 0.00 turn 0.00
+   RG let go: boltright off; the gun 0.1 cm from where it began; turn 0.00
+   RT after the bolt: shots 2; cases thrown at the back 1
+   (kept 4, racked True, strokes True True, shots 1 1 2, bolted True)
+   log: rack: the F2 Rifle was empty: its 4 round(s) are kept back until it is racked (the game still sees it empty)
+   log: boltright: RG with LG + LT on the front of the F2 Rifle: the rifle is carried by the left hand, the right hand goes to the bolt (the gun has a parent: its own place on it
+   log: joint writer: 207744 written, 0 refused in the last minute
+   log: partmove: the bolt is up
+   log: rack: the F2 Rifle's part is pulled (88 %): let go and it is racked
+   log: rack: the F2 Rifle is RACKED: 4 round(s) in, it fires again
+   log: partmove: the bolt is home again: it turns down
+   log: partmove: the bolt is down
+   log: boltright: RG let go: the right hand goes back to the grip
+   log: boltright: the hand is on the grip: the rifle eases back onto the right controller over 0.30 s
+   log: boltright: the rifle is the right hand's again (handed over), its own place on its parent put back; carried 384 frames, the bolt pulled up to 100 %; at a frame's start th
+   log: rack: the F2 Rifle: a shot: its bolt is due (3 round(s) in it; no shot until it is worked)
+   log: boltright: RG with LG + LT on the front of the F2 Rifle: the rifle is carried by the left hand, the right hand goes to the bolt (the gun has a parent: its own place on it
+   log: partmove: the bolt is up
+   log: rack: the F2 Rifle's bolt is back (87 %): forward again and it is worked
+   log: rack: the F2 Rifle is BOLTED: it fires again
+   log: partmove: the bolt is home again: it turns down
+   log: partmove: the bolt is down
+   log: boltright: RG let go: the right hand goes back to the grip
+   log: boltright: the hand is on the grip: the rifle eases back onto the right controller over 0.30 s
+   log: boltright: the rifle is the right hand's again (handed over), its own place on its parent put back; carried 289 frames, the bolt pulled up to 100 %; at a frame's start th
+   log: rack: the F2 Rifle: a shot: its bolt is due (2 round(s) in it; no shot until it is worked)
+PASS
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)

@@ -1,0 +1,12 @@
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)
+LEMI     PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 2, 5, 0, 0, 0, 0, 0, 0], end 0
+M1911    PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 5, 0, 0, 0, 0, 0, 0, 0], end 0
+V61      PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 5, 0, 0, 0, 0, 0, 0, 0], end 0
+USM-AI   PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 0, 0, 0, 0, 0, 0, 0, 0], end 0
+STAKE    PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 5, 0, 0, 0, 0, 0, 0, 0], end 0
+Samurai  PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 0, 0, 0, 0, 0, 0, 0, 0], end 0
+F2       PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 2, 2, 5, 0, 0, 0, 0, 0], end 0
+WCX      PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 2, 0, 0, 0, 0, 0, 0, 0], end 0
+Dragoon  PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 2, 0, 0, 0, 0, 0, 0, 0], end 0
+SYG-12   PASS  dock 4, out [1, 1, 2, 2, 2], back [2, 2, 2, 2, 0, 0, 0, 0, 0], end 0
+10 of 10 pass

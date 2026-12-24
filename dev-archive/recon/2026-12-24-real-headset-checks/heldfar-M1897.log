@@ -1,0 +1,7 @@
+hand 0.46 m from the shoulder: held thing 0.133 m from the hand (state 1)
+hand 0.55 m from the shoulder: held thing 0.133 m from the hand (state 1)
+hand 0.67 m from the shoulder: held thing 0.132 m from the hand (state 1)
+hand 0.80 m from the shoulder: held thing 0.133 m from the hand (state 1)
+hand 0.93 m from the shoulder: held thing 0.133 m from the hand (state 1)
+PASS (the distance changes by 0.1 cm)
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)

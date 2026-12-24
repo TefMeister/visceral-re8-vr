@@ -68,13 +68,29 @@ def save(d):
 HEAD_FILE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "OpenXR-Simulator", "runtime_status.json")
 EVP_SAID = os.environ.get("PUPPET_EVP") or r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE\reframework\data\visceral_re8\evp.json"
 _head = {"at": 0.0, "pose": (0.0, 1.7, 0.0, 0.0), "fly": False, "held": None}
+
+# 2026-12-24 (Tefa: "anything you can check yourself in the real headset"): PUPPET_HEAD=real = the headset is the REAL one, lying
+# on the desk (robot_boot_slot.sh with REAL=1), so the head's place comes from the mod's own state file ("hmd_room": place and turn),
+# not from the simulator's. Taken over only when it moved more than 2 cm or 2 degrees: tracking noise must not shake the hands.
+REAL = os.environ.get("PUPPET_HEAD") == "real"
+STATE_FILE = os.path.join(os.path.dirname(EVP_SAID), "evp_state.json")
+def real_head(was):
+    x, y, z, qx, qy, qz, qw = json.load(open(STATE_FILE))["hmd_room"]
+    yaw = math.degrees(math.atan2(2 * (qw * qy + qx * qz), 1 - 2 * (qx * qx + qy * qy)))
+    moved = math.dist((x, y, z), was[:3]) > 0.02 or abs((yaw - was[3] + 180) % 360 - 180) > 2
+    return (x, y, z, yaw) if moved else was
+
 def head_now():
     if time.time() - _head["at"] > 0.05:
         _head["at"] = time.time()
-        try:
+        if REAL:
+            try: _head["pose"] = real_head(_head["pose"])
+            except Exception: pass
+        else:
+          try:
             h = json.load(open(HEAD_FILE))["head_tracking"]; p = h["position"]
             _head["pose"] = (p["x"], p["y"], p["z"], math.degrees(h.get("yaw", 0.0)))
-        except Exception: pass
+          except Exception: pass
         try: _head["fly"] = bool(json.load(open(EVP_SAID)).get("fly"))
         except Exception: pass
     if _head["fly"]:

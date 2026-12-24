@@ -1,0 +1,14 @@
+gun 3050 mag 0 rack {'due': False, 'kept': 0, 'worked': False, 'pump': False} part 1.0
+1 B, nobody under it: mag 4
+2 LG at the pouch: mag 2
+3 at the well: mag 0 rack {'due': True, 'kept': 10, 'worked': False, 'pump': False} part game_p 1.0
+4 on the part, LG + LT: dock 2 part p 1.0 by hand rack {'due': True, 'kept': 10, 'worked': True, 'pump': False}
+  pulled back: part p 1.0 rack {'due': True, 'kept': 10, 'worked': True, 'pump': False}
+  let go: rack {'due': False, 'kept': 0, 'worked': False, 'pump': False} part p 0.00 (the game's own 1.00) by closed
+  one shot: part p 0.00 (the game's own 0.00) by none
+   log: reload: a fresh magazine is in: 10 round(s) now (0 of its own or kept, 10 from the carried, 0 was in the chamber, capacity 10); the gun was EMPTY: a rack is due (rack.cpp)
+   log: rack: the S.T.A.K.E was empty: its 10 round(s) are kept back until it is racked (the game still sees it empty)
+   log: rack: the S.T.A.K.E's part is pulled (100 %): let go and it is racked
+   log: rack: the S.T.A.K.E is RACKED: 10 round(s) in, it fires again
+PASS (kept 10, the part shut after the rack: True)
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)

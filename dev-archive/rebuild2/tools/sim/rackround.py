@@ -44,6 +44,7 @@ def hand_map():
     yaw = math.atan2(wb[2] - wa[2], wb[0] - wa[0]) - math.atan2(pb[2] - pa[2], pb[0] - pa[0])
     c, sn = math.cos(yaw), math.sin(yaw)
     cam, head = s["cam_w"], s.get("hmd_room") or [0.0, 1.7, 0.0]
+    if os.environ.get("PUPPET_HEAD") == "real": head = [0.0, 1.7, 0.0]   # 2026-12-24: the hands' places are written against a head there (puppet.py)
     origin = [cam[0] - (c * head[0] - sn * head[2]), cam[1] - head[1], cam[2] - (sn * head[0] + c * head[2])]
     went = evp.dist(wa, wb)
     if not 0.2 < went < 0.4: print("   WARNING: the hand went %.2f m for a 0.30 m glide: the map may be off" % went)

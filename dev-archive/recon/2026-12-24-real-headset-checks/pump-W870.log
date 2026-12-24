@@ -1,0 +1,14 @@
+gun 3021 rows ['grip'] rack {'due': False, 'kept': 0, 'worked': False, 'pump': False} moves [{'row': 'grip', 'move': 'rack', 'title': 'Pump action'}]
+0 an empty gun: the game loaded 4 shells; due True
+1 RT: shots so far 0 rack {'due': False, 'kept': 0, 'worked': False, 'pump': True} (the pump was already due)
+2 RT again: shots so far 0 rack {'due': False, 'kept': 0, 'worked': False, 'pump': True}
+3 on the pump (row grip), LG + LT: dock 1 part {'joint': 'Slide', 'ok': True, 'p': 0.0, 'game_p': 0.0068, 'travel': 0.08, 'by': 'hand', 'bind': True, 'turn': 0.0}
+  back: part p 1.0 rack {'due': False, 'kept': 0, 'worked': False, 'pump': True}
+  forward: part p 0.0003 rack {'due': False, 'kept': 0, 'worked': False, 'pump': False}
+4 RT after the pump: shots so far 1 rack {'due': False, 'kept': 0, 'worked': False, 'pump': True}
+   log: rack: the W870 TAC: the first round into an empty gun: its pump is due (1 round(s) in it; no shot until it is worked)
+   log: rack: the W870 TAC's pump is back (86 %): forward again and it is worked
+   log: rack: the W870 TAC is PUMPED: it fires again
+   log: rack: the W870 TAC: a shot: its pump is due (3 round(s) in it; no shot until it is worked)
+PASS (shots 0, 0, 1; pumped True)
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)

@@ -1,0 +1,9 @@
+gun 3046 mag 0 floormag {'n': 1, 'landed': 12, 'copy': True, 'floor_y': -34.331, 'at': [27.275, -34.301, 88.782]}
+0 B (the given gun's own magazine drops): floormag {'n': 2, 'landed': 13, 'copy': True, 'floor_y': -34.331, 'at': [27.768, -34.301, 89.339]}
+1 a fresh magazine is in: mag 0 floormag {'n': 2, 'landed': 13, 'copy': True, 'floor_y': -34.331, 'at': [27.768, -34.301, 89.339]}
+2 B, nobody under it: mag 4 floormag {'n': 2, 'landed': 14, 'copy': True, 'floor_y': -34.331, 'at': [27.768, -34.301, 89.339]} | 0.01 m to the side of the gun, 1.31 m under it
+3 the M1911 in hand: floormag {'n': 1, 'landed': 14, 'copy': True, 'floor_y': -34.331, 'at': [27.768, -34.301, 89.339]}
+   log: floormag: the LEMI's magazine lies on the floor at 27.77 -34.30 89.34 (the floor is at -34.33; #13; it stays 60 s; the second copy is ready)
+   log: floormag: the LEMI's magazine lies on the floor at 27.77 -34.30 89.34 (the floor is at -34.33; #14; it stays 60 s; the second copy is ready)
+PASS (landed 13 -> 14, lying 2, the second copy made: True)
+the learned holds files are as they were before the round (the running game remembers the round's own until it closes; close it before Tefa plays)

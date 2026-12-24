@@ -20,7 +20,13 @@ python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.
 # 2026-12-16: VR Bench's start was refused (another session's game lock) and the game started anyway: the robot's hands
 # never reached it and they hung down. Without VR Bench on, the game is not started.
 if [ ! -f "$(cygpath -u "$LOCALAPPDATA")/VRBench/enabled" ]; then echo "NOT STARTED: VR Bench did not switch on (the line above says why), so the robot's hands could not reach the game."; exit 4; fi
-powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
+# 2026-12-24: REAL=1 = the real headset lying awake on the desk (no pretend one); puppet.py must run with PUPPET_HEAD=real.
+if [ "${REAL:-0}" = 1 ]; then
+  python "$HOME/github-backups/visceral-re8-vr/dev-archive/native/tools/sim/headset_up.py" 20 | tee /dev/stderr | grep -q "^UP" || { echo "NOT STARTED: the headset does not answer"; exit 6; }
+  powershell -NoProfile -Command "\$env:SteamAppId='1196590'; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
+else
+  powershell -NoProfile -Command "\$env:SteamAppId='1196590'; \$env:XR_RUNTIME_JSON=\"\$env:LOCALAPPDATA\Programs\OpenXR-Simulator\openxr_simulator.json\"; Start-Process -FilePath '$(cygpath -w "$G")\re8.exe' -WorkingDirectory '$(cygpath -w "$G")'"
+fi
 nap 8; n=0; until grep -aq "textures have been setup" "$G/re2_framework_log.txt" 2>/dev/null || [ $n -ge 60 ]; do nap 2; n=$((n+1)); done
 # 2026-12-13 (Tefa: "for the evp test let me drive all the menus into gameplay. keyboard still is not responding"):
 # SLOT "you" = no menu steps at all: Tefa drives the menus with the keyboard, the robot's hands are NOT running yet (the
