@@ -9,8 +9,9 @@ run() { tasklist 2>/dev/null | grep -qi "re8.exe" || { echo "STOPPED: Village is
         local f="$OUT.d/$(echo "$*" | tr ' ' '-').txt"; python -u "$S/$1.py" "${@:2}" > "$f" 2>&1
         printf '%s  %-24s %s\n' "$(date +%H:%M:%S)" "$*" "$(grep -E '^(PASS|FAIL)|of [0-9]+ pass|NOT|no ' "$f" | tail -1 | cut -c1-200)" >> "$OUT"; }
 if [ "${2:-}" = short ]; then
-  run spareround M1911; run caseround M1897; run rackround LEMI empty; run rackround SYG-12; run pumpround W870; run boltrightround
-  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround trip; run playround menus; run playround bombhip 1042576120; run playround menubutton 12
+  run playround bombhip 1042576120   # first: a gun given later takes the left hip's quick slot
+  run spareround M1911; run caseround M1897; run rackround LEMI empty; run rackround SYG-12 empty; run pumpround W870; run boltrightround
+  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround trip; run playround menus; run playround menubutton 12
   echo "DONE" >> "$OUT"; exit 0
 fi
 run spareround M1911

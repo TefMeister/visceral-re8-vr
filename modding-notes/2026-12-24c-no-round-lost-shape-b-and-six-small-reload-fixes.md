@@ -120,3 +120,37 @@ right after every `UpdateHID`, `frame()` holds Start on the last-input pad for 3
 
 **Lesson for the bench:** a check of a button is 12 presses, not 2; and a holster check needs every KIND of thing in the slot (gun, knife,
 bomb, empty), not only guns.
+
+## 7. The final short round (`b21c27265470`), and whether the hand wall bends the checks
+
+`[verified-live 2026-12-25, simulator, n=1 each]`, 01:00 to 01:18.
+
+**The round, all 14 lines:** 13 PASS (spareround M1911, caseround M1897, rackround LEMI empty and SYG-12, pumpround W870, boltrightround, maground
+LEMI and F2, potround swap, playround holsters, bhold, trip, menus, menubutton 12). `bombhip` FAILED by the check's own mistake: an earlier check
+had given the M1911, which took the left hip's quick slot, so RG rightly drew that gun. On its own, on this same build, it had passed. It runs first now
+and says NOT RUN when another gun holds the spot.
+
+**Tefa's question:** *"are you sure the collision spheres are not messing with your tests? i can see the arms and hands go around stuff"*. No collision sphere
+was placed (body 0, world 0) `[measured]`. What goes around things is the HAND WALL (`wall.txt`, on) and the bending fingers (`fingerwall.txt`). They CAN reach a
+check: holsters and the ammo pouch measure from the controller, but the GRIP ZONES measure from the palm as drawn (`leftgrip.cpp` `zone_hand`, since
+F-504), and a push of the wall moves that palm. An earlier answer in the session ("the checks measure from the controllers") was too short. The robot itself
+puts a hand on a named zone by its point (`puppet::on()`), so it is the wearer's hand this touches most.
+
+| Check | Wall on | Pushed frames, left / right max | Wall and finger bend off |
+| --- | --- | --- | --- |
+| rackround LEMI empty | PASS | 1516, 8.9 / 5.0 cm | PASS |
+| spareround M1911 | PASS | 223, 3.9 / 2.7 cm | PASS |
+| caseround M1897 | PASS | 104, 2.7 / 2.7 cm | PASS |
+| rackround SYG-12 | PASS | 205, 0.9 / 0.7 cm | PASS from an empty gun (see below) |
+| playround holsters | PASS | not taken | PASS |
+| pumpround W870, boltrightround | PASS | 0 | not repeated: nothing was pushed |
+
+So the results of this round do not hang on the wall. The first SYG-12 line with the wall off read FAIL (kept 0): the gun still had one round in the chamber
+from the check before (log: `loaded 1 -> 10 ... 1 was in the chamber`), so no rack was due and none was asked for, which is right. Started from an empty gun it
+passed. `reloadsuite.sh` asks for `empty` there now. **Lesson:** a rack check must empty the gun itself.
+
+**Seen beside it, not chased:** 196 of 1944 pushes of the LEFT hand did not reach the hand as drawn (right: 0 of 1919): something moves the left hand after the
+wall. A row on the board.
+
+Afterwards: the game closed by its own window (the known crash line on the way out, F-500), the probe out of the game folder, the save folder as before the
+round (the extra slot 2 was this session's; a copy is kept), the wearer's zones, learned holds and wall numbers byte for byte as they were.

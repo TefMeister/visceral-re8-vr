@@ -235,7 +235,10 @@ def bombhip():
     front it does, and a gun drawn right after has its parts (RE8-261)"""
     item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
     for hold in (0.15, 0.8):
-        right(lh); R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold); ok, w = stays("", 2.0); check(not name(), "RG %.2f s at the left hip: put away (in hand '%s')" % (hold, name()))
+        right(lh); R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold); ok, w = stays("", 2.0)
+        if name() not in ("", it):   # 2026-12-25: the spot belongs to another gun (one given earlier took the quick slot): RG draws that one, rightly
+            print("NOT RUN: the left hip holds '%s', not the throwable: run this check first, from a fresh save" % name()); bad.append("not run"); return
+        check(not name(), "RG %.2f s at the left hip: put away (in hand '%s')" % (hold, name()))
         R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold + 0.5); ok, w = stays(it, 3.0); check(ok, "RG %.2f s again: drawn and it stays: %s" % (hold, w))
         right(HOLD_R); ok, w = stays(it, 1.0); check(ok, "... and with the hand back in front: %s" % w)
     n0 = log_len(); R.pup("tap", "rg", "0.40"); time.sleep(0.4); ok, w = stays(it, 3.0); check(not ok, "RG in front, let go: thrown, as the game has it (%s)" % w)
