@@ -32,6 +32,16 @@ bool is_melee(const std::string& id) {
     for (const char* m : MELEE) if (id.rfind(m, 0) == 0) return true;
     return false;
 }
+// the throwables: the item's number and its object's name, asked of the game the same way [measured 2026-12-25]
+struct Throwable { uint32_t id; const char* name; };
+constexpr Throwable THROWABLE[] = {{1042576120u, "ri3044"}, {1131327709u, "ri3058"}, {3652020516u, "ri3096"}, {1617108900u, "ri3118"}};
+uint32_t throwable_in_hand() {   // its number, 0 = none: the gun reader finds no gun core on a throwable
+    const auto& g = gun::now();
+    if (g.transform == nullptr || g.core != nullptr) return 0;
+    for (const auto& t : THROWABLE) if (g.id.rfind(t.name, 0) == 0) return t.id;
+    return 0;
+}
+bool g_aim_back = false;                   // the right grip is not the game's aim now (holsters.h, aim_back)
 bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
 
 // THE QUICK SLOT, as the game names it (b258, 2026-12-17). b254-b257 handed getItemFromQuickSlot a plain number and the
@@ -86,6 +96,8 @@ uint32_t item_id(MO* core) {
 // made by the request gate (RULE 5): the gun of spot s's quick slot, drawn
 void draw_from(int s) {
     const Spot& sp = TABLE[s];
+    const uint32_t bomb = throwable_in_hand();
+    g_aim_back = bomb != 0;   // a gun drawn with the grip kept shut aims as ever; a throwable must not see this press
     MO* slot = slot_value(sp.slot);
     MO* inv = gunpick::active_inventory();
     if (slot == nullptr || inv == nullptr) { LOGW("%s holsters: RG in %s: %s: nothing done", TAG, sp.key, slot == nullptr ? "the quick slot was not found" : "no inventory"); return; }
@@ -105,7 +117,8 @@ void draw_from(int s) {
         LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a weapon: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
         return;
     }
-    const uint32_t id = item_id(item), in_hand = item_id(gun::now().core);
+    const uint32_t id = item_id(item), in_hand = bomb != 0 ? bomb : item_id(gun::now().core);
+    if (td->is_derived_from("app.WeaponThrowableCore")) g_aim_back = true;
     // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
     // and a melee weapon in this slot count as the same one (Village's slots hold one knife) [measured 2026-12-22]
     // DC-006 (2026-12-24): "a weapon with no gun core" is a pipe bomb or a mine too: it went away and no knife came. Now the
@@ -190,7 +203,7 @@ bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room) {
 }
 
 void frame() {
-    if (switches::off("holsters")) { g_in = -1; return; }
+    if (switches::off("holsters")) { g_in = -1; g_aim_back = false; return; }
     read_file();
     const int was = g_in;
     g_in_d = -1.0f;
@@ -212,7 +225,9 @@ void frame() {
     // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
     const bool rg = bridge::flag(bridge::S_R_GRIP);
     // DC-005 (2026-12-25): not in a film and not behind one of the game's screens
-    if (rg && !g_rg_was && g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open) {
+    const bool here = g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open;
+    if (!rg) g_aim_back = here;   // before the press: the script hands the grip over a frame before this part sees it
+    if (rg && !g_rg_was && here) {
         const int s = g_in;
         bridge::pulse(1, 0.6f);   // RE8-221
         LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);
@@ -227,6 +242,8 @@ void frame() {
         }
     }
 }
+
+bool aim_back() { return g_aim_back; }
 
 void pose() {
     if (switches::off("holsters") || !g_read_ok) return;

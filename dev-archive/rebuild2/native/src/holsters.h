@@ -18,8 +18,12 @@
 // STEP C (2026-12-22, RE8-220, b290): RG in the spot of the weapon in hand puts it back: the weapon change's
 // removeWeaponWithNoAction() alone (removeWeapon(true/false) leave it in the hand) [measured live, pretend headset: LEMI,
 // M1897 and the knife away and out again, 7 presses in a row]. Any weapon of a slot comes out, the knife too.
+// A BOMB BY GRIP (2026-12-25, RE8-260): RG is also the game's AIM (re8_vr.lua: LT), and in Village a throwable is wound up by
+// aim and thrown when aim is let go: a pipe bomb drawn or put away by RG went off at Ethan's feet [measured, simulator, 4 of 4].
+// So RG is not handed over as aim (aim_back() -> the bridge's S_BLOCK_AIM) while the open hand is in a spot, and through a press
+// made there when a throwable is drawn or in hand, until RG is let go. A throwable's own spot takes it back like a gun's.
 // The quick-slot cross as the four holster points is quickcross.cpp.
-// Switch "holsters" in off.txt. [NOT built into the mod; syntax-checked only in a scratch folder, 2026-12-17]
+// Switch "holsters" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 
@@ -52,6 +56,7 @@ void pose();      // PrepareRendering post, before pool::pose(): the open row's 
 // THE RULE every body spot follows (the pouch's, RE8-155): metres right / up / forward of the head, turned with the head's
 // left / right only, the head held where it was while the fly switch is on. Room space, as the bridge hands it over.
 bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room);
+bool aim_back();  // the right grip belongs to a holster now, not to the game's aim (plugin.cpp writes S_BLOCK_AIM)
 std::string state_json();   // for evp_state.json: ,"holsters":{"in":"<key>"|"",...}
 
 } // namespace vr8::holsters

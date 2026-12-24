@@ -733,6 +733,13 @@ local function on_pre_throwable_late_update(args)
 
     last_throwable_update = os.clock()
 
+    -- VISCERAL 2026-12-25 (RE8-260, native/src/holsters.h): a squeeze that began in a holster (the bomb drawn or put away) is no
+    -- throw: letting go of it dropped the bomb, live, at the player's feet. The next squeeze throws as ever
+    if rawget(_G, "__visceral_block_aim") == true then
+        throwable_was_right_grip_down = false
+        return
+    end
+
     local action_grip = vrmod:get_action_grip()
     local right_joystick = vrmod:get_right_joystick()
     --local left_joystick = vrmod:get_left_joystick()

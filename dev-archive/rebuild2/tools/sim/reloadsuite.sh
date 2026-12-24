@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # reloadsuite.sh -- every reload check of rebuild 2 in one go, one line each (2026-12-24). About 14 minutes.
 #   bash reloadsuite.sh [out file] [short]   the last line of each test in the out file, its whole text beside it in <out>.d/
-# `short` (about 7 minutes) = one gun of each kind, the holsters and B, for a change that does not touch the reload itself.
+# `short` (about 14 minutes) = one gun of each kind, the holsters and B, for a change that does not touch the reload itself.
 # Needs Village in play on the OpenXR Simulator (probe.py in before the start, puppet.py run, robot_boot_slot.sh church-lemi) and
 # evp.py run. Stops when the game is gone.
 S="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$S/__pycache__/reloadsuite.txt}"; mkdir -p "$OUT.d"; : > "$OUT"
@@ -10,7 +10,7 @@ run() { tasklist 2>/dev/null | grep -qi "re8.exe" || { echo "STOPPED: Village is
         printf '%s  %-24s %s\n' "$(date +%H:%M:%S)" "$*" "$(grep -E '^(PASS|FAIL)|of [0-9]+ pass|NOT|no ' "$f" | tail -1 | cut -c1-200)" >> "$OUT"; }
 if [ "${2:-}" = short ]; then
   run spareround M1911; run caseround M1897; run rackround LEMI empty; run rackround SYG-12; run pumpround W870; run boltrightround
-  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround trip; run playround menus
+  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround trip; run playround menus; run playround bombhip 1042576120; run playround menubutton 12
   echo "DONE" >> "$OUT"; exit 0
 fi
 run spareround M1911

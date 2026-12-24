@@ -81,6 +81,10 @@ MO* find_gun_object(MO* player_go) {
     MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
     if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
     if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
+    // 2026-12-25 (RE8-261): a thrown bomb stays "the weapon in hand" for about 10 frames after its object is gone. Asking it for
+    // its place and name threw, and two throws rest those calls for EVERYONE for 5 s: a gun drawn right after had no parts
+    bool valid = true;
+    if (go != nullptr && dyn_value(go, "get_Valid", &valid, sizeof valid) && !valid) { g_core = nullptr; return nullptr; }
     return go;
 }
 

@@ -85,4 +85,38 @@ The new checks of `playround.py`, 2026-12-25, same build and run:
   (`restart_save.py`): 34 again. The M1911 comes back empty with no rack due, its 7 rounds are in the carried ammo (log: "a new player (a
   load): the due racks and pumps of the old one are let go"). Nothing lost, nothing doubled `[verified-live 2026-12-25, simulator, n=1]`.
 - `playround.py menus` and `bomb` PASS: section 4's first three rows, each failing on the build before.
-- `reloadsuite.sh <out> short` (new: one gun of each kind, the holsters, B): the results are in the table below.
+- `reloadsuite.sh <out> short` (new: one gun of each kind, the holsters, B, the menus): the reload lines all PASS (spareround M1911, caseround
+  M1897, rackround LEMI empty and SYG-12, pumpround W870, boltrightround, maground LEMI and F2, potround swap, bhold, trip). Two lines
+  FAILED and were real: `holsters` (the left hip held a bomb this time) and `menus` (one menu press did nothing). Section 6.
+
+## 6. A bomb from the holster went off in the hand, and a menu press in every other was still lost
+
+`[verified-live 2026-12-25, simulator]`, build `0c57964e251e` before, the build of this section after.
+
+**The bomb (RE8-260, F-590).** A pipe bomb drawn or put away by RG at its holster left the hand 0.25 s later and went off at Ethan's feet
+(pictures: the red screen, "Restore Health"); 4 of 4, also with RG tapped in front of the chest. Two readers of the right grip:
+
+- `re8_vr.lua` hands RG to the game as AIM (LT). In Village aim held winds a throwable up, aim let go throws it.
+- `re8_vr.lua` `on_pre_throwable_late_update` (praydog's own VR throwing): RG squeezed and let go = the bomb thrown with the hand's speed.
+  This is the one that fired: with only the aim held back the bomb still went.
+
+Fix: `holsters::aim_back()`: the grip is not the aim while the open hand is in a holster spot (before the press: the script hands the grip over
+a frame before the plugin sees it) and through a press made there with a throwable drawn or in hand, until RG is let go; the throwing script
+forgets a squeeze that began so. A gun drawn with the grip kept shut aims as before. A throwable is known by number now (`THROWABLE` in
+`holsters.cpp`), so its own spot puts it back (before: it was "drawn" a second time). `playround.py bombhip` PASS for ri3044 and ri3058: away
+and out twice, 0.15 s and 0.8 s presses, stays in the hand; squeezed in front and let go it is thrown as before.
+
+Tefa's choice, not made here: should a bomb drawn and swung in ONE squeeze be thrown? Now it is not: draw, let go, squeeze, swing, let go.
+
+**The 5 blind seconds after a throw (RE8-261, F-591).** For about 10 frames after the throw the game still names the destroyed bomb as the
+weapon in hand. `gun.cpp` asked it for its place and name, both threw, and two throws rest a look-up for everyone for 5 s: a gun drawn in that
+time had no parts, so no hand spots and no hand reload. Fix: `get_Valid` is asked first. After: no rest line, the LEMI drawn 0.6 s after a throw
+is whole.
+
+**The menu button (RE8-256, F-589), the first fix caught 7 presses of 12.** Frame by frame: praydog's `should_handle_pause` turns true, the
+next `UpdateHID` puts Start on the merged pad for that one update; now and then the game runs `UpdateHID` twice before its next
+`UpdateBehavior`, and the second wipes it before our look. My "2 of 2" the evening before was luck: n was too small. Fix: `menubutton::hid()` looks
+right after every `UpdateHID`, `frame()` holds Start on the last-input pad for 3 frames. After: 15 of 16, then 27 of 27.
+
+**Lesson for the bench:** a check of a button is 12 presses, not 2; and a holster check needs every KIND of thing in the slot (gun, knife,
+bomb, empty), not only guns.

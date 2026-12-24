@@ -153,6 +153,7 @@ void on_prepare_rendering() {
     if (boltright_on) boltright::carry();              // 2026-12-22 (RE8-223): the rifle carried by the left hand, BEFORE everything that reads the gun
     if (!switches::off("partmove") && !switches::off("leftgrip")) partmove::pose();   // 2026-12-14 (RE8-140): the part's pull, before the hands read it
     if (boltright_on) boltright::hand();               // ... and the right hand on the bolt as far as it is pulled now
+    if (holsters::aim_back()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
@@ -205,6 +206,7 @@ extern "C" __declspec(dllexport) bool reframework_plugin_initialize(const REFram
     LOGI("%s loaded: %s, the frame + still fingers + carry arms + body turn + sleeping hands + still spine + game arms + doors by hand + the recorders + the lean fix (measuring)", TAG, SERIES);
     gamevalues::start(SERIES);   // 2026-12-11 (DRK-039): the MCP Game Bridge: the tuning files' numbers by name
     param->functions->on_pre_application_entry("UpdateBehavior", []() { on_update(); });
+    param->functions->on_post_application_entry("UpdateHID", []() { menubutton::hid(); });   // 2026-12-25 (RE8-256): the press is there only now
     param->functions->on_post_application_entry("PrepareRendering", []() { on_prepare_rendering(); });
     param->functions->on_post_application_entry("LockScene", []() { on_lock_scene(); });
     return true;

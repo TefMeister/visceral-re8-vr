@@ -1,14 +1,17 @@
-// menubutton.h -- RE8-256 (2026-12-25): THE MENU BUTTON OPENS THE PAUSE MENU ALSO WITH A GAMEPAD CONNECTED.
+// menubutton.h -- RE8-256 (2026-12-25): THE MENU BUTTON OPENS THE PAUSE MENU EVERY TIME, also with a gamepad connected.
 //
-// praydog's VR mode hands the left controller's menu button to the game as ONE frame of the pad's Start, and only on the
-// pad device it reaches first: the merged one. The game takes its pause from the last-input device. With an Xbox pad present
-// (Virtual Desktop makes one while the headset is connected) those are two devices and the press is lost [measured
-// 2026-12-25, simulator: merged 32768 for 1 frame in 4 presses of 4, no pause menu; with the bit copied across, 2 of 2].
-// So: Start seen on the merged device is held on the last-input device for HOLD_FRAMES frames.
+// praydog's VR mode hands the left controller's menu button to the game as ONE input update of the pad's Start, on the merged
+// pad device only. Two ways to lose it [measured 2026-12-25, simulator, frame by frame]:
+//   1. The game takes its pause from the LAST-INPUT device. With an Xbox pad present (Virtual Desktop makes one while the
+//      headset is connected) that is another device: 4 presses of 4 lost.
+//   2. Now and then the game updates its input TWICE before its next UpdateBehavior: the second update wipes Start before
+//      anybody read it. The first version of this file looked at UpdateBehavior and lost 5 presses of 12 that way.
+// So: hid() looks right after every input update, frame() then holds Start on the last-input device for HOLD_FRAMES frames.
 // Switch "menubutton" in off.txt.
 #pragma once
 #include "base.h"
 
 namespace vr8::menubutton {
-void frame();   // UpdateBehavior, pre
+void hid();     // UpdateHID, post: is Start there
+void frame();   // UpdateBehavior, pre: hold it where the game reads it
 }

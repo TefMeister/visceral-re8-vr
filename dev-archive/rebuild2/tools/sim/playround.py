@@ -8,6 +8,8 @@
     python playround.py spheres           RE8-219 / RE8-238: a sphere on the body and one in the world: made, found, and the left hand stops there
     python playround.py menus [folder]    DC-005: a menu open, RG at the right hip: no weapon change
     python playround.py bomb <item>       DC-006: a throwable in hand, RG at the knife's spot: the knife comes at once
+    python playround.py bombhip <item>    RE8-260 / RE8-261: a throwable put away and drawn at the left hip by RG never goes off; the gun after a throw
+    python playround.py menubutton [n]    RE8-256: the menu button n times (12), each opens the pause menu
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi) and evp.py run; the app closed.
 Every settings file it changes is put back byte for byte (it says so).
 """
@@ -217,9 +219,43 @@ def bomb():
     s, words = grip_at(ls); check(s.get("gun", 0) <= 0, "again: the knife goes back (in hand '%s')" % s.get("gunname"))
 
 
+def name(): return evp.fresh_state(0.1).get("gunname") or ""
+
+
+def stays(want, secs):
+    """is that thing in hand all the time for so long (a thrown bomb is gone after 0.3 to 1.5 s)"""
+    end = time.time() + secs; bad_at = None
+    while time.time() < end and bad_at is None:
+        if name() != want: bad_at = "'%s' after %.1f s" % (name(), secs - (end - time.time()))
+    return bad_at is None, bad_at or "all the time"
+
+
+def bombhip():
+    """RE8-260: a throwable (its item number as the second word) put away and drawn by RG at the left hip never goes off; thrown from the
+    front it does, and a gun drawn right after has its parts (RE8-261)"""
+    item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
+    for hold in (0.15, 0.8):
+        right(lh); R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold); ok, w = stays("", 2.0); check(not name(), "RG %.2f s at the left hip: put away (in hand '%s')" % (hold, name()))
+        R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold + 0.5); ok, w = stays(it, 3.0); check(ok, "RG %.2f s again: drawn and it stays: %s" % (hold, w))
+        right(HOLD_R); ok, w = stays(it, 1.0); check(ok, "... and with the hand back in front: %s" % w)
+    n0 = log_len(); R.pup("tap", "rg", "0.40"); time.sleep(0.4); ok, w = stays(it, 3.0); check(not ok, "RG in front, let go: thrown, as the game has it (%s)" % w)
+    gun(97158149, 0.6); s = evp.fresh_state(0.2); check(s.get("gun") == 3046 and s.get("mag") == 0, "the LEMI at once after it: '%s', magazine state %s" % (s.get("gunname"), s.get("mag")))
+    rest = log_since(n0, "resting"); check(not rest, "no look-up rests after the throw %s" % rest[:2])
+
+
+def menubutton():
+    """RE8-256: the menu button N times (the second word, default 12), each must open the pause menu"""
+    n = int(sys.argv[2]) if len(sys.argv) > 2 else 12; good = 0
+    for i in range(n):
+        R.pup("tap", "menu", "0.12"); time.sleep(1.6)
+        if not evp.fresh_state()["bbutton"]["managing"]: good += 1; R.pup("tap", "x", "0.12"); time.sleep(1.4)
+        else: print("      press %d: no pause menu" % (i + 1))
+    check(good == n, "the pause menu opened %d times of %d" % (good, n))
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres, "menus": menus, "bomb": bomb}.get(what)
+    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres, "menus": menus, "bomb": bomb, "bombhip": bombhip, "menubutton": menubutton}.get(what)
     if todo is None: print(__doc__); sys.exit()
     kept = M.keep_learned()
     try: todo()
