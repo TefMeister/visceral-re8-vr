@@ -16,6 +16,10 @@ struct Snapshot {
     // RULE 9: true only when the player exists, the bridge is live, the headset and controllers are in use, no
     // cutscene owns the player and praydog's layer says the hands are the player's (not jacked, no motion play).
     bool hands_are_players = false;
+    // DC-005 (2026-12-25): one of the game's own screens is up (the case, the pause menu, the typewriter). The game counts them:
+    // app.GUIManager.exclusiveArrayLastIndex is 0 in play and 1 with each of the three [measured 2026-12-25]. Taking a weapon, a
+    // magazine or a shell and B's tap stand still then. Switch "screens" in off.txt (then it is always false).
+    bool screen_open = false;
 };
 
 // the main camera's transform, the way the scripts' sdk.get_primary_camera() finds it (nullptr when there is none)

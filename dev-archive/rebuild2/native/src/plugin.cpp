@@ -86,6 +86,7 @@
 #include "reload.h"
 #include "rack.h"
 #include "leanrec.h"
+#include "menubutton.h"
 #include "ready.h"
 #include "rec.h"
 #include "sleephands.h"
@@ -105,6 +106,7 @@ constexpr const char* SERIES = "rebuild 2";
 void on_update() {
     bridge::frame();
     ready::refresh();
+    menubutton::frame();                           // 2026-12-25 (RE8-256): the menu press reaches the game with a pad connected too
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
     if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); return; }
     bbutton::frame();                              // 2026-12-22 (RE8-246 T1): B's tap and hold, before every part that reads them

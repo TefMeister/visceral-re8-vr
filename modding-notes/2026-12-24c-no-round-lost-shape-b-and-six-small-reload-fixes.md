@@ -32,4 +32,48 @@ after the shot) is only skipped now. With the switches `rack` or `partmove` off,
 
 ## 3. Results
 
-(the whole run is still going; its lines come here)
+Build `8480ac4700b1`, church save, pretend headset, robot hands, 23:40 to 00:04, one run each `[verified-live 2026-12-24, simulator, n=1]`
+(`reloadsuite.sh`, 17 lines, all PASS):
+
+| Check | Guns | Result |
+| --- | --- | --- |
+| `spareround` (RE8-253) | M1911 | the spare goes in after B away from the gun |
+| `caseround` (RE8-254) | M1897, W870 | the case comes from the shot: quick pump, put away in between, the last round |
+| `rackround` | LEMI empty, M1911, V61, USM-AI, STAKE, Samurai, WCX, Dragoon, SYG-12 | the rounds kept, the part shut after the rack |
+| `pumpround` | M1897, W870 | shots 0, 0, 1; pumped |
+| `boltrightround` | F2 | bolt and shot |
+| `maground` | the ten magazine guns | 10 of 10 |
+| `potround` (RE8-251, RE8-252) | LEMI, M1911, SYG-12 in one case | every sum stayed: pistol rounds and shells never mixed; the swap and the put-away in the middle of it too |
+
+The new checks of `playround.py`, 2026-12-25, same build and run:
+
+- `holsters` (RE8-160): all four spots put away and draw. **Village fills a free quick slot with the next gun it is given**: the left hip
+  held the M1911 the suite had handed out, and it came out. The script's "empty spot" line was wrong, not the mod; the script asks now.
+- `bhold` (RE8-246): B 0.12 s drops the magazine and opens nothing; B held opens the tablets (4 pieces) and drops nothing.
+- `trip` (DC-007): the LEMI holstered with its magazine in the hand, drawn, a fresh one in: the seat is 0.01 mm and 0.00 degrees from the old
+  one. The suspected crooked magazine is `[disproved 2026-12-25, n=1, LEMI]`.
+- `size` (RE8-111): +50 % and -50 % are applied and taken back (the log line, pictures). The app writes the held weapon's numbers into
+  `aim_live.json` too and that file wins: a test that writes only `zones.json` changes nothing (first try, my mistake).
+  The magazine's grab spot does NOT scale with the gun (8.1 cm from the joint at every size); the LEMI's magazine round still passes at
+  +50 % and -50 % `[verified-live, simulator, n=2 each]`.
+- `spheres` (RE8-219, RE8-238): a world sphere stands where it was made (0.0 mm off) and pushes the left hand out (24 mm); a chest sphere
+  hangs on the body 1.29 m up and stops the hand (47 mm).
+- `floorround.py M1911` (RE8-222, DC-008): the dropped magazine lies on the carpet, brass at its lips, and stays when another gun is drawn.
+
+## 4. Found by those checks, fixed in the build after (`0c57964e251e`)
+
+| What | Seen on `8480ac4700b1` | Fix |
+| --- | --- | --- |
+| DC-005: a holster works behind the game's screens | case open (left Y), RG at the right hip: LEMI became M1897 | `ready::Snapshot::screen_open`; holsters, shell pouch, magazine pouch and B's tap stand still; holsters in a film too |
+| DC-006: the knife's spot puts a bomb away | `ri3044` and `ri3058` in hand: the hand is empty after, the knife only at the second press | "melee" is asked by number: `ri3022`, `ri3034`, `ri3112`, `ri3123` |
+| RE8-256: the menu button opens no pause menu | 4 presses of 4 lost, with an Xbox pad present | `menubutton.cpp`: Start seen on the merged pad is held 3 frames on the last-input pad |
+| the push readout stays after the last sphere is gone | 46.7 mm with 0 shapes | set to 0 |
+
+- **"One of the game's screens is open"** = `app.GUIManager.exclusiveArrayLastIndex`: 0 in play, 1 with the case, the pause menu and the
+  typewriter's list `[measured 2026-12-25]`. `app.MenuManager.isOpenInventoryMenu` knows only the case.
+- **`ri3044` is no second knife** but an `app.WeaponThrowableCore`, like `ri3058`, `ri3096`, `ri3118`; asked of the game with `createItemCore`
+  (nothing added to the case). The table in `gun.cpp` and `weapon-ids.md` are corrected.
+- **The menu button.** praydog's VR mode gives the menu press as ONE frame of Start, on the pad device it reaches first (the merged one).
+  The game reads its pause from the last-input device. With an Xbox pad connected (Virtual Desktop's own appears while the headset is
+  connected) those are two devices. With the bit copied across the pause menu opened 2 of 2. Not known: whether Tefa ever lost it in play.
+- The bench: `evp.py` lost its keeper because `set` and the keeper wrote through the same temporary file; each has its own now.

@@ -2,6 +2,7 @@
 #include "ready.h"
 
 #include "bridge.h"
+#include "switches.h"
 
 namespace vr8::ready {
 
@@ -27,6 +28,14 @@ void refresh() {
     }
     s.hands_are_players = s.transform != nullptr && bridge::live() && bridge::flag(bridge::S_ACTIVE) &&
                           !bridge::flag(bridge::S_CUTSCENE) && bridge::flag(bridge::S_CAN_USE_HANDS);
+    if (!switches::off("screens")) {
+        const void* n = field_data(API::get()->get_managed_singleton("app.GUIManager"), "exclusiveArrayLastIndex");
+        s.screen_open = n != nullptr && *(const int32_t*)n > 0;
+    }
+    if (s.screen_open != g_now.screen_open) {
+        static int told = 0;
+        if (told++ < 100) LOGI("%s ready: %s", TAG, s.screen_open ? "one of the game's screens is open: holsters, pouches and B stand still" : "the game's screen is closed");
+    }
     g_now = s;
 }
 

@@ -12,6 +12,7 @@ add_library(visceral_re8 SHARED
     src/switches.cpp
     src/bridge.cpp
     src/ready.cpp
+    src/menubutton.cpp
     src/gun.cpp
     src/leftgrip.cpp
     src/json_mini.cpp

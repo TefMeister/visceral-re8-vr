@@ -105,9 +105,11 @@ void read_file() {
 
 void place() {
     g_n = 0;
+    g_push_i = 0;
     g_world_near = 0;
     g_sel_ok = false;
     read_file();
+    if (g_shapes.empty()) g_last_push_mm[0] = g_last_push_mm[1] = 0.0f;   // the last push stayed on the readout (2026-12-25)
     const auto& player = ready::now();
     if (player.transform == nullptr || g_shapes.empty()) return;
     if (player.generation != g_generation) { g_generation = player.generation; g_joints.clear(); }
@@ -160,7 +162,6 @@ void place() {
         pool::tube(pool::SOLID_FIRST + e, line_a[k], line_b[k], LINE_R, pool::Colour::WALL);
         pool::ball_rgb(pool::SOLID_FIRST + e, 1.0f, 1.0f, 1.0f);
     }
-    g_push_i = 0;
 }
 
 // the deepest shape the ball is in decides (two shapes side by side never add up to a jump)

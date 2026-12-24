@@ -1,11 +1,13 @@
 """playround.py -- the checks of the 2026-12-24 night that no other script had, each about a minute, by the robot's own hands:
     python playround.py holsters          RE8-160: every spot, the gun in hand put away and drawn again (needs the church save's slots:
-                                          right shoulder = LEMI, right hip = M1897, left shoulder = knife, left hip = empty)
+                                          right shoulder = LEMI, right hip = M1897, left shoulder = knife; left hip = empty or any gun)
     python playround.py trip              DC-007: the LEMI put in its holster with its magazine in the hand, drawn again, a fresh one in:
                                           does the magazine sit in the same seat as before (mm and degrees)?
     python playround.py bhold             RE8-246: B 0.12 s = a tap (the magazine drops), B 0.6 s = the tablets, and then no drop
     python playround.py size [folder]     RE8-111: the weapon half and one and a half times as big (log line, a picture of each)
     python playround.py spheres           RE8-219 / RE8-238: a sphere on the body and one in the world: made, found, and the left hand stops there
+    python playround.py menus [folder]    DC-005: a menu open, RG at the right hip: no weapon change
+    python playround.py bomb <item>       DC-006: a throwable in hand, RG at the knife's spot: the knife comes at once
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi) and evp.py run; the app closed.
 Every settings file it changes is put back byte for byte (it says so).
 """
@@ -90,11 +92,14 @@ def holsters():
     rs, rh, lh, ls = spots(); gun(97158149)
     s = evp.fresh_state(); check(s.get("gun") == 3046, "start: the LEMI in hand (%s)" % s.get("gunname"))
     steps = [(rs, "right shoulder", "", "the LEMI put away"), (rs, "right shoulder", "LEMI", "the LEMI drawn"), (rh, "right hip", "M1897", "the shotgun drawn with the LEMI in hand"),
-             (rh, "right hip", "", "the shotgun put away"), (rh, "right hip", "M1897", "the shotgun drawn"), (lh, "left hip", "M1897", "an empty spot changes nothing"),
+             (rh, "right hip", "", "the shotgun put away"), (rh, "right hip", "M1897", "the shotgun drawn"), (lh, "left hip", "?", "the left hip"),
              (ls, "left shoulder", None, "the knife's spot"), (ls, "left shoulder", None, "the knife's spot again"), (rs, "right shoulder", "LEMI", "the LEMI drawn last")]
     for spot, name, want, say in steps:
         s, words = grip_at(spot); have = s.get("gunname") if s.get("gun", 0) > 0 else ""
         text = "%s, RG at the %s: in hand '%s' | %s" % (say, name, have, " / ".join(w[:150] for w in words if "asked of" not in w)[:330])
+        if want == "?":      # Village fills a free quick slot with the next gun it is given (seen 2026-12-25: the M1911), so: a gun there comes out, none there = nothing changes
+            there = next((w.split("(")[1].split(";")[0] for w in words if "quick slot" in w and "holds gun" in w), "")
+            want = there or "M1897"; text = ("a gun is there: " if there else "an empty spot changes nothing: ") + text
         if want is None: print("      " + text)
         else: check((want == "" and not have) or (want != "" and want.lower() in (have or "").lower()), text)
 
@@ -149,15 +154,18 @@ def size():
     folder = sys.argv[2] if len(sys.argv) > 2 else None
     if folder: os.makedirs(folder, exist_ok=True)
     gun(97158149)
-    with Files("zones.json") as f:
+    # aim_live.json is the app's fast file and wins for the weapon it names (visceral_re8_aim.lua): both are written, as the app does
+    with Files("zones.json", "aim_live.json") as f:
+        def put(pc):
+            z = f.json("zones.json"); aim = z.setdefault("3046", {}).setdefault("aim", {}); aim["size"] = pc
+            f.write("zones.json", z); f.write("aim_live.json", {"gun": 3046, "aim": aim})
         for pc in (0, 50, -50):
-            z = f.json("zones.json"); z.setdefault("3046", {}).setdefault("aim", {})["size"] = pc
-            n0 = log_len(); f.write("zones.json", z); time.sleep(2.5); words = log_since(n0, "size ")
+            n0 = log_len(); put(pc); time.sleep(2.0); words = log_since(n0, "size ")
             if pc: check(any("size %+d%%" % pc in w and "COULD NOT" not in w for w in words), "size %+d %%: %s" % (pc, (words or ["no log line"])[-1][:120]))
             s = evp.fresh_state(); zz = {z["id"]: evp.dist(z["w"], s["gun_w"][:3]) * 100 for z in s["zones"]}
             print("      the zones from the gun's middle, cm:", {k: round(v, 1) for k, v in zz.items()})
             if folder: gameshot.grab()[0].save(os.path.join(folder, "size%+d.png" % pc))
-        n0 = log_len(); z["3046"]["aim"]["size"] = 0; f.write("zones.json", z); time.sleep(2.0)
+        n0 = log_len(); put(0); time.sleep(2.0)
         check(any("size +0%" in w for w in log_since(n0, "size ")), "back to its own size")
 
 
@@ -183,9 +191,35 @@ def spheres():
     R.pup("hold", "village")
 
 
+def menus():
+    """DC-005: with a menu open, RG at the right hip's spot must do nothing (the picture says which menu it was)"""
+    import gameshot
+    folder = sys.argv[2] if len(sys.argv) > 2 else None; rh = spots()[1]
+    if folder: os.makedirs(folder, exist_ok=True)
+    gun(97158149); check(evp.fresh_state().get("gun") == 3046, "start: the LEMI in hand")
+    for button in ("menu", "y"):
+        R.pup("tap", button, "0.12"); time.sleep(2.2); s = evp.fresh_state()
+        if folder: gameshot.grab()[0].save(os.path.join(folder, "menu-%s.png" % button))
+        print("      %s pressed: the mod says in play: %s" % (button, s["bbutton"]["managing"]))
+        s, words = grip_at(rh); print("      RG at the right hip: in hand %s | %s" % (s.get("gunname"), " / ".join(w[:140] for w in words)[:300]))
+        if folder: gameshot.grab()[0].save(os.path.join(folder, "menu-%s-after-the-grip.png" % button))
+        R.pup("tap", "x", "0.12"); time.sleep(2.0); s = evp.fresh_state()
+        if folder: gameshot.grab()[0].save(os.path.join(folder, "menu-%s-closed.png" % button))
+        check(s.get("gun") == 3046 and s["bbutton"]["managing"], "%s: closed again, still the LEMI (in hand: %s, in play: %s)" % (button, s.get("gunname"), s["bbutton"]["managing"]))
+        if s.get("gun") != 3046: gun(97158149)
+
+
+def bomb():
+    """DC-006: a throwable (its item number as the second word) in hand, RG at the knife's spot: the knife comes, at once"""
+    item = int(sys.argv[2]); ls = spots()[3]; gun(item, 6.0); s = evp.fresh_state()
+    check(s.get("gun", 0) > 0 or s.get("gunname"), "start: in hand %s (%s)" % (s.get("gunname"), s.get("gun")))
+    s, words = grip_at(ls); check("knife" in (s.get("gunname") or "").lower(), "RG at the knife's spot: in hand '%s' | %s" % (s.get("gunname"), " / ".join(w[:150] for w in words if "asked of" not in w)[:330]))
+    s, words = grip_at(ls); check(s.get("gun", 0) <= 0, "again: the knife goes back (in hand '%s')" % s.get("gunname"))
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres}.get(what)
+    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres, "menus": menus, "bomb": bomb}.get(what)
     if todo is None: print(__doc__); sys.exit()
     kept = M.keep_learned()
     try: todo()

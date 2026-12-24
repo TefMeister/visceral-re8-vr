@@ -20,7 +20,7 @@ int g_mode = 0;   // what S_GAME_B says now
 
 bool in_play() {
     return bridge::live() && bridge::flag(bridge::S_ACTIVE) && !bridge::flag(bridge::S_CUTSCENE) && bridge::flag(bridge::S_CAN_USE_HANDS)
-        && ready::now().transform != nullptr;
+        && ready::now().transform != nullptr && !ready::now().screen_open;   // DC-005: a B tap in the case dropped the magazine behind it
 }
 } // namespace
 

@@ -62,6 +62,7 @@ Paths are under `dev-archive/rebuild2/native/src/`. "The logs" are the three kep
   fired, no case thrown yet" at the shot itself; the part at the back throws, and the game's late request is then swallowed.
 
 - **DC-005 · SUSPECTED · a holster works in cutscenes and menus** `[inferred-static 2026-12-23]`
+  **CONFIRMED AND FIXED 2026-12-25** (dll `0c57964e251e`, note 2026-12-24c section 4): the case open, RG at the hip changed the gun; now `ready::Snapshot::screen_open` stops holsters, pouches and B's tap. A film: built the same way, not seen.
   What the player would see: right grip near a shoulder or hip during a film, or with the inventory open, and a weapon is
   drawn or put away.
   Where: `holsters.cpp` frame (187-217): it asks only "is the script alive", never "are the hands the player's"; nothing
@@ -72,6 +73,7 @@ Paths are under `dev-archive/rebuild2/native/src/`. "The logs" are the three kep
   the tablets have that check and still opened in the New Game film, so look at what the flag says there first.
 
 - **DC-006 · SUSPECTED · the knife's spot puts a grenade away** `[inferred-static 2026-12-23]`
+  **CONFIRMED AND FIXED 2026-12-25** (same build): both throwables tried went away and no knife came; melee is asked by number now.
   What the player would see: a pipe bomb or mine in hand, right grip at the knife's spot: the bomb goes away and the knife
   does not come; a second press brings it.
   Where: `holsters.cpp` draw_from, `melee_back`: "something in hand that is not a gun, and this slot holds something that is
@@ -80,6 +82,7 @@ Paths are under `dev-archive/rebuild2/native/src/`. "The logs" are the three kep
   Test: a throwable in hand, RG at the knife's spot, read the "holsters:" line.
 
 - **DC-007 · SUSPECTED · a crooked magazine after a holster trip** `[inferred-static 2026-12-23]`
+  **DISPROVED 2026-12-25** (`playround.py trip`, LEMI, n=1): the seat after such a trip is 0.01 mm and 0.00 degrees from the old one.
   What the player would see: a gun put away while its magazine was in the hand; later the fresh magazine sits askew in it.
   Where: `reload.cpp` frame, the branch for "came back without its magazine" (498-501): the seat is taken from wherever the
   magazine joint stands at that moment, and nothing says it was put back first.
@@ -89,6 +92,7 @@ Paths are under `dev-archive/rebuild2/native/src/`. "The logs" are the three kep
   way in logs them).
 
 - **DC-008 · CERTAIN · small, looks** `[inferred-static 2026-12-23]`
+  **FIXED, seen 2026-12-25**: the M1911's magazine on the carpet shows brass at its lips.
   What the player would see: a magazine dropped with rounds in it lies on the floor as an empty one.
   Where: `reload.cpp` pose, FALLING (746): `floormag::land(..., 0)`; the old magazine dropped out of the palm (789) hands its
   real count over. The rounds themselves are safe. Goes with RE8-225 (the magazine's look follows its rounds).

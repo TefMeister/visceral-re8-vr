@@ -158,7 +158,7 @@ void frame() {
     const bool lg = leftgrip::grip_held();
     const bool press = (lg && !g_lg_was) || (lg && g_in_pouch && !was_in);   // LG already held coming in counts (RE8-144's rule)
     g_lg_was = lg;
-    if (g_st == St::NONE && press && g_in_pouch && leftgrip::docked() == leftgrip::Part::NONE) {
+    if (g_st == St::NONE && press && g_in_pouch && leftgrip::docked() == leftgrip::Part::NONE && !ready::now().screen_open) {
         const int loaded = ammo::loaded(), cap = ammo::capacity(), carried = ammo::carried();
         if (carried == 0) LOGI("%s shells: LG at the pouch: no shells carried", TAG);
         else if (cap > 0 && loaded >= 0 && loaded + g_pending >= cap) LOGI("%s shells: LG at the pouch: the gun is full (%d of %d)", TAG, loaded, cap);

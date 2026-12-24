@@ -47,7 +47,7 @@ const Kind KINDS[] = {
     {"ri3008_Inventory", "M1851 Wolfsbane",            R::ROUND, S::PISTOL, false, false, false, B::CYLINDER},
     {"ri3116_Inventory", "Handcannon PZ",              R::ROUND, S::PISTOL, false, false, false, B::CYLINDER},
     {"ri3022_Inventory", "Knife (melee)",              R::NONE,  S::PISTOL, false, false, false, B::NONE},
-    {"ri3044_Inventory", "Knife (melee, 2)",           R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3044_Inventory", "Throwable (ri3044)",         R::NONE,  S::PISTOL, false, false, false, B::NONE},
 };
 
 const Kind* kind_of(const std::string& raw, std::string& id) {

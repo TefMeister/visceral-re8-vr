@@ -10,6 +10,7 @@
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
+#include "ready.h"
 #include "switches.h"
 
 #include <cmath>
@@ -24,7 +25,13 @@ bool g_read_ok = false;
 float g_read_at = -1000.0f;
 int g_in = -1;                             // the spot the right controller is in, -1 = none
 float g_in_d = -1.0f;                      // its distance from that spot's middle (m)
-constexpr const char* KNIFE = "ri3022"; constexpr const char* KNIFE_2 = "ri3044";   // gun.cpp's table
+// the game's melee weapons by their number, asked of the game (createItemCore -> app.WeaponMeleeCore) [measured 2026-12-25];
+// ri3044 and ri3058, ri3096, ri3118 are app.WeaponThrowableCore: a bomb or a mine
+constexpr const char* MELEE[] = {"ri3022", "ri3034", "ri3112", "ri3123"};
+bool is_melee(const std::string& id) {
+    for (const char* m : MELEE) if (id.rfind(m, 0) == 0) return true;
+    return false;
+}
 bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
 
 // THE QUICK SLOT, as the game names it (b258, 2026-12-17). b254-b257 handed getItemFromQuickSlot a plain number and the
@@ -102,10 +109,10 @@ void draw_from(int s) {
     // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
     // and a melee weapon in this slot count as the same one (Village's slots hold one knife) [measured 2026-12-22]
     // DC-006 (2026-12-24): "a weapon with no gun core" is a pipe bomb or a mine too: it went away and no knife came. Now the
-    // thing in hand must be one of the two knives by its name
+    // thing in hand must be a melee weapon by its number
     const std::string& held = gun::now().id;
     const bool melee_back = !td->is_derived_from("app.WeaponGunCore") && gun::now().transform != nullptr && gun::now().core == nullptr
-                            && (held.rfind(KNIFE, 0) == 0 || held.rfind(KNIFE_2, 0) == 0);
+                            && is_melee(held);
     if (item == gun::now().core || (id != 0 && id == in_hand) || melee_back) {
         // RE8-220 step C: RG in the spot of the gun in hand puts it back there
         char back[128];
@@ -204,7 +211,8 @@ void frame() {
     }
     // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
     const bool rg = bridge::flag(bridge::S_R_GRIP);
-    if (rg && !g_rg_was && g_in >= 0) {
+    // DC-005 (2026-12-25): not in a film and not behind one of the game's screens
+    if (rg && !g_rg_was && g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open) {
         const int s = g_in;
         bridge::pulse(1, 0.6f);   // RE8-221
         LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);

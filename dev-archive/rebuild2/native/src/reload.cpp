@@ -317,7 +317,7 @@ void track_pouch() {
     g_pouch_entered = false;
     g_pouch_d = -1.0f;
     g_pouch_why = puppet::on() ? "the app holds the left hand (HAND ON or a move)" : bridge::flag(bridge::S_LEFT_ASLEEP) ? "the left controller is asleep"
-                : !pouch_room(spot) ? "the headset could not be read" : "";
+                : ready::now().screen_open ? "one of the game's screens is open" : !pouch_room(spot) ? "the headset could not be read" : "";
     if (*g_pouch_why != 0) { g_in_pouch = false; return; }   // a puppet hand is never at the pouch (step 1)
     const float d = dist(left, spot);
     g_pouch_d = d;

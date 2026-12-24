@@ -39,7 +39,7 @@ How each reloads by hand is ours, from what the gun is `[inferred-static]`.
 | `ri3008` | M1851 Wolfsbane | single rounds | at the gun hand | — |
 | `ri3116` | Handcannon PZ | single rounds | at the gun hand | — |
 | `ri3022` | knife (melee) | — | — | — |
-| `ri3044` | knife (melee, second) | — | — | — |
+| `ri3044` | a throwable (`app.WeaponThrowableCore`, asked of the game 2026-12-25; the table called it a second knife) | — | — | — |
 
 Gun parts: not known for Village. The plugin tries `_04` as the magazine and `_01` as the slide (RE2 / RE7 names)
 `[hypothesis]`, and logs every gun's joints the first time it is held (`[visceral-re8] joint <id>[n] <name> ...`).

@@ -38,8 +38,8 @@ def load(path=CMD, dflt=DEFAULT):
     return dict(dflt)
 
 def save(d, path=CMD):
-    tmp = path + ".new"
-    json.dump(d, open(tmp, "w"))
+    tmp = "%s.new%d" % (path, os.getpid())            # each program its own: with one name for all, `set` took the keeper's file and the keeper died (2026-12-25)
+    with open(tmp, "w") as f: json.dump(d, f)
     for _ in range(50):
         try: os.replace(tmp, path); return
         except PermissionError: time.sleep(0.005)
