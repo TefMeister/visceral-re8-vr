@@ -13,7 +13,7 @@
 // seat, so reload.cpp gives fade() how far it has been pulled out (0 at the seat .. 1 once out) and the hold's shift is
 // taken by that much. On its guided way in and in the app's move the magazine is placed by the path, and the hold
 // only says where the HAND is under it, so nothing fades there.
-// Switch "magtune" in off.txt. [compile-verified 2026-12-16; never run]
+// Switch "magtune" in off.txt. [verified-live 2026-12-16, simulator; note 2026-12-16c]
 #pragma once
 #include "base.h"
 #include <string>

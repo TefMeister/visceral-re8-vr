@@ -18,7 +18,7 @@
 // (jointwriter::move_hand_target_now), after leftgrip and reload and before the wall, and the wall pushes on top of it.
 // The app's hand (Enhanced VR Presence, HAND APPROACH) is placed and shifted by puppet.cpp itself from the same keys.
 // No move in tracks.json for a row = nothing is done there: everything as before this file existed.
-// Switch "approach" in off.txt. [compile-verified 2026-12-16; never run]
+// Switch "approach" in off.txt. [verified-live 2026-12-16, simulator; note 2026-12-16c]
 #pragma once
 #include "base.h"
 #include <string>

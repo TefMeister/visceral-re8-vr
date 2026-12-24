@@ -24,6 +24,7 @@ bool g_read_ok = false;
 float g_read_at = -1000.0f;
 int g_in = -1;                             // the spot the right controller is in, -1 = none
 float g_in_d = -1.0f;                      // its distance from that spot's middle (m)
+constexpr const char* KNIFE = "ri3022"; constexpr const char* KNIFE_2 = "ri3044";   // gun.cpp's table
 bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
 
 // THE QUICK SLOT, as the game names it (b258, 2026-12-17). b254-b257 handed getItemFromQuickSlot a plain number and the
@@ -100,7 +101,11 @@ void draw_from(int s) {
     const uint32_t id = item_id(item), in_hand = item_id(gun::now().core);
     // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
     // and a melee weapon in this slot count as the same one (Village's slots hold one knife) [measured 2026-12-22]
-    const bool melee_back = !td->is_derived_from("app.WeaponGunCore") && gun::now().transform != nullptr && gun::now().core == nullptr;
+    // DC-006 (2026-12-24): "a weapon with no gun core" is a pipe bomb or a mine too: it went away and no knife came. Now the
+    // thing in hand must be one of the two knives by its name
+    const std::string& held = gun::now().id;
+    const bool melee_back = !td->is_derived_from("app.WeaponGunCore") && gun::now().transform != nullptr && gun::now().core == nullptr
+                            && (held.rfind(KNIFE, 0) == 0 || held.rfind(KNIFE_2, 0) == 0);
     if (item == gun::now().core || (id != 0 && id == in_hand) || melee_back) {
         // RE8-220 step C: RG in the spot of the gun in hand puts it back there
         char back[128];
