@@ -1,0 +1,193 @@
+"""playround.py -- the checks of the 2026-12-24 night that no other script had, each about a minute, by the robot's own hands:
+    python playround.py holsters          RE8-160: every spot, the gun in hand put away and drawn again (needs the church save's slots:
+                                          right shoulder = LEMI, right hip = M1897, left shoulder = knife, left hip = empty)
+    python playround.py trip              DC-007: the LEMI put in its holster with its magazine in the hand, drawn again, a fresh one in:
+                                          does the magazine sit in the same seat as before (mm and degrees)?
+    python playround.py bhold             RE8-246: B 0.12 s = a tap (the magazine drops), B 0.6 s = the tablets, and then no drop
+    python playround.py size [folder]     RE8-111: the weapon half and one and a half times as big (log line, a picture of each)
+    python playround.py spheres           RE8-219 / RE8-238: a sphere on the body and one in the world: made, found, and the left hand stops there
+Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi) and evp.py run; the app closed.
+Every settings file it changes is put back byte for byte (it says so).
+"""
+import json, math, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evp, maground as M, rackround as R
+
+HOLD_R = [0.08, 1.42, -0.27]
+bad = []
+
+
+def check(ok, say):
+    print("%s  %s" % ("ok  " if ok else "FAIL", say), flush=True)
+    if not ok: bad.append(say)
+    return ok
+
+
+def log_len(): return sum(1 for _ in open(R.LOG, "rb"))
+def log_since(n0, *words):
+    out = []
+    with open(R.LOG, "rb") as f:
+        for i, l in enumerate(f):
+            if i >= n0 and any(w.encode() in l for w in words): out.append(l.decode("utf-8", "replace").split("[visceral-re8] ")[-1].strip())
+    return out
+
+
+def gun(item, wait=5.0):
+    d = evp.load(); M.say(cmd="gun:%d" % item, cmd_seq=int(d.get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
+    R.pup("hold", "village"); time.sleep(wait)
+
+
+def right(room, s=0.5): R.pup("glide", "right", "%.3f,%.3f,%.3f" % tuple(room), str(s)); time.sleep(s + 0.35)
+
+
+def spots():
+    v = [float(x) for x in open(os.path.join(evp.DATA, "holsters.txt")).read().split()[:16]]
+    return [[v[4 * i] / 100, 1.7 + v[4 * i + 1] / 100, -v[4 * i + 2] / 100] for i in range(4)]     # the head stands at 0, 1.7, 0 and looks along -z
+
+
+def grip_at(spot):
+    """RG at that holster, the hand back in front; what is in hand then, and the mod's own words"""
+    n0 = log_len(); right(spot); R.pup("tap", "rg", "0.15"); time.sleep(0.6); right(HOLD_R); time.sleep(1.4)
+    return evp.fresh_state(), log_since(n0, "holsters: RG", "gunpick:")
+
+
+def rel(s):
+    """the magazine in the gun's own space: metres and a quaternion"""
+    g, m = s["gun_w"], s["mag_w"]; gi = [-g[3], -g[4], -g[5], g[6]]
+    p = R.qrot(gi, [m[k] - g[k] for k in range(3)]); a, b = gi, m[3:7]
+    q = [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+         a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]
+    return p, q
+
+
+def apart(x, y):
+    dot = min(1.0, abs(sum(i * j for i, j in zip(x[1], y[1]))))
+    return evp.dist(x[0], y[0]) * 1000, math.degrees(2 * math.acos(dot))
+
+
+def dock_mag(m):
+    """the left hand to the seated magazine from below, LG once it is in the zone; True when it holds it"""
+    z, _ = R.zone_room(m, "mag"); hand = list(z); hand[1] -= 0.10; R.glide(hand, 0.8)
+    for _ in range(12):
+        s = evp.fresh_state(0.4); z = next(z for z in s["zones"] if z["id"] == "mag")
+        if evp.dist(s["lhand_w"][:3], z["w"]) < z["r"] * 0.7: break
+        hr, zr = evp.to_room(m, s["lhand_w"][:3]), evp.to_room(m, z["w"]); hand = [hand[k] + 0.8 * (zr[k] - hr[k]) for k in range(3)]; R.glide(hand, 0.3)
+    R.pup("set", "lg=1"); time.sleep(0.8)
+    return bool(evp.fresh_state().get("dock")), hand
+
+
+def into_well(m):
+    well, _ = R.zone_room(m, "well"); hand = list(well); R.glide(hand, 0.8)
+    for _ in range(12):
+        s = evp.fresh_state(0.4)
+        if s.get("mag") != 2: break
+        z = next(z for z in s["zones"] if z["id"] == "well")
+        mr, wr = evp.to_room(m, s["mag_w"][:3]), evp.to_room(m, z["w"]); hand = [hand[k] + 1.6 * (wr[k] - mr[k]) for k in range(3)]; R.glide(hand, 0.35)
+    time.sleep(1.2)
+
+
+def holsters():
+    rs, rh, lh, ls = spots(); gun(97158149)
+    s = evp.fresh_state(); check(s.get("gun") == 3046, "start: the LEMI in hand (%s)" % s.get("gunname"))
+    steps = [(rs, "right shoulder", "", "the LEMI put away"), (rs, "right shoulder", "LEMI", "the LEMI drawn"), (rh, "right hip", "M1897", "the shotgun drawn with the LEMI in hand"),
+             (rh, "right hip", "", "the shotgun put away"), (rh, "right hip", "M1897", "the shotgun drawn"), (lh, "left hip", "M1897", "an empty spot changes nothing"),
+             (ls, "left shoulder", None, "the knife's spot"), (ls, "left shoulder", None, "the knife's spot again"), (rs, "right shoulder", "LEMI", "the LEMI drawn last")]
+    for spot, name, want, say in steps:
+        s, words = grip_at(spot); have = s.get("gunname") if s.get("gun", 0) > 0 else ""
+        text = "%s, RG at the %s: in hand '%s' | %s" % (say, name, have, " / ".join(w[:150] for w in words if "asked of" not in w)[:330])
+        if want is None: print("      " + text)
+        else: check((want == "" and not have) or (want != "" and want.lower() in (have or "").lower()), text)
+
+
+def trip():
+    gun(97158149); m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5); rs = spots()[0]
+    s = evp.fresh_state(); check(s.get("mag") == 0, "start: the magazine is in (%s)" % s.get("mag")); before = rel(s)
+    ok, hand = dock_mag(m); check(ok, "the left hand holds the seated magazine")
+    R.pup("tap", "b", "0.12"); time.sleep(0.7)
+    for _ in range(5): hand[1] -= 0.06; R.glide(hand, 0.2)
+    check(evp.fresh_state().get("mag") == 2, "B, pulled down: the magazine is in the hand (%s)" % evp.fresh_state().get("mag"))
+    s, _ = grip_at(rs); check(s.get("gun", 0) <= 0, "the LEMI in its holster with the magazine in the hand"); R.pup("set", "lg=0"); time.sleep(0.8)
+    s, _ = grip_at(rs); check(s.get("gun") == 3046, "the LEMI drawn again, magazine state %s" % s.get("mag"))
+    m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.2)
+    n0 = log_len(); R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(0.9); into_well(m); R.pup("set", "lg=0"); time.sleep(0.8); R.pup("hold", "village"); time.sleep(1.2)
+    s = evp.fresh_state(); mm, deg = apart(before, rel(s))
+    check(s.get("mag") == 0, "a fresh magazine is in (%s)" % s.get("mag")); check(mm < 1.0 and deg < 1.0, "its seat: %.2f mm and %.2f degrees from the old one" % (mm, deg))
+    for l in log_since(n0, "reload:", "rack:")[-4:]: print("      log: " + l[:190])
+
+
+def bhold():
+    gun(97158149); s0 = evp.fresh_state(); check(s0.get("mag") == 0, "start: the LEMI's magazine is in")
+    R.pup("set", "b=1"); time.sleep(0.7); s = evp.fresh_state(0.3); t = s["tablets"]; b = s["bbutton"]
+    check(t["open"] and t["placed"] > 0, "B held: the tablets are open (%d pieces placed)" % t["placed"]); check(b["held"], "B counts as held (%.2f s)" % b["held_s"])
+    if len(sys.argv) > 2:
+        import gameshot; os.makedirs(sys.argv[2], exist_ok=True); gameshot.grab()[0].save(os.path.join(sys.argv[2], "tablets.png"))
+    R.pup("set", "b=0"); time.sleep(0.8); s = evp.fresh_state()
+    check(not s["tablets"]["open"], "let go: they are gone"); check(s.get("mag") == 0 and s["bbutton"]["taps"] == b["taps"], "and no magazine dropped (state %s)" % s.get("mag"))
+    R.pup("tap", "b", "0.12"); time.sleep(2.2); s = evp.fresh_state()
+    check(s["bbutton"]["taps"] == b["taps"] + 1, "a short B is a tap"); check(s.get("mag") in (1, 3, 4), "and the magazine dropped (state %s)" % s.get("mag"))
+    R.pup("set", "b=1"); time.sleep(0.7); s = evp.fresh_state(0.3); check(s["tablets"]["open"], "B held with the magazine out: the tablets open too"); R.pup("set", "b=0"); time.sleep(0.8)
+    m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.0); R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(0.9); into_well(m); R.pup("set", "lg=0"); R.pup("hold", "village"); time.sleep(1.0)
+    check(evp.fresh_state().get("mag") == 0, "the magazine back in for the next test")
+
+
+class Files:
+    """settings files changed for a test and put back byte for byte"""
+    def __init__(self, *names): self.old = {os.path.join(evp.DATA, n): open(os.path.join(evp.DATA, n), "rb").read() for n in names}
+    def __enter__(self): return self
+    def write(self, name, obj):
+        p = os.path.join(evp.DATA, name)
+        with open(p, "w", encoding="utf-8") as f: json.dump(obj, f)
+        t = os.path.getmtime(p) + 1; os.utime(p, (t, t))
+    def json(self, name): return json.loads(self.old[os.path.join(evp.DATA, name)].decode("utf-8-sig"))
+    def __exit__(self, *a):
+        for p, b in self.old.items(): open(p, "wb").write(b)
+        time.sleep(1.2); print("files back:", all(open(p, "rb").read() == b for p, b in self.old.items()))
+
+
+def size():
+    import gameshot
+    folder = sys.argv[2] if len(sys.argv) > 2 else None
+    if folder: os.makedirs(folder, exist_ok=True)
+    gun(97158149)
+    with Files("zones.json") as f:
+        for pc in (0, 50, -50):
+            z = f.json("zones.json"); z.setdefault("3046", {}).setdefault("aim", {})["size"] = pc
+            n0 = log_len(); f.write("zones.json", z); time.sleep(2.5); words = log_since(n0, "size ")
+            if pc: check(any("size %+d%%" % pc in w and "COULD NOT" not in w for w in words), "size %+d %%: %s" % (pc, (words or ["no log line"])[-1][:120]))
+            s = evp.fresh_state(); zz = {z["id"]: evp.dist(z["w"], s["gun_w"][:3]) * 100 for z in s["zones"]}
+            print("      the zones from the gun's middle, cm:", {k: round(v, 1) for k, v in zz.items()})
+            if folder: gameshot.grab()[0].save(os.path.join(folder, "size%+d.png" % pc))
+        n0 = log_len(); z["3046"]["aim"]["size"] = 0; f.write("zones.json", z); time.sleep(2.0)
+        check(any("size +0%" in w for w in log_since(n0, "size ")), "back to its own size")
+
+
+def spheres():
+    gun(97158149); R.pup("set", "lg=0")
+    with Files("solids.json") as f:
+        at = [-0.30, 1.25, -0.40]; R.glide(at, 0.6); time.sleep(0.6); free = evp.fresh_state()["lhand_w"][:3]
+        R.glide([-0.55, 1.05, -0.20], 0.6)
+        f.write("solids.json", {"sel": 0, "node": -1, "show": True, "spheres": [
+            {"name": "test world", "on": "world", "x": 0, "y": 0, "z": 0, "wx": free[0], "wy": free[1], "wz": free[2], "r": 0.06, "len": 0, "yaw": 0, "pitch": 0, "nodes": []},
+            {"name": "test chest", "on": "Spine_2", "x": 0, "y": 0, "z": 0, "r": 0.13, "len": 0, "yaw": 0, "pitch": 0, "nodes": []}]})
+        time.sleep(1.5); s = evp.fresh_state()["solids"]
+        check(s["n"] == 2 and s["world_near"] == 1, "both spheres are read (%s)" % {k: s[k] for k in ("n", "shapes", "world_near", "sel_ok")})
+        check(s["sel_ok"] and evp.dist(s["sel_at"], free) < 0.01, "the world sphere stands where it was made (%.1f mm off)" % (evp.dist(s["sel_at"], free) * 1000))
+        R.glide(at, 1.0); time.sleep(0.8); s = evp.fresh_state(); off = evp.dist(s["lhand_w"][:3], free) * 100
+        check(max(s["solids"]["push_mm"]) > 5, "the left hand is pushed out of it: %s mm, the drawn hand now %.1f cm from where it stood free" % (s["solids"]["push_mm"], off))
+        d = f.json("solids.json"); R.glide([-0.55, 1.05, -0.20], 0.6)
+        f.write("solids.json", {"sel": 0, "node": -1, "show": True, "spheres": [{"name": "test chest", "on": "Spine_2", "x": 0, "y": 0, "z": 0, "r": 0.13, "len": 0, "yaw": 0, "pitch": 0, "nodes": []}]})
+        time.sleep(1.5); s = evp.fresh_state(); so = s["solids"]; up = so["sel_at"][1] - s["body_w"][1]
+        check(so["sel_ok"] and 0.8 < up < 1.6, "the chest sphere hangs on the body, %.2f m above the feet" % up)
+        m = R.hand_map(); chest = evp.to_room(m, so["sel_at"]); R.glide([chest[0] - 0.05, chest[1], chest[2] - 0.08], 1.0); time.sleep(0.8); s = evp.fresh_state()
+        check(max(s["solids"]["push_mm"]) > 5, "the left hand stops at the chest: pushed %s mm" % s["solids"]["push_mm"])
+    R.pup("hold", "village")
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres}.get(what)
+    if todo is None: print(__doc__); sys.exit()
+    kept = M.keep_learned()
+    try: todo()
+    finally: R.pup("set", "lg=0", "rg=0", "b=0"); M.put_learned_back(kept)
+    print("PASS" if not bad else "FAIL: %d of the checks" % len(bad))

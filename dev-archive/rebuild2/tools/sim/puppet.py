@@ -104,6 +104,7 @@ def follow(hand, head):
     x, y, z = hand[0], hand[1] - 1.7, hand[2]
     return [hx + c * x + s * z, hy + y, hz - s * x + c * z, hand[3] + hyaw, hand[4]]
 
+STUCK_S = 30        # the keeper gives up only after the bench's file could not be written for this long
 def write(d, w):
     inp = I.Input().mode(poses="set", buttons="set")
     r, l = d["right"], d["left"]
@@ -120,13 +121,20 @@ if __name__ == "__main__":
     act = sys.argv[1] if len(sys.argv) > 1 else "show"
     if act == "run":
         d = load(); d["stop"] = 0; save(d)
-        t0 = time.time(); stamp = 0
+        t0 = time.time(); stamp = 0; stuck = 0.0
         while True:
             try: m = os.path.getmtime(CMD)
             except OSError: m = 0
             if m != stamp: stamp = m; d = load()
             if d.get("stop"): break
-            write(d, float(d.get("wobble", 0.002)) * math.sin((time.time() - t0) * 40.0))   # "wobble": metres; 0 = still (Tefa 2026-12-06: "i need them to be still")
+            # RE8-255 / F-584 (2026-12-24): a game closing can hold the bench's file open for a moment; until then one such
+            # moment ended the keeper and the hands stood where they were. Now it goes on trying, and says so.
+            try:
+                write(d, float(d.get("wobble", 0.002)) * math.sin((time.time() - t0) * 40.0))   # "wobble": metres; 0 = still (Tefa 2026-12-06: "i need them to be still")
+                if stuck: print("puppet: the bench's file is free again after %.1f s" % (time.time() - stuck), flush=True); stuck = 0.0
+            except OSError as e:
+                if not stuck: stuck = time.time(); print("puppet: %s: trying on for %d s" % (e, STUCK_S), flush=True)
+                if time.time() - stuck > STUCK_S: print("puppet: gave up", flush=True); raise
             time.sleep(0.01)
         inp = I.Input().mode(poses="pass", buttons="pass"); I.write(inp)
         print("puppet stopped")
