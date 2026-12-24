@@ -7,6 +7,7 @@ frames, dark brown ink), on a sand sheet, no red wall. A weapon picture = dark i
 import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 import numpy as np
+from scipy import ndimage
 
 CARD, LIT, INK, FAINT, GOLD, SHEET = (0xC6, 0xB6, 0x98), (0xF0, 0xE6, 0xCC), (0x30, 0x20, 0x14), (0x68, 0x54, 0x3C), (0xB0, 0x8C, 0x48), (0xE2, 0xD6, 0xB8)
 W, H, CW, CH, GAP = 1180, 1560, 500, 660, 40
@@ -35,7 +36,9 @@ def frame(d, box, colour, k=1):
 
 def art(path, box):
     im = Image.open(path).convert("L"); ink = ImageChops.invert(im); ink = ink.point(lambda v: 0 if v < 26 else min(255, int((v - 26) * 1.25)))
-    b = ink.getbbox(); ink = ink.crop(b)
+    near = np.asarray(ink.point(lambda v: 255 if v > 30 else 0).filter(ImageFilter.MaxFilter(15))) > 0      # the maker's loose specks: islands far smaller than the weapon
+    lab, k = ndimage.label(near); area = ndimage.sum(near, lab, range(1, k + 1)); big = np.isin(lab, 1 + np.flatnonzero(area > 0.05 * area.max()))
+    ink = Image.fromarray(np.where(big, np.asarray(ink), 0).astype(np.uint8)); ink = ink.crop(ink.getbbox())
     if ink.width > ink.height * 2.4 and box[1] > box[0]: ink = ink.rotate(90, expand=True)       # long guns stand upright, muzzle up
     k = min(box[0] / ink.width, box[1] / ink.height); return ink.resize((max(1, int(ink.width * k)), max(1, int(ink.height * k))), Image.LANCZOS)
 
