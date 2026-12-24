@@ -77,3 +77,12 @@ The new checks of `playround.py`, 2026-12-25, same build and run:
   The game reads its pause from the last-input device. With an Xbox pad connected (Virtual Desktop's own appears while the headset is
   connected) those are two devices. With the bit copied across the pause menu opened 2 of 2. Not known: whether Tefa ever lost it in play.
 - The bench: `evp.py` lost its keeper because `set` and the keeper wrote through the same temporary file; each has its own now.
+
+## 5. The same build after the fixes (`0c57964e251e`), 2026-12-25 00:20 on
+
+- **Saved with a rack due, then loaded (RE8-223).** M1911 with a fresh magazine in and 7 rounds waiting for the rack; all pistol rounds
+  together 34. Saved at the church typewriter into the empty second row (`saveround.py save`), loaded from the pause menu
+  (`restart_save.py`): 34 again. The M1911 comes back empty with no rack due, its 7 rounds are in the carried ammo (log: "a new player (a
+  load): the due racks and pumps of the old one are let go"). Nothing lost, nothing doubled `[verified-live 2026-12-25, simulator, n=1]`.
+- `playround.py menus` and `bomb` PASS: section 4's first three rows, each failing on the build before.
+- `reloadsuite.sh <out> short` (new: one gun of each kind, the holsters, B): the results are in the table below.

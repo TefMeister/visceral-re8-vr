@@ -10,7 +10,7 @@
 //     frame's z), "rgb": [r,g,b] (optional), "nodes": [ { "x","y","z" (from its middle, the frame's axes), "r" } ] } ] }
 // A world shape counts and is drawn only within NEAR_M of the player. Drawn WITH depth (what stands out of cloth shows).
 // Each hand is one ball here (HAND_R_M round the palm's middle): wall.cpp adds push_out() to its own push, hand wall on or
-// off, so a hand rests on a shape instead of passing through. Switch "solids" in off.txt. [compile-verified 2026-12-22]
+// off, so a hand rests on a shape instead of passing through. Switch "solids" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "fingermath.h"
 #include <string>

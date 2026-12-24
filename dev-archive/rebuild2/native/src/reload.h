@@ -32,7 +32,7 @@
 // joint writer; every change to the rounds goes through the request gate; the second magazine is the pool's; the
 // hook on the game's reload request reads one flag (rule 8); switch "reload" in off.txt. reload.txt in the data
 // folder (read again every 2 s): well cm, pull-out cm, then the pouch: right cm, up cm, forward cm, size cm.
-// [compile-verified 2026-12-02; never run]
+// [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 

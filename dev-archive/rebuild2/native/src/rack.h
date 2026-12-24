@@ -22,7 +22,7 @@
 // game's record (shells.cpp counts them), so nothing is kept back here and a save loses nothing.
 // The F2 (bolt action) follows the pump's rule with its bolt: worked after every shot (2026-12-22).
 // The bolt's lift: partmove.cpp; the right hand on a bolt: boltright.cpp; the spent case: eject.cpp. A bolt that is due is kept shut (partmove::keep_shut).
-// Switch "rack" in off.txt. [compile-verified 2026-12-22]
+// Switch "rack" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 

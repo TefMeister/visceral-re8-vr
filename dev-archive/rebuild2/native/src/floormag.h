@@ -12,7 +12,7 @@
 //     copy the hand uses for the spare is free at once. One lying magazine per gun: the next one dropped takes its place.
 //   - gone with the scene (a load, a death): the pool lets its copies go and this file forgets what lay there.
 // NOT HERE: a bounce or a tumble, a throw's own speed (the hand's swing), the landing sound (the old build never found
-// one: its land_sound was empty). Switch "floormag" in off.txt. [compile-verified 2026-12-22]
+// one: its land_sound was empty). Switch "floormag" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 

@@ -23,7 +23,7 @@
 //   - visceral_re8_mag2.lua: the second magazine is a copy of the gun's own mesh with only its magazine part shown,
 //     its Body joint 100 m under the floor and its Magazine joint written where the magazine is; the gun's own
 //     plain drawing settings are copied onto it once (without them the hand showed through it, 2026-11-14).
-// [compile-verified 2026-12-02; never run: every step logs once, so the first run says how far each object got]
+// [verified-live 2026-12-25, simulator, robot; note 2026-12-24c; every step logs once]
 #pragma once
 #include "base.h"
 

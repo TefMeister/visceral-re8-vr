@@ -18,7 +18,7 @@
 //     backturn <x> <y> <z>    the backdrop model's own turn
 //     gap <cm>                between the tablets' middles, across and up
 //     show 1                  the tablets stand in front of the hand all the time (a test look, no B needed)
-// Switch "tablets" in off.txt. [compile-verified 2026-12-22]
+// Switch "tablets" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include <string>
 

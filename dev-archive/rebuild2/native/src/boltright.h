@@ -22,7 +22,7 @@
 // bolt's joint by partmove.cpp. The gun's own place on its parent is read at the take and put back at the end.
 // Tuning without a rebuild: boltright.txt in the mod's data folder, five numbers: the hand's nudge on the bolt in the
 // gun's axes x y z (cm), the palm (1) or the wrist (0) on the bolt, the hand turns with the bolt's lift 1 / 0.
-// Switch "boltright" in off.txt. [compile-verified 2026-12-22]
+// Switch "boltright" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 

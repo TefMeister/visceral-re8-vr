@@ -11,7 +11,7 @@
 //     mesh <path of a .mesh>          the tablet's model          mat <path of an .mdf2>  (or none: the model's bare look)
 //     backmesh <path> / backmat <path>    the backdrop's (falls back to the tablet's)
 // A changed path lets the old pieces go (hidden, left to the scene) and makes new ones: a test-run convenience.
-// Switch "tablets" in off.txt. [compile-verified 2026-12-22]
+// Switch "tablets" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 
