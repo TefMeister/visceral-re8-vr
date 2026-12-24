@@ -16,6 +16,11 @@ namespace {
 // reload(int); getBulletItemID() and getBulletItemID(int): the bare name found the wrong one in b178, 2026-10-18)
 API::Method* overload(MO* o, const char* name, uint32_t params) {
     if (!is_managed(o)) return nullptr;
+    if (std::strchr(name, '(') != nullptr) {   // a full signature (gunpick.cpp's rule)
+        for (auto* td = o->get_type_definition(); td != nullptr; td = td->get_parent_type())
+            if (API::Method* m = td->find_method(name); m != nullptr && m->get_num_params() == params) return m;
+        return nullptr;
+    }
     for (auto* td = o->get_type_definition(); td != nullptr; td = td->get_parent_type())
         for (API::Method* m : td->get_methods())
             if (m != nullptr && m->get_num_params() == params && std::strcmp(m->get_name(), name) == 0) return m;
@@ -66,8 +71,9 @@ int capacity() {
     return n;
 }
 
-int carried() {
-    const uint32_t id = bullet_item();
+uint32_t bullet() { return bullet_item(); }
+int carried() { return carried_of(bullet_item()); }
+int carried_of(uint32_t id) {
     MO* inv = inventory();
     int n = -1;
     if (id == 0 || inv == nullptr || !call(inv, "getTotalStackSize", {(void*)(uintptr_t)id, nullptr, nullptr}, &n, sizeof n)) return -1;
@@ -97,6 +103,33 @@ int load_from_carried(int n) {
     const int after = loaded();
     LOGI("%s ammo: the game's reload(%d): loaded %d -> %d, carried now %d", TAG, n, before, after, carried());
     return after - before;
+}
+
+Added add_rounds(uint32_t id, int n, int* made_says) {
+    MO* im = API::get()->get_managed_singleton("app.InventoryManager");
+    MO* inv = inventory();
+    MO* made = nullptr;
+    if (inv == nullptr || !call(im, "createItemCore(System.UInt32, System.Int32, System.UInt32, System.Int32)",
+                                {(void*)(uintptr_t)id, (void*)(intptr_t)n, nullptr, nullptr}, &made, sizeof made) || !is_managed(made)) return Added::NOT_MADE;
+    MO* w = dyn_ptr(made, "get_work");
+    if (!is_managed(w)) return Added::NOT_MADE;
+    int in_it = -1;
+    call(w, "get_stackSize", {}, &in_it, sizeof in_it);
+    if (in_it > 0 && in_it < n) call(w, "set_stackSize", {(void*)(intptr_t)n});
+    if (made_says != nullptr) *made_says = in_it;
+    return call(inv, "addItem(app.ItemCore.InstanceWork, System.Boolean, System.Boolean, System.Boolean)", {w, nullptr, nullptr, nullptr}) ? Added::OK : Added::REFUSED;
+}
+
+int give_to_carried(uint32_t id, int n) {
+    if (n <= 0 || id == 0) return 0;
+    const int before = carried_of(id);
+    if (before < 0) return 0;
+    const Added how = add_rounds(id, n);
+    const int after = carried_of(id);
+    const int went = after > before ? std::min(n, after - before) : 0;
+    LOGI("%s ammo: %d round(s) of kind %u back onto the carried ammo: %d -> %d%s", TAG, n, id, before, after,
+         went == n ? "" : how == Added::NOT_MADE ? " (the item could NOT BE MADE)" : how == Added::REFUSED ? " (the case REFUSED it)" : " (NOT ALL COUNTED)");
+    return went;
 }
 
 void tell_display() {

@@ -5,15 +5,17 @@
 // b178 (rack.cpp) learned the hard part (b096, 2026-11-09: "the slide closes as soon as the mag is in"): the game holds
 // an EMPTY gun's slide back by itself and lets it go the moment the gun counts as loaded. So this file never fights
 // the slide. It keeps the gun EMPTY for the game:
-//   1. reload.cpp seats a magazine into a gun whose chamber was empty: the rounds it just put in are TAKEN BACK and
-//      kept here for that gun (hold_back(), inside the reload's own gate request). The game still sees an empty gun:
-//      the slide stays back, the trigger clicks dry, the counter says 0.
+//   1. reload.cpp seats a magazine into a gun whose chamber was empty: NOTHING goes into the gun. How many rounds its
+//      magazine gets is remembered here as a NUMBER (owe(), inside the reload's own gate request) and the rounds
+//      themselves wait in the carried ammo (shape B, Tefa's yes of 2026-12-22), so a save made now keeps them. The game
+//      still sees an empty gun: the slide stays back, the trigger clicks dry, the counter says 0.
 //   2. The player works the part (partmove.cpp: the hand docked on it with LT, or the app's slider): pulled to FULL or
 //      past it (a slide the game holds back is there already when it is taken), then let go.
-//   3. The kept rounds go into the gun through the request gate; the game lets its slide run home by itself.
-// A magazine pulled out again before the rack takes the kept rounds with it (take_back()). What is kept is per gun,
-// so a rack still due survives putting the gun away (b178's Kept, Tefa 2026-10-24).
-// KNOWN GAP: the kept rounds are not in the game's record while a rack is due; a save made in that moment loses them.
+//   3. That many rounds go from the carried ammo into the gun through the request gate (the game's own reload(n)); the game
+//      lets its slide run home by itself.
+// A magazine pulled out again before the rack takes its rounds with it (take_back()). The number is per gun, so a rack
+// still due survives putting the gun away (b178's Kept, Tefa 2026-10-24); another gun of the same ammo can use the
+// waiting rounds meanwhile, and the rack then gives what is left. Rounds the case would not take are held here (g_kept).
 // STEP 2 (2026-12-22), PUMP GUNS: after every shot that leaves a shell in the gun, and after the first shell into an
 // empty gun, the pump is due: the right trigger is not handed to the game (bridge slot S_BLOCK_FIRE, read by
 // re8_vr.lua) until the pump is pulled to FULL and pushed back under PUMP_HOME (or let go). The shells stay in the
@@ -33,11 +35,13 @@ constexpr float PUMP_HOME = 0.30f; // a pump must come forward again under this 
 constexpr float HOME = 0.60f;      // ... and let go, or back under this while still held, finishes it
 
 void frame();                      // UpdateBehavior pre, after reload::frame(): the pull watched, the kept rounds given
-// ONLY inside a request-gate ask: the gun in hand was empty and has just been given rounds: take them back and keep
-// them until it is racked. false = this gun needs no rack (or the part is switched off): nothing done.
-bool hold_back();
-// the magazine leaves the gun in hand: the rounds kept for a rack go with it (0 = none were kept)
-int take_back();
+bool wanted();                     // the gun in hand needs a rack when it gets a magazine while empty
+// ONLY inside a request-gate ask, the gun in hand EMPTY: its seated magazine has `own` rounds of its own (they go onto the
+// carried ammo) and gets `top_up` more from the carried ammo at the rack. Nothing goes into the gun now.
+void owe(int own, int top_up);
+// the magazine leaves the gun in hand before the rack: returns the rounds held here for it (0 = none), and in
+// *from_carried how many go with it out of the carried ammo (the caller takes them, inside its own gate request)
+int take_back(int* from_carried);
 // our own write of the round count (a magazine leaving with its rounds), said from inside the same request-gate ask:
 // the pump / bolt watch must not take it for a shot (2026-12-23: B on the F2 with 2 rounds left "a shot: its bolt is due")
 void ours(int change);

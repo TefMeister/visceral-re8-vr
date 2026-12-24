@@ -11,6 +11,8 @@
 // request-gate ask (gate.h, rule 5); the readers may be called anywhere on the main thread.
 #pragma once
 
+#include <cstdint>
+
 namespace vr8::ammo {
 
 int loaded();               // rounds in the gun in hand; -1 = not known
@@ -19,6 +21,13 @@ int carried();              // rounds of its kind carried; -1 = not known
 bool set_loaded(int rounds);
 int fill_from_carried();    // the game's own reload(): returns how many rounds went in
 int load_from_carried(int n);   // 2026-12-19 (RE8-207): the game's reload(int): n rounds from the carried ones (a shell by hand: 1)
+uint32_t bullet();              // 2026-12-24: the item number of the rounds the gun in hand takes; 0 = none, or not known
+int carried_of(uint32_t id);    // rounds of that kind carried; -1 = not known
+// 2026-12-24 (shape B, RE8-223): an item of `n` rounds of kind `id` made the game's own way and put into the case
+enum class Added { OK, NOT_MADE, REFUSED };
+Added add_rounds(uint32_t id, int n, int* made_says = nullptr);
+// n rounds of kind `id` ONTO the carried ammo: how many the carried count REALLY went up by (the caller keeps the rest)
+int give_to_carried(uint32_t id, int n);
 void tell_display();        // the ammo counter is brought up to date
 
 } // namespace vr8::ammo

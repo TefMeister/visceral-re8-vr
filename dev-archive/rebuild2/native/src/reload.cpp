@@ -45,7 +45,11 @@ bool g_auto = false;             // the magazine going in is carried by the hand
 float g_dwell_until = -1.0f;
 int g_mag_rounds = 0;            // the rounds in the magazine that is out (when it is the gun's own)
 int g_extra_rounds = 0;          // the old magazine's in the palm
-int g_kept = 0;                  // rounds of dropped magazines, counted into the next fresh one
+// rounds of a magazine that is gone (dropped, let go, its gun put away) go back onto the carried ammo OF THEIR KIND (bank());
+// only what the case would not take waits here, per kind, for the next fresh magazine of that kind (2026-12-24; before, one
+// number for all guns: pistol rounds became shotgun shells, RE8-251)
+std::map<uint32_t, int> g_kept;
+uint32_t g_bullet = 0;           // the kind the gun in hand takes (new_gun() banks the gun that left by its own)
 Pose g_fall_from, g_insert_from; // FALLING: world; INSERT: in the gun's space
 Vec3 g_fall_v{};
 // THE PULL IS MEASURED FROM WHERE THE CONTROLLER WAS AT B (Tefa's rack rule of 2026-12-01, the same reason: "with LG
@@ -221,12 +225,25 @@ void save_hold(const std::string& gun, const Pose& h) {
 }
 
 // ---- the rounds (the writes go through the gate) ---------------------------------------------------------------
+int kept() { auto it = g_kept.find(g_bullet); return it != g_kept.end() ? it->second : 0; }
+void bank(int n) {
+    if (n <= 0) return;
+    const uint32_t id = g_bullet;
+    gate::ask(gate::Kind::Reload, [id, n]() {
+        if (const int went = ammo::give_to_carried(id, n); went < n) g_kept[id] += n - went;
+        ammo::tell_display();
+    });
+}
 void take_rounds_out() {
     const int loaded = std::max(0, ammo::loaded());
     const int chamber = loaded > 0 ? 1 : 0;          // a round stays in the chamber (b178 CHAMBER_ROUND)
-    g_mag_rounds = loaded - chamber + rack::take_back();   // rounds kept for a rack still due leave with their magazine
-    gate::ask(gate::Kind::Reload, [chamber]() {
+    int from_carried = 0;
+    const int held = rack::take_back(&from_carried);   // a rack still due: its rounds leave with their magazine
+    g_mag_rounds = loaded - chamber + held + from_carried;
+    gate::ask(gate::Kind::Reload, [chamber, from_carried]() {
         const int was = ammo::loaded();
+        // out of the carried ammo into the (empty) gun and out again below, in one request: the game never sees it loaded
+        if (from_carried > 0 && ammo::load_from_carried(from_carried) != from_carried) LOGW("%s reload: the magazine was counted with %d round(s) of the carried ammo, but they were not all there", TAG, from_carried);
         ammo::set_loaded(chamber);
         if (was >= 0) rack::ours(ammo::loaded() - was);   // 2026-12-23: not a shot
         ammo::tell_display();
@@ -235,20 +252,31 @@ void take_rounds_out() {
 }
 void seat_rounds(bool fresh, int own_rounds) {
     int give = own_rounds;
-    if (fresh) { give = g_kept; g_kept = 0; }
-    gate::ask(gate::Kind::Reload, [fresh, give]() {
+    if (fresh) { give = kept(); g_kept.erase(g_bullet); }
+    const uint32_t id = g_bullet;
+    gate::ask(gate::Kind::Reload, [fresh, give, id]() {
         const int chamber = std::max(0, ammo::loaded());
         const int cap = ammo::capacity();
         int in = give;
-        if (cap > 0 && chamber + in > cap) { g_kept += chamber + in - cap; in = cap - chamber; }
+        if (cap > 0 && chamber + in > cap) {
+            const int over = chamber + in - cap;
+            in = cap - chamber;
+            if (const int went = ammo::give_to_carried(id, over); went < over) g_kept[id] += over - went;
+        }
+        if (chamber == 0 && rack::wanted()) {   // RE8-223, shape B: nothing goes into the gun until the part is worked
+            const int top_up = fresh ? std::clamp(cap - std::max(0, in), 0, std::max(0, ammo::carried())) : 0;
+            rack::owe(std::max(0, in), top_up);
+            bridge::pulse(1, 0.7f);
+            LOGI("%s reload: a %s magazine is in an EMPTY gun: %d round(s) wait for the rack (%d of its own or kept, %d from the carried, capacity %d)", TAG,
+                 fresh ? "fresh" : "kept", std::max(0, in) + top_up, std::max(0, in), top_up, cap);
+            return;
+        }
         ammo::set_loaded(chamber + std::max(0, in));
         const int took = fresh ? ammo::fill_from_carried() : 0;
         ammo::tell_display();
         bridge::pulse(1, 0.7f);   // RE8-221: the gun hand feels the magazine seat
-        LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)%s", TAG,
-             fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap,
-             chamber == 0 ? "; the gun was EMPTY: a rack is due (rack.cpp)" : "");
-        if (chamber == 0) rack::hold_back();   // RE8-223: kept back until the part is worked
+        LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)", TAG,
+             fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap);
     });
 }
 
@@ -302,8 +330,8 @@ void drop_extra(const Pose& hand, bool have_hand) {
     if (g_extra == Extra::NONE) return;
     if (g_extra == Extra::SPARE) say("the spare is let go: back in the pouch");
     else {
-        g_kept += g_extra_rounds;
-        say("the old magazine is let go: it falls (its %.0f round(s) are kept for the next fresh one, %.0f kept now)", (float)g_extra_rounds, (float)g_kept);
+        bank(g_extra_rounds);
+        say("the old magazine is let go: it falls (its %.0f round(s) go back to the carried ammo)", (float)g_extra_rounds);
         if (have_hand) { g_extra_fall = mul(hand, hold()); g_extra_fall_t0 = now_s(); g_extra_fall_rounds = g_extra_rounds; }
     }
     g_extra = Extra::NONE;
@@ -312,9 +340,13 @@ void drop_extra(const Pose& hand, bool have_hand) {
 
 void new_gun() {
     const auto& g = gun::now();
-    // the gun that left: a magazine not in it is remembered as out; one in the hand counts as dropped
+    // the gun that left: a magazine not in it is remembered as out; the rounds of one that was out, wherever it was (in the
+    // hand, on its way back in, the old one in the palm after a swap), go back to the carried ammo (RE8-252: some were lost)
+    if (g_mag_rounds + g_extra_rounds > 0) {
+        if (g_lines++ < MAX_LINES) LOGI("%s reload: the %s left the hand in the middle of a reload: %d round(s) go back to the carried ammo", TAG, g_gun_id.c_str(), g_mag_rounds + g_extra_rounds);
+        bank(g_mag_rounds + g_extra_rounds);
+    }
     if (!g_gun_id.empty() && g_st != St::SEATED) {
-        if (g_st == St::PULLED || g_st == St::IN_HAND || g_st == St::FALLING) { if (g_same) g_kept += g_mag_rounds; }
         if (g_st != St::INSERT) g_left_out[g_gun_id] = 1;
         if (g_lines++ < MAX_LINES) LOGI("%s reload: the %s left the hand with its magazine %s", TAG, g_gun_id.c_str(), st_name(g_st));
     }
@@ -328,7 +360,8 @@ void new_gun() {
     g_restore = 0;
     g_auto = false;
     g_dwell_until = -1.0f;
-    g_mag_rounds = 0;
+    g_mag_rounds = g_extra_rounds = 0;
+    g_bullet = ammo::bullet();
     read_holds();
     auto it = g_saved_holds.find(g_gun_id);
     g_hold_ok = it != g_saved_holds.end();
@@ -431,9 +464,10 @@ void frame() {
         // 2026-12-23: the plugin outlives a load (rack.cpp has the same rule): rounds of dropped magazines and "this gun was
         // put away without its magazine" belong to the player they happened to. After a load the save's own gun came back
         // with no magazine in it, and the next fresh one got 3 rounds that save never had [verified-live, simulator, n=1].
-        if (g_kept != 0 || g_mag_rounds != 0 || g_extra_rounds != 0 || !g_left_out.empty())
-            LOGI("%s reload: a new player (a load): %d kept round(s) and %d missing magazine(s) of the old one are let go", TAG, g_kept + g_mag_rounds + g_extra_rounds, (int)g_left_out.size());
-        g_kept = g_mag_rounds = g_extra_rounds = 0;
+        if (!g_kept.empty() || g_mag_rounds != 0 || g_extra_rounds != 0 || !g_left_out.empty())
+            LOGI("%s reload: a new player (a load): %d round(s) out of the gun and %d missing magazine(s) of the old one are let go", TAG, g_mag_rounds + g_extra_rounds, (int)g_left_out.size());
+        g_kept.clear();
+        g_mag_rounds = g_extra_rounds = 0;
         g_left_out.clear();
         g_st = St::SEATED;       // or new_gun() below counts the old gun's magazine again
         g_extra = Extra::NONE;
@@ -450,6 +484,7 @@ void frame() {
     g_lg_was = lg;
     g_b_was = b;
     if (!ours) return;
+    if (g_bullet == 0) g_bullet = ammo::bullet();   // not known yet when the gun came
     read_file(now);
     pool::want_mag_copy();
     if (g_lhand == nullptr) g_lhand = jointwriter::joint_by_name(player.transform, L"L_Hand");
@@ -521,7 +556,7 @@ void frame() {
             } else {
                 g_fall_from = seat;
                 g_fall_v = Vec3{0, 0, 0};
-                g_kept += g_mag_rounds;
+                bank(g_mag_rounds);
                 g_mag_rounds = 0;
                 set_state(St::FALLING, "B with no hand under it: it drops");
             }
@@ -529,7 +564,7 @@ void frame() {
         }
         if (can_grab && g_extra == Extra::NONE) {
             const int carried = ammo::carried();
-            if (carried == 0 && g_kept == 0) say("LG at the pouch: no rounds carried, no spare");
+            if (carried == 0 && kept() == 0) say("LG at the pouch: no rounds carried, no spare");
             else if (!pool::mag_copy_ready()) say("LG at the pouch: the second magazine is not made yet (the pool is still at it): try again in a moment");
             else { g_extra = Extra::SPARE; g_extra_rounds = 0; say("LG at the pouch: a SPARE magazine in the left hand, the gun's still seated (carried %.0f)", (float)carried); }
         }
@@ -549,7 +584,7 @@ void frame() {
             } else {
                 g_fall_from = in_hand;
                 g_fall_v = Vec3{0, 0, 0};
-                g_kept += g_mag_rounds;
+                bank(g_mag_rounds);
                 g_mag_rounds = 0;
                 set_state(St::FALLING, "let go: it drops");
             }
@@ -573,7 +608,7 @@ void frame() {
         if (!lg) {
             g_fall_from = in_hand;
             g_fall_v = Vec3{0, 0, 0};
-            if (g_same) g_kept += g_mag_rounds;
+            bank(g_mag_rounds);
             g_mag_rounds = 0;
             set_state(St::FALLING, "left grip let go: it drops");
         } else if (g_armed && in_well) {
@@ -587,7 +622,7 @@ void frame() {
         if (can_grab) {
             if (g_extra == Extra::OLD) break;                        // the old one is in that hand: it goes in at the well (below)
             const int carried = ammo::carried();
-            if (carried == 0 && g_kept == 0) { say("LG at the pouch: no rounds carried, no magazine"); break; }
+            if (carried == 0 && kept() == 0) { say("LG at the pouch: no rounds carried, no magazine"); break; }
             g_same = false;
             g_armed = true;
             g_mag_rounds = 0;
@@ -618,7 +653,7 @@ void frame() {
         if (!lg) {   // before the finish mark: it drops (Tefa's "a")
             g_fall_from = on_path(gun_pose, seat, g_s);
             g_fall_v = Vec3{0, 0, 0};
-            if (g_same) g_kept += g_mag_rounds;
+            bank(g_mag_rounds);
             g_mag_rounds = 0;
             set_state(St::FALLING, "left grip let go before the finish mark: it drops");
         } else if (!v.ok || v.finish <= 0.0f) {

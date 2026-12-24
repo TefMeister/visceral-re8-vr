@@ -1,6 +1,7 @@
 // gunpick.cpp -- see gunpick.h
 #include "gunpick.h"
 
+#include "ammo.h"
 #include "gate.h"
 #include "ready.h"
 #include "switches.h"
@@ -97,7 +98,7 @@ MO* weapon_change() {
 // the way the gun itself is (createItemCore + addItem). One box = AMMO_BOX_MAGS magazines' worth, given only while the
 // case holds less than that of those rounds (so clicking a gun again does not fill the case with boxes).
 constexpr int AMMO_BOX_MAGS = 2;
-void give_ammo_box(MO* im, MO* inv, MO* gun, const char* name) {
+void give_ammo_box(MO* inv, MO* gun, const char* name) {
     uint32_t bullet = 0;
     int mag = 0, have = 0;
     MO* work = nullptr;
@@ -112,17 +113,13 @@ void give_ammo_box(MO* im, MO* inv, MO* gun, const char* name) {
         LOGI("%s gunpick: %s: the case holds %d of its rounds already (a box is %d): no box given", TAG, name, have, box);
         return;
     }
-    MO* core = nullptr;
-    MO* bwork = nullptr;
-    if (!call(im, "createItemCore(System.UInt32, System.Int32, System.UInt32, System.Int32)", {arg_u32(bullet), arg_i32(box), arg_u32(0), arg_i32(0)}, &core) ||
-        !is_managed(core) || !call(core, "get_work", {}, &bwork) || !is_managed(bwork)) {
+    int in_box = -1;
+    const ammo::Added how = ammo::add_rounds(bullet, box, &in_box);
+    if (how == ammo::Added::NOT_MADE) {
         LOGW("%s gunpick: %s: its ammo box (item %u) could not be made: none given", TAG, name, bullet);
         return;
     }
-    int in_box = -1;
-    call(bwork, "get_stackSize", {}, nullptr, &in_box, sizeof in_box);
-    if (in_box > 0 && in_box < box) call(bwork, "set_stackSize", {arg_i32(box)});
-    if (!call(inv, "addItem(app.ItemCore.InstanceWork, System.Boolean, System.Boolean, System.Boolean)", {bwork, arg_bool(false), arg_bool(false), arg_bool(false)})) {
+    if (how == ammo::Added::REFUSED) {
         LOGW("%s gunpick: %s: its ammo box was made but the case would not take it (full?)", TAG, name);
         return;
     }
@@ -158,7 +155,7 @@ void give_and_equip(uint32_t id) {
     }
     MO* item = item_core(inv, id);
     if (item == nullptr) { LOGW("%s gunpick: gun %u (%s): not found in the case after all (findItems): nothing asked", TAG, id, name); return; }
-    give_ammo_box(im, inv, item, name);
+    give_ammo_box(inv, item, name);
     char who[64];
     std::snprintf(who, sizeof who, "gun %u (%s)", id, name);
     equip_item(item, who);
