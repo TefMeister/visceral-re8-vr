@@ -52,6 +52,7 @@ std::map<uint32_t, int> g_kept;
 uint32_t g_bullet = 0;           // the kind the gun in hand takes (new_gun() banks the gun that left by its own)
 Pose g_fall_from, g_insert_from; // FALLING: world; INSERT: in the gun's space
 Vec3 g_fall_v{};
+int g_fall_rounds = 0;           // what the falling magazine has in it (it lies there with them: DC-008)
 // THE PULL IS MEASURED FROM WHERE THE CONTROLLER WAS AT B (Tefa's rack rule of 2026-12-01, the same reason: "with LG
 // gripped, motion controller can end up way off from where the ingame hand is"): the docked hand stays where it was
 // drawn and moves only by how far the controller has moved since B, in the gun's own space. Without this the hand
@@ -120,7 +121,7 @@ const char* st_name(St s) {
 void set_state(St s, const char* why) {
     if (g_lines++ < MAX_LINES) LOGI("%s reload: %s magazine: %s -> %s (%s)", TAG, g_gun_id.c_str(), st_name(g_st), st_name(s), why);
     g_st = s;
-    bridge::pulse(0, 0.6f);   // RE8-221: every step of the magazine by hand is felt in the left hand
+    if (s != St::NOMAG) bridge::pulse(0, 0.6f);   // RE8-221: every step of the magazine by hand is felt in the left hand; not its landing (DC-009)
     g_t0 = now_s();
 }
 
@@ -234,13 +235,15 @@ void bank(int n) {
         ammo::tell_display();
     });
 }
+bool still_in_hand(const std::string& id) { const auto* k = gun::now().kind; return k != nullptr && id == k->id; }   // a request is made a frame after it is asked (DC-010)
 void take_rounds_out() {
     const int loaded = std::max(0, ammo::loaded());
     const int chamber = loaded > 0 ? 1 : 0;          // a round stays in the chamber (b178 CHAMBER_ROUND)
     int from_carried = 0;
     const int held = rack::take_back(&from_carried);   // a rack still due: its rounds leave with their magazine
     g_mag_rounds = loaded - chamber + held + from_carried;
-    gate::ask(gate::Kind::Reload, [chamber, from_carried]() {
+    gate::ask(gate::Kind::Reload, [chamber, from_carried, gun = g_gun_id]() {
+        if (!still_in_hand(gun)) return;
         const int was = ammo::loaded();
         // out of the carried ammo into the (empty) gun and out again below, in one request: the game never sees it loaded
         if (from_carried > 0 && ammo::load_from_carried(from_carried) != from_carried) LOGW("%s reload: the magazine was counted with %d round(s) of the carried ammo, but they were not all there", TAG, from_carried);
@@ -254,7 +257,8 @@ void seat_rounds(bool fresh, int own_rounds) {
     int give = own_rounds;
     if (fresh) { give = kept(); g_kept.erase(g_bullet); }
     const uint32_t id = g_bullet;
-    gate::ask(gate::Kind::Reload, [fresh, give, id]() {
+    gate::ask(gate::Kind::Reload, [fresh, give, id, gun = g_gun_id]() {
+        if (!still_in_hand(gun)) { if (const int went = ammo::give_to_carried(id, give); went < give) g_kept[id] += give - went; return; }
         const int chamber = std::max(0, ammo::loaded());
         const int cap = ammo::capacity();
         int in = give;
@@ -436,6 +440,8 @@ namespace {
 Vec3 off_of(const Pose& gun_pose, const Pose& seat, const Pose& m) { return rotate(conjugate(gun_pose.q), m.p - seat.p); }
 Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p + rotate(gun_pose.q, puppet::track_point(GUIDE_MOVE, s)), seat.q}; }
 void home() { seat_rounds(!g_same, g_mag_rounds); g_mag_rounds = 0; g_restore = RESTORE_FRAMES; g_left_out.erase(g_gun_id); }
+// the magazine that was in the gun or the hand drops from there; its rounds go back to the carried ammo
+void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = Vec3{0, 0, 0}; g_fall_rounds = g_mag_rounds; bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
 // a magazine in the hand at the well: on its path when the track has a finish mark (not for the app's own move), else in
 void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const char* why) {
     const auto v = puppet::track_view(GUIDE_MOVE);
@@ -554,11 +560,7 @@ void frame() {
                 leftgrip::release("B: the magazine comes out onto the hand");
                 set_state(St::PULLED, g_extra == Extra::SPARE ? "B with the hand docked and a spare in it" : "B with the hand docked under it");
             } else {
-                g_fall_from = seat;
-                g_fall_v = Vec3{0, 0, 0};
-                bank(g_mag_rounds);
-                g_mag_rounds = 0;
-                set_state(St::FALLING, "B with no hand under it: it drops");
+                drop_mag(seat, "B with no hand under it: it drops");
             }
             break;
         }
@@ -582,11 +584,7 @@ void frame() {
                 g_restore = RESTORE_FRAMES;
                 set_state(St::SEATED, "let go before it was out: it is back in");
             } else {
-                g_fall_from = in_hand;
-                g_fall_v = Vec3{0, 0, 0};
-                bank(g_mag_rounds);
-                g_mag_rounds = 0;
-                set_state(St::FALLING, "let go: it drops");
+                drop_mag(in_hand, "let go: it drops");
             }
         } else if (d_seat > g_pull_m) {
             if (g_extra == Extra::SPARE) {
@@ -606,11 +604,7 @@ void frame() {
     case St::IN_HAND:
         if (!g_puppet && !g_armed && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;   // a move on the slider is its own way in
         if (!lg) {
-            g_fall_from = in_hand;
-            g_fall_v = Vec3{0, 0, 0};
-            bank(g_mag_rounds);
-            g_mag_rounds = 0;
-            set_state(St::FALLING, "left grip let go: it drops");
+            drop_mag(in_hand, "left grip let go: it drops");
         } else if (g_armed && in_well) {
             go_in(gun_pose, seat, in_hand, "at the well: it goes in");
         }
@@ -619,7 +613,14 @@ void frame() {
         if (now - g_t0 > FALL_S) set_state(St::NOMAG, "it is gone");
         [[fallthrough]];
     case St::NOMAG:
-        if (can_grab) {
+        if (g_extra == Extra::SPARE) {   // 2026-12-24 (RE8-253): B away from the gun with a spare in the hand: once the old one is gone the spare IS the magazine in the hand
+            if (!lg || g_st != St::NOMAG) break;
+            g_extra = Extra::NONE;
+            g_same = false;
+            g_armed = true;
+            g_mag_rounds = 0;
+            set_state(St::IN_HAND, "the gun has none now: the spare in the hand is its next magazine");
+        } else if (can_grab) {
             if (g_extra == Extra::OLD) break;                        // the old one is in that hand: it goes in at the well (below)
             const int carried = ammo::carried();
             if (carried == 0 && kept() == 0) { say("LG at the pouch: no rounds carried, no magazine"); break; }
@@ -651,11 +652,7 @@ void frame() {
         const float s_h = puppet::track_nearest(GUIDE_MOVE, off_h, d);
         const auto v = puppet::track_view(GUIDE_MOVE);
         if (!lg) {   // before the finish mark: it drops (Tefa's "a")
-            g_fall_from = on_path(gun_pose, seat, g_s);
-            g_fall_v = Vec3{0, 0, 0};
-            bank(g_mag_rounds);
-            g_mag_rounds = 0;
-            set_state(St::FALLING, "left grip let go before the finish mark: it drops");
+            drop_mag(on_path(gun_pose, seat, g_s), "left grip let go before the finish mark: it drops");
         } else if (!v.ok || v.finish <= 0.0f) {
             go_in(gun_pose, seat, on_path(gun_pose, seat, g_s), "the path or its finish mark went away: it goes in");
         } else {
@@ -744,7 +741,7 @@ void pose() {
         const float t = now - g_t0;
         Pose m = g_fall_from;
         m.p = m.p + scaled(g_fall_v, t) + Vec3{0, -0.5f * GRAVITY * t * t, 0};
-        if (t <= FALL_S && floormag::reached(m.p)) { floormag::land(m.p, m.q, 0); g_t0 = now - FALL_S - 1.0f; }   // 2026-12-22: it lies there; this one is gone
+        if (t <= FALL_S && floormag::reached(m.p)) { floormag::land(m.p, m.q, g_fall_rounds); g_t0 = now - FALL_S - 1.0f; }   // 2026-12-22: it lies there; this one is gone
         write(m);
         break;
     }

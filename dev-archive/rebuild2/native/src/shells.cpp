@@ -123,7 +123,7 @@ bool joint_at(MO* j, Vec3& p, Quat& q) {
 
 void find_joints() {
     const auto& player = ready::now();
-    if (player.generation != g_gen) { g_gen = player.generation; g_lhand = nullptr; }
+    if (player.generation != g_gen) { g_gen = player.generation; g_lhand = nullptr; g_pending = 0; }   // DC-010: a request dropped with the old player never counts down
     if (g_lhand == nullptr && player.transform != nullptr) {
         g_lhand = jointwriter::joint_by_name(player.transform, L"L_Hand");
         const wchar_t* const names[3][2] = {{L"L_Thumb2", L"L_Thumb3"}, {L"L_IndexF2", L"L_IndexF3"}, {L"L_MiddleF2", L"L_MiddleF3"}};
@@ -171,7 +171,7 @@ void frame() {
         gate::ask(gate::Kind::Reload, []() {
             const int n = ammo::load_from_carried(1);
             ammo::tell_display();
-            --g_pending;
+            if (g_pending > 0) --g_pending;
             if (n > 0) ++g_in;
             bridge::pulse(0, 0.6f); bridge::pulse(1, 0.35f);   // RE8-221
             LOGI("%s shells: the shell is in: %s (loaded %d, carried %d)", TAG, n > 0 ? "one round added" : "NO round went in", ammo::loaded(), ammo::carried());

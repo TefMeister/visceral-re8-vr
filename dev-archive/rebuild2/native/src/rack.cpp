@@ -82,7 +82,8 @@ void pump_frame(const gun::Now& g, bool new_gun) {
     if (new_gun) { g_last_loaded = loaded; g_pump_back = false; }
     bool& owed = g_pump[g.kind->id];
     if (loaded >= 0 && g_last_loaded >= 0 && loaded != g_last_loaded) {
-        const bool shot = loaded == g_last_loaded - 1 && loaded > 0, first_in = g_last_loaded == 0 && loaded > 0;
+        const bool fired = loaded == g_last_loaded - 1, shot = fired && loaded > 0, first_in = g_last_loaded == 0 && loaded > 0;
+        if (fired) eject::shot();   // the last round too: its case is in the gun like any other's (RE8-254)
         if ((shot || first_in) && !owed) {
             owed = true;
             g_pump_back = false;
@@ -91,10 +92,11 @@ void pump_frame(const gun::Now& g, bool new_gun) {
         if (loaded == 0 && owed) { owed = false; LOGI("%s rack: the %s is empty: no %s due", TAG, g.kind->name, g.kind->pump ? "pump" : "bolt"); }
     }
     if (loaded >= 0) g_last_loaded = loaded;
+    const bool held = partmove::by_someone();
+    const float p = partmove::pulled();
+    if (held && p >= FULL && eject::case_in()) eject::by_hand();   // whether or not the pump is due: an empty gun's last case comes out as well
     if (owed) {
-        const bool held = partmove::by_someone();
-        const float p = partmove::pulled();
-        if (held && p >= FULL && !g_pump_back) { g_pump_back = true; eject::by_hand(); LOGI("%s rack: the %s's %s is back (%.0f %%): forward again and it is worked", TAG, g.kind->name, g.kind->pump ? "pump" : "bolt", p * 100.0f); }
+        if (held && p >= FULL && !g_pump_back) { g_pump_back = true; LOGI("%s rack: the %s's %s is back (%.0f %%): forward again and it is worked", TAG, g.kind->name, g.kind->pump ? "pump" : "bolt", p * 100.0f); }
         if (g_pump_back && (!held || p <= PUMP_HOME)) {
             owed = false;
             g_pump_back = false;
