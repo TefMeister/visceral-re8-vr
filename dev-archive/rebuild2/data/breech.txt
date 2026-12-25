@@ -10,6 +10,12 @@ load_x_cm 0
 load_y_cm 2
 load_z_cm -5
 load_s 0.15
+# both revolvers: the rounds lying in the palm (the next one is at the fingertips): the row moved along the fingers, toward the
+# little finger, out of the palm (minus = the other side of the hand), and from one round to the next
+palm_along_cm 0
+palm_across_cm 0
+palm_out_cm 2
+palm_step_cm 1.3
 # the GM 79's barrel: how far it breaks open; where a hand takes its top (from the barrel's joint); its latch
 barrel_deg 40
 top_x_cm 0

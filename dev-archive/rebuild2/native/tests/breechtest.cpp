@@ -240,8 +240,34 @@ static void places() {
     check(near(length(there.p), 0.0f) && near(std::fabs(there.q.w), 1.0f), "a move and its way back is no move");
 }
 
+// the revolvers' rounds in the hand: one trigger press for each, the rest waits in the palm (Tefa 2026-11-11, 2026-12-25)
+void palm() {
+    int w[HAND_MAX]{};
+    const Free five[5] = {Free::EMPTY, Free::EMPTY, Free::EMPTY, Free::EMPTY, Free::EMPTY};
+    check(hand_rounds(five, 5, 5, w) == 5 && w[0] == 0 && w[4] == 4, "hand: an empty drum shows all five, the hole's one at the fingertips");
+    check(hand_rounds(five, 5, 2, w) == 2, "hand: no more than are held");
+    const Free fresh[5] = {Free::EMPTY, Free::SPENT, Free::SPENT, Free::SPENT, Free::SPENT};
+    check(hand_rounds(fresh, 5, 5, w) == 5 && w[0] == 0 && w[1] == 4 && w[4] == 1, "hand: spent chambers lend theirs, the far side first");
+    const Free turned[5] = {Free::NO, Free::SPENT, Free::SPENT, Free::SPENT, Free::NO};   // one in, the next case falling
+    check(hand_rounds(turned, 5, 4, w) == 3 && w[0] == 3, "hand: while a case falls one is missing in the palm, never at the fingertips");
+    const Free full[7] = {};
+    check(hand_rounds(full, 7, 3, w) == 0, "hand: live rounds are never taken out of the drum for it");
+
+    // a right hand held palm down, fingers forward (x its left, y up, z forward): index on the left; the left hand is its mirror
+    const PalmSet set{0.0f, 0.0f, 0.02f, 0.013f};
+    const Vec3 wrist{0, 0, 0}, idx{0.03f, 0, 0.09f}, lit{-0.03f, 0, 0.09f};
+    Pose r{}, l{}, next{};
+    check(palm_row(false, wrist, idx, lit, set, 0, 1, r) && near(r.p.y, -0.02f), "palm: the right hand's rounds lie under it, not on its back");
+    check(palm_row(true, wrist, lit, idx, set, 0, 1, l) && near(l.p.y, -0.02f), "palm: the left hand's too");
+    check(near(r.p.x, 0.0f) && near(r.p.z, 0.054f), "palm: one alone lies in the middle");
+    check(rotate(r.q, {0, 0, 1}).z > 0.999f, "palm: its nose toward the fingers");
+    check(palm_row(false, wrist, idx, lit, set, 0, 4, r) && palm_row(false, wrist, idx, lit, set, 1, 4, next) && near(length(next.p - r.p), 0.013f), "palm: a round's width apart");
+    check(palm_row(false, wrist, idx, lit, set, 3, 4, next) && near(r.p.x + next.p.x, 0.0f) && next.p.x < r.p.x, "palm: the row is centred, from the index to the little finger");
+    check(!palm_row(false, wrist, wrist, wrist, set, 0, 1, r), "palm: no hand, no rounds");
+}
+
 int main() {
-    drum(); flick(); barrel(); chamber(); gate(); places();
+    drum(); flick(); barrel(); chamber(); gate(); palm(); places();
     std::printf("breechtest: %d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

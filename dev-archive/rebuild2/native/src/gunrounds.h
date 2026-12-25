@@ -33,6 +33,8 @@ bool falling(int i);
 // way). The joints are read before the arm is solved again, so: `stands` = the hand IK's target they were solved for, `drawn` = the
 // one asked for this frame; the round comes along. The same twice = the hand stays where the controller has it.
 bool in_fingers(bool left, const Pose& stands, const Pose& drawn, Pose& out);
+// the a-th of m rounds lying in that palm (breechmath.h palm_row, breech.txt palm_*); `stands` and `drawn` as above
+bool in_palm(bool left, const Pose& stands, const Pose& drawn, int a, int m, Pose& out);
 void pose();                                   // PrepareRendering post, after both askers, before jointwriter::flush()
 
 } // namespace vr8::gunrounds

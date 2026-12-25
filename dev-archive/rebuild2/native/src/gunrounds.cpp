@@ -3,6 +3,8 @@
 
 #include "ammo.h"
 #include "armstretch.h"
+#include "breechmath.h"
+#include "breechset.h"
 #include "gun.h"
 #include "jointwriter.h"
 #include "ready.h"
@@ -198,6 +200,27 @@ bool in_fingers(bool left, const Pose& stands, const Pose& drawn, Pose& out) {
     const Vec3 ax = scaled(line, 1.0f / l);
     out.q = 1.0f + ax.z < 1e-5f ? Quat{1, 0, 0, 0} : qnorm({-ax.y, ax.x, 0.0f, 1.0f + ax.z});   // the shortest turn of +z onto that line
     out.p = at[0] + shift;
+    out = mul(drawn, mul(inverse(stands), out));
+    return finite(out);
+}
+
+bool in_palm(bool left, const Pose& stands, const Pose& drawn, int a, int m, Pose& out) {
+    static MO* joint[2][3]{};
+    static unsigned gen[2] = {~0u, ~0u};
+    const auto& player = ready::now();
+    const int s = left ? 0 : 1;
+    if (player.transform == nullptr) return false;
+    if (gen[s] != player.generation) {
+        gen[s] = player.generation;
+        const wchar_t* const names[3] = {L"_Hand", L"_IndexF1", L"_PinkyF1"};
+        for (int i = 0; i < 3; ++i) joint[s][i] = jointwriter::joint_by_name(player.transform, (std::wstring(left ? L"L" : L"R") + names[i]).c_str());
+        if (joint[s][0] == nullptr || joint[s][1] == nullptr || joint[s][2] == nullptr) LOGI("%s gunrounds: the %s palm was NOT FOUND: its spare rounds are not drawn", TAG, left ? "left" : "right");
+    }
+    Vec3 at[3];
+    for (int i = 0; i < 3; ++i) if (joint[s][i] == nullptr || !world_position().value(joint[s][i], &at[i], sizeof at[i])) return false;
+    const auto cm = [](breechset::Set r) { return breechset::v(r) * 0.01f; };
+    if (!breechmath::palm_row(left, at[0], at[1], at[2], {cm(breechset::PALM_ALONG_CM), cm(breechset::PALM_ACROSS_CM), cm(breechset::PALM_OUT_CM), cm(breechset::PALM_STEP_CM)}, a, m, out)) return false;
+    out.p = out.p + armstretch::shift(left, at[0]);
     out = mul(drawn, mul(inverse(stands), out));
     return finite(out);
 }

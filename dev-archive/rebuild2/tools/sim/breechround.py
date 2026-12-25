@@ -31,7 +31,7 @@ def check(name, ok, seen):
             import gameshot; img, _ = gameshot.grab(); img.save(os.path.join(OUT, "%02d-%s.png" % (len(results), name.replace(" ", "-")[:40])))
         except Exception as e: print("      no picture:", e)
     return ok
-def short(b): return {k: b.get(k) for k in ("open", "k", "phase", "latch", "hand", "rounds", "docked", "loaded", "carried", "emptied", "cases", "chambers") if k in b}
+def short(b): return {k: b.get(k) for k in ("open", "k", "phase", "latch", "hand", "rounds", "in_palm", "docked", "loaded", "carried", "emptied", "cases", "chambers") if k in b}
 def tell(text): M.say(cmd=text, cmd_seq=int(evp.load().get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
 def right_glide(room, s=0.8): R.pup("glide", "right", "%.4f,%.4f,%.4f" % tuple(room), str(s)); time.sleep(s + 0.5)
 
@@ -75,6 +75,7 @@ def handcannon(m):
     R.pup("set", "right=%s" % ",".join("%.4f" % x for x in r)); time.sleep(0.6)
     b = pouch_rounds(); want, had = min(b.get("emptied", 0), b.get("carried", 0)), b.get("loaded", 0)
     check("LG at the pouch: the rounds", b.get("hand") == "rounds" and b.get("rounds") == want > 0, short(b))
+    check("one at the fingertips, the rest in the palm", b.get("in_palm") == want - 1, short(b))
     hand = onto(m, "part"); time.sleep(0.6)
     s = evp.fresh_state(); check("the hand docks with the rounds", s.get("dock") in (2, "slide", "part"), "dock %s %s" % (s.get("dock"), short(br(s))))
     for _ in range(want): R.pup("tap", "lt", "0.15"); time.sleep(0.45)
@@ -134,6 +135,7 @@ def wolfsbane(m):
     check("LG: the left hand has the gun, it does not jump", b.get("phase") == "held" and evp.dist(s["gun_w"][:3], g0) < 0.02, "%.1f cm %s" % (evp.dist(s["gun_w"][:3], g0) * 100, short(b)))
     had = b.get("loaded", 0); b = pouch_rounds("right"); n = b.get("rounds", 0)
     check("RG at the pouch: the rounds", n > 0, short(b))
+    check("one at the fingertips, the rest in the palm", b.get("in_palm") == n - 1, short(b))
     onto(m, "well", "rhand_w", right_glide, near=0.8); time.sleep(0.4)
     b = br(); check("RG held to the cover: docked", b.get("docked"), "%.1f cm %s" % (b.get("well_d", -1) * 100, short(b)))
     t0 = b.get("turns", 0); R.pup("tap", "rt", "0.15"); time.sleep(0.8); b = br()

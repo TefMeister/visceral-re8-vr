@@ -65,7 +65,7 @@ Pose g_gun_w{}, g_part_w{}, g_part_rest{};   // the gun in the world; its part t
 bool g_place_ok = false;
 
 // ---- the left hand ----------------------------------------------------------------------------------------------
-int g_rounds = 0;                            // the drum: rounds in the hand
+int g_rounds = 0, g_palm = 0;                // the drum: rounds in the hand; ... of them drawn in the palm
 Chamber g_c;                                 // the barrel: the hand's one round or case (breechmath.h)
 bool g_lg_was = false, g_b_was = false, g_in_pouch = false, g_asked = false;
 bool g_seating = false;                      // the grenade is in, the game's count follows on the next frame
@@ -532,12 +532,16 @@ void drum_hands() {
     if (g_rounds == 0 || !g_fingers_ok) return;
     g_drawn = g_fingers;
     g_drawn_ok = true;
-    gunrounds::show_at(std::max(0, cap - empty), g_drawn, false);
+    const int first = std::max(0, cap - empty);
+    gunrounds::show_at(first, g_drawn, false);   // the next one to go in, at the fingertips; the others wait in the palm
+    const int m = std::min(g_rounds - 1, cap - first - 1);
+    for (int a = 0; a < m; ++a) { Pose at{}; if (gunrounds::in_palm(true, stands, drawn, a, m, at)) { gunrounds::show_at(first + 1 + a, at, false); ++g_palm; } }
 }
 } // namespace
 
 void hands() {
     g_drawn_ok = false;
+    g_palm = 0;
     g_well_d = -1.0f;
     if (!mine() || !g_place_ok || (!ready::now().hands_are_players && !hand_busy())) return;
     if (barrel()) barrel_hands(now_s());
@@ -566,12 +570,12 @@ bool tube(fingermath::Tube& t) {
 std::string state_json() {
     if (!ours()) return ",\"breech\":null";
     if (gateload::ours()) return gateload::state_json();
-    char t[480];
+    char t[520];
     std::snprintf(t, sizeof t,
-                  ",\"breech\":{\"kind\":\"%s\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"latch\":%s,\"hand\":\"%s\",\"rounds\":%d,\"case_out\":%s,\"our_case\":%s,\"loaded\":%d,\"carried\":%d,\"emptied\":%d,"
+                  ",\"breech\":{\"kind\":\"%s\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"latch\":%s,\"hand\":\"%s\",\"rounds\":%d,\"in_palm\":%d,\"case_out\":%s,\"our_case\":%s,\"loaded\":%d,\"carried\":%d,\"emptied\":%d,"
                   "\"cases\":%d,\"in_pouch\":%s,\"well_d\":%.3f,\"part_w\":[%.4f,%.4f,%.4f],\"rate\":%.0f}",
                   barrel() ? "barrel" : "drum", g_part.ok ? "true" : "false", (barrel() ? g_barrel.open : g_drum.open) ? "true" : "false", g_k, g_barrel.latch ? "true" : "false",
-                  barrel() ? HELD_NAME[(int)g_c.held] : g_rounds > 0 ? "rounds" : "empty", barrel() ? (g_round_ok ? 1 : 0) : g_rounds, g_case_ok ? "true" : "false",
+                  barrel() ? HELD_NAME[(int)g_c.held] : g_rounds > 0 ? "rounds" : "empty", barrel() ? (g_round_ok ? 1 : 0) : g_rounds, g_palm, g_case_ok ? "true" : "false",
                   barrel() && poolshow::panel_ready(case_piece()) ? "true" : "false", ammo::loaded(), ammo::carried(), emptied(), cases_in(), g_in_pouch ? "true" : "false", g_well_d, g_part_w.p.x, g_part_w.p.y, g_part_w.p.z, g_rate);
     return t;
 }

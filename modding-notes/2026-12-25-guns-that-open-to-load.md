@@ -1,7 +1,7 @@
 # 2026-12-25: the Handcannon, the GM 79 and the Wolfsbane loaded by hand in rebuild 2 (RE8-224), and the bomb rule (RE8-262)
 
 `/pd`, Opus, no game started, nothing installed (the game folder still has b310). Everything here is `[compile-verified 2026-12-25]`; the rules
-themselves are `[verified-numerically]` (`native/tests/breechtest.cpp`, 66 checks). Nobody has seen any of it in the game.
+themselves are `[verified-numerically]` (`native/tests/breechtest.cpp`, 78 checks). Nobody has seen any of it in the game.
 
 ## Where it lives
 
@@ -48,6 +48,13 @@ automatically"*.
 | the reload runs on without LG | shotgun yes, GM 79 no | both |
 | the Wolfsbane's drum turns by itself | no: LT | yes |
 
+**The two revolvers stay as they were (asked and answered the same evening):** *"i still want revolvers to need trigger press every time many rounds are held in palm of hand, hand docked with Grip"*.
+So the Handcannon (left hand, LG docks on the drum, LT) and the Wolfsbane (right hand, RG docks at the cover, RT) take ONE round per trigger press,
+and the grip keeps the hand docked. The first build counted the rounds in the hand but drew only one of them. Now one is at the fingertips and the
+rest lie in a row in the palm, as in b178 (Tefa 2026-11-11: *"as many ammo in the palm of hand, as is either needed to fill the drum or amount in the
+pouch"*); each press moves the next one up. They are drawn with the round joints of chambers without a live round. On a Wolfsbane full of spent cases
+that takes every joint, so for the 0.6 s a case falls one round is missing in the palm (b178 did the same). `palm_*_cm` in breech.txt moves the row.
+
 **The swap needs two grenades drawn at once, the gun has one joint set** (`Ammo01` to `Ammo04`): the live one is drawn with it, the spent one with
 b178's own model (`models/gm79/`, from `dev-archive/native/tools/blender/build_gm79_spent_shell.py`; gold or blue band by the grenade fired). They
 are loose files: `tools/settings.txt` now switches REFramework's `LooseFileLoader_Enabled` on (it was off in rebuild 2, on in b178). If the model does
@@ -70,6 +77,8 @@ end (7 cm) / the Wolfsbane's cover (10 cm). The `default` rows of zones.json do 
 
 6. Our spent shell: does it load (`poolshow: panel 9 is ready`), does it sit where the game's case sat, is it lit like the gun?
 7. The swap's look: `beside_y_cm` (the case above the live one in the palm) is a guess from b178's 3.5 cm.
+8. The rounds in the palm: on the inside of the hand, nose toward the fingers, not through the palm? The numbers are b178's, seen there on the RIGHT
+   hand only; the Handcannon's left hand is the mirror by calculation (`palm_out_cm` with a minus turns it over).
 
 ## Found by reading my own first draft, cured before it ever ran
 
@@ -81,7 +90,7 @@ end (7 cm) / the Wolfsbane's cover (10 cm). The `default` rows of zones.json do 
 ## Not ported yet (the old build had them)
 
 The choice between the two kinds of grenade and the bands on the live ones; the Wolfsbane's hammer by the
-palm, fanning, the thumb's lift over the hammer, the spare rounds lying in the palm; the gun sounds (rebuild 2 has no player for them yet).
+palm, fanning, the thumb's lift over the hammer; the gun sounds (rebuild 2 has no player for them yet).
 
 ## The SA-110
 

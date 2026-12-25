@@ -298,6 +298,42 @@ struct Gate {
     }
 };
 
+// ---- the revolvers' rounds in the hand: one at the fingertips, the rest in a row in the palm ----------------------------
+// (Tefa 2026-11-11 "as many ammo in the palm of hand, as is either needed to fill the drum or amount in the pouch"; 2026-12-25:
+// still so, one trigger press for each). They are drawn with the round joints of chambers that have no live round.
+enum class Free { NO, EMPTY, SPENT };   // NO: a live round, one on its way in, a case waiting at the hole or falling
+constexpr int HAND_MAX = 7;
+// free[k] = the k-th chamber from the hole on. out[0] = the fingertips' one, then the palm's: the empty ones first, then the
+// spent ones from the far side (their cases are the last to be seen). Returns how many of the `rounds` can be drawn.
+inline int hand_rounds(const Free* free, int n, int rounds, int* out) {
+    int m = 0;
+    rounds = std::min(rounds, HAND_MAX);
+    for (int k = 0; k < n && m < rounds; ++k) if (free[k] == Free::EMPTY) out[m++] = k;
+    for (int k = n - 1; k >= 0 && m < rounds; --k) if (free[k] == Free::SPENT) out[m++] = k;
+    return m;
+}
+constexpr float PALM_ALONG = 0.60f;      // the row's middle, from the wrist (0) to the knuckles (1)
+struct PalmSet { float along, across, out, step; };   // metres: the row moved along the fingers, toward the little finger, out of the palm; one to the next
+// the a-th of m rounds lying in the palm, nose toward the fingers; from the wrist and the index and little fingers' knuckles, so
+// that no axis of the hand's joint is assumed
+inline bool palm_row(bool left, const Vec3& wrist, const Vec3& index, const Vec3& little, const PalmSet& s, int a, int m, Pose& out) {
+    const auto scaled = [](const Vec3& u, float k) { return Vec3{u.x * k, u.y * k, u.z * k}; };
+    const auto cross = [](const Vec3& u, const Vec3& w) { return Vec3{u.y * w.z - u.z * w.y, u.z * w.x - u.x * w.z, u.x * w.y - u.y * w.x}; };
+    const auto dot = [](const Vec3& u, const Vec3& w) { return u.x * w.x + u.y * w.y + u.z * w.z; };
+    const auto unit = [&](Vec3& u) { const float l = length(u); if (!(l > 1e-4f)) return false; u = scaled(u, 1.0f / l); return true; };
+    Vec3 along = scaled(index + little, 0.5f) - wrist;
+    const Vec3 base = wrist + scaled(along, PALM_ALONG);
+    if (!unit(along)) return false;
+    Vec3 side = little - index;
+    side = side - scaled(along, dot(side, along));
+    Vec3 up = left ? cross(little - wrist, index - wrist) : cross(index - wrist, little - wrist);   // out of the palm: the hands mirror each other
+    if (!unit(side) || !unit(up)) return false;
+    const float across = ((float)a - (float)(m - 1) * 0.5f) * s.step + s.across;
+    out.p = base + scaled(along, s.along) + scaled(side, across) + scaled(up, s.out);
+    out.q = 1.0f + along.z < 1e-5f ? Quat{1, 0, 0, 0} : posemath::qnorm({-along.y, along.x, 0.0f, 1.0f + along.z});   // +z (the nose) onto the fingers' line
+    return posemath::finite(out);
+}
+
 // ---- where the opened parts go, in the gun's own axes (+x its left, +y up, +z the muzzle's way) -------------------
 // the drum swung out to the left about a line along the barrel, `down_m` under the drum's middle
 inline Pose crane(const Vec3& drum, float down_m, float deg) { return posemath::about({drum.x, drum.y - down_m, drum.z}, posemath::axis_turn({0, 0, 1}, -deg)); }

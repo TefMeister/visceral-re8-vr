@@ -59,7 +59,7 @@ float g_lid_k = 0.0f, g_turn = 0.0f;         // drawn: the cover's swing 0..1, t
 float g_hand_k = 0.0f;                       // ... how far the left hand has gone round with it, 0..1
 int g_turns = 0;
 Ch g_ch[ROUNDS_MAX]{};
-int g_n = 0;
+int g_n = 0, g_palm = 0;                     // chambers; rounds drawn in the right palm
 Vec3 g_hole{};                               // the hole behind the drum, in the drum's own frame at the opening
 float g_case_t = -1.0f;                      // a case leaves the hole then; < 0 = none waiting
 int g_in_i = -1;                             // the round on its way in, since g_in_t0, from g_in_from
@@ -441,6 +441,8 @@ bool place_right(float now, Pose& out) {
 void hands() {
     g_cover_d = -1.0f;
     g_fingers_ok = false;
+    g_palm = 0;
+    Pose stands{};
     if (!ours() || !g_place_ok) return;
     const float now = now_s();
     if (g_open && leftgrip::sphere_wanted("well")) pool::ball(pool::ball_slot(pool::WELL, false), g_cover_c, g_cover_r, pool::Colour::WELL);
@@ -448,7 +450,7 @@ void hands() {
     Quat cq{};
     if (leftgrip::controller_world(true, ctrl, cq)) g_cover_d = length(ctrl - g_cover_c);
     if (active() && leftgrip::ik_right() != nullptr) {
-        Pose stands{}, out{}, round{};
+        Pose out{}, round{};
         const bool have = right_target(stands);
         if (have && gunrounds::in_fingers(false, stands, stands, round)) g_reach = mul(inverse(stands), round);
         const bool ask = place_right(now, out);
@@ -476,12 +478,21 @@ void hands() {
         if (t >= REACH_S + PUSH_S) g_in_i = -1;
         else gunrounds::show_at(g_in_i, t < REACH_S ? blend(g_in_from, entry, smooth(t / REACH_S)) : blend(entry, seat, smooth((t - REACH_S) / PUSH_S)), false);
     }
-    if (g_gate.rounds > 0 && g_fingers_ok) {   // drawn with the first empty chamber's round in the order they come to the hole
-        for (int k = 0; k < g_n; ++k) {
+    if (g_gate.rounds > 0 && g_fingers_ok) {   // the next one at the fingertips, the others in the palm, with the joints that are free
+        Free free[HAND_MAX]{};
+        int with[HAND_MAX]{};
+        const int n = std::min(g_n, HAND_MAX);
+        for (int k = 0; k < n; ++k) {
             const int i = at_hole(g_turns + k);
-            if (g_ch[i] != Ch::EMPTY || i == g_in_i || gunrounds::falling(i)) continue;
-            gunrounds::show_at(i, g_fingers, false);
-            break;
+            const bool case_there = g_case_t >= 0.0f && i == hole;   // still in the drum, about to fall
+            free[k] = g_ch[i] == Ch::LIVE || i == g_in_i || case_there || gunrounds::falling(i) ? Free::NO : g_ch[i] == Ch::EMPTY ? Free::EMPTY : Free::SPENT;
+        }
+        const int m = hand_rounds(free, n, g_gate.rounds, with);
+        for (int a = 0; a < m; ++a) {
+            Pose at = g_fingers;
+            if (a > 0 && !gunrounds::in_palm(false, stands, g_asked_ok ? g_asked : stands, a - 1, m - 1, at)) break;
+            gunrounds::show_at(at_hole(g_turns + with[a]), at, false);
+            if (a > 0) ++g_palm;
         }
     }
 }
@@ -503,13 +514,13 @@ bool well(Vec3& centre, float& radius_m) {
 float well_dist() { return ours() ? g_cover_d : -1.0f; }
 
 std::string state_json() {
-    char t[420];
+    char t[480];
     std::string ch;
     for (int i = 0; i < g_n; ++i) ch += g_ch[i] == Ch::LIVE ? 'L' : g_ch[i] == Ch::SPENT ? 'S' : 'E';
     std::snprintf(t, sizeof t,
-                  ",\"breech\":{\"kind\":\"gate\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"phase\":\"%s\",\"rounds\":%d,\"docked\":%s,\"need_turn\":%s,\"turns\":%d,\"loaded\":%d,\"carried\":%d,"
+                  ",\"breech\":{\"kind\":\"gate\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"phase\":\"%s\",\"rounds\":%d,\"in_palm\":%d,\"docked\":%s,\"need_turn\":%s,\"turns\":%d,\"loaded\":%d,\"carried\":%d,"
                   "\"emptied\":%d,\"chambers\":\"%s\",\"well_d\":%.3f,\"part_w\":[%.4f,%.4f,%.4f]}",
-                  g_ok ? "true" : "false", g_open ? "true" : "false", g_lid_k, PHASE_NAME[(int)g_phase], g_gate.rounds, g_gate.docked ? "true" : "false", g_gate.need_turn ? "true" : "false", g_turns,
+                  g_ok ? "true" : "false", g_open ? "true" : "false", g_lid_k, PHASE_NAME[(int)g_phase], g_gate.rounds, g_palm, g_gate.docked ? "true" : "false", g_gate.need_turn ? "true" : "false", g_turns,
                   ammo::loaded(), ammo::carried(), breech::emptied(), ch.c_str(), g_cover_d, g_cyl_w.p.x, g_cyl_w.p.y, g_cyl_w.p.z);
     return t;
 }

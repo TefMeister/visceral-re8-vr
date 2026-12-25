@@ -13,6 +13,7 @@ enum Set : int {
     NUDGE_CM,                                  // LG + LT and the hand this far down or up: the barrel goes the rest by itself
     BESIDE_X_CM, BESIDE_Y_CM, BESIDE_Z_CM,     // the spent case in the palm while the live grenade goes in, from the live one
     LID_DEG, LID_S,                            // the Wolfsbane's loading cover
+    PALM_ALONG_CM, PALM_ACROSS_CM, PALM_OUT_CM, PALM_STEP_CM,   // both revolvers: the spare rounds' row in the palm, and one to the next
     LEFT_X_CM, LEFT_Y_CM, LEFT_Z_CM,           // the left palm that carries it, from the drum's middle
     COVER_X_CM, COVER_Y_CM, COVER_Z_CM,        // the right hand's round, from the cover's joint
     HOLE_STEP,                                 // the hole the rounds go through: the chamber nearest the cover's joint, this many on

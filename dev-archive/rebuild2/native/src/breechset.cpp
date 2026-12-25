@@ -20,6 +20,7 @@ Row g_row[COUNT] = {
     {"latch_deg", 28.0f}, {"latch_s", 0.08f},
     {"nudge_cm", 2.0f}, {"beside_x_cm", 0.0f}, {"beside_y_cm", 4.2f}, {"beside_z_cm", 0.0f},
     {"lid_deg", 80.0f}, {"lid_s", 0.12f},
+    {"palm_along_cm", 0.0f}, {"palm_across_cm", 0.0f}, {"palm_out_cm", 2.0f}, {"palm_step_cm", 1.3f},   // b178's
     {"left_x_cm", 0.0f}, {"left_y_cm", -4.0f}, {"left_z_cm", 0.0f},
     {"cover_x_cm", 0.0f}, {"cover_y_cm", 0.0f}, {"cover_z_cm", -3.0f},
     {"hole_step", -1.0f},
