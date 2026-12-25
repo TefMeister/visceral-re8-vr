@@ -20,6 +20,7 @@
 namespace vr8::gateload {
 
 bool ours();               // the Wolfsbane is in hand (and "breech" is not switched off)
+bool works();              // ... and its drum and cover were found
 bool active();             // the left hand has the gun (or it is on its way back): the right hand is not the gun's
 void frame();              // UpdateBehavior pre, after breech::frame()
 void carry();              // PrepareRendering post, beside boltright::carry(): BEFORE everything that reads the gun

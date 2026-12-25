@@ -3,8 +3,10 @@
 #include "puppet.h"
 #include "solids.h"
 
+#include "ammo.h"
 #include "boltright.h"
 #include "breech.h"
+#include "gate.h"
 #include "bridge.h"
 #include "gun.h"
 #include "json_mini.h"
@@ -574,6 +576,17 @@ void frame() {
         // 2026-12-17 (RE8-174, Tefa: "under weapons tab i can choose what weapon to have in my hand"): "gun:<item id>" asks
         // the game's weapon change for that gun (gunpick.h); it needs no puppet hand, so it comes before the puppet check
         if (g_said.cmd.rfind("gun:", 0) == 0) gunpick::pick(g_said.cmd.substr(4));
+        // 2026-12-25 (RE8-224), for the robot tests only (no button of the app writes it): "rounds:<n>" gives n rounds of the kind the
+        // gun in hand takes (a test save has no grenades)
+        else if (g_said.cmd.rfind("rounds:", 0) == 0) {
+            const int n = std::min(200, std::atoi(g_said.cmd.c_str() + 7));
+            if (n > 0) gate::ask(gate::Kind::Reload, [n]() {
+                const uint32_t kind = ammo::bullet();
+                const int before = ammo::carried();
+                const auto got = ammo::add_rounds(kind, n);
+                LOGI("%s puppet: rounds: %d of kind %u asked for: %s; carried %d -> %d", TAG, n, kind, got == ammo::Added::OK ? "given" : got == ammo::Added::REFUSED ? "the case REFUSED them" : "NOT MADE", before, ammo::carried());
+            });
+        }
         else if (!g_on) LOGI("%s puppet: the app asked \"%s\" but puppet is not on: nothing done", TAG, g_said.cmd.c_str());
         else if (g_said.cmd == "take") reload::puppet_take();
         else if (g_said.cmd == "letgo") reload::puppet_seat("the app let go");

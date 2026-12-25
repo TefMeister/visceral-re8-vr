@@ -69,7 +69,8 @@ Gate g_gate;
 float g_phase_t0 = 0.0f, g_ho_len = HANDOVER_S, g_last = -1.0f, g_last_carry = -1.0f;
 bool g_keep_left = false, g_lg_was = false, g_b_was = false;
 Pose g_room{}, g_gun_room{}, g_gun_in_left{}, g_right_in_gun{}, g_gun_in_right{}, g_ho_from{}, g_local{};
-bool g_parented = false;
+bool g_parented = false, g_take = false;     // g_take: LG asked for the gun: it is taken at the next carry()
+MO* g_hung_on = nullptr;                     // what the gun hung on when it was taken
 float g_ru = 0.0f;                           // the right hand: 0 the controller's, 1 on the cover
 Pose g_vr_right{}, g_asked{}, g_right_last{}, g_fingers{}, g_reach{};   // g_reach: the round in the fingers, in the hand target's frame
 bool g_asked_ok = false, g_fingers_ok = false;
@@ -189,9 +190,10 @@ void handover(float seconds, bool keep_left, const char* why) {
     g_gate.docked = false;
     to(Phase::HANDOVER, why);
 }
-void finish(const char* why, bool gun_still_ours) {   // the gun is the right hand's again, NOW
+void finish(const char* why) {   // the gun is the right hand's again, NOW: its own place on what it hangs on is put back,
+    g_take = false;               // also when it was put away in the middle of this (or it would come out again beside the hand)
     if (g_phase == Phase::OFF) return;
-    if (gun_still_ours && g_parented) jointwriter::put_gun_back_now(g_tf, g_local.p, g_local.q);
+    if (g_parented && is_managed(g_tf) && tf_parent().ptr(g_tf) == g_hung_on) jointwriter::put_gun_back_now(g_tf, g_local.p, g_local.q);
     to(Phase::OFF, why);
     g_gate = Gate{};
     g_ru = 0.0f;
@@ -208,7 +210,8 @@ bool take() {
     g_right_in_gun = mul(inverse(gun), right);
     g_gun_in_right = inverse(g_right_in_gun);
     g_gun_room = mul(inverse(g_room), gun);
-    g_parented = tf_parent().ptr(g_tf) != nullptr && tf_local_position().value(g_tf, &g_local.p, sizeof g_local.p) && tf_local_rotation().value(g_tf, &g_local.q, sizeof g_local.q) && finite(g_local);
+    g_hung_on = tf_parent().ptr(g_tf);
+    g_parented = g_hung_on != nullptr && tf_local_position().value(g_tf, &g_local.p, sizeof g_local.p) && tf_local_rotation().value(g_tf, &g_local.q, sizeof g_local.q) && finite(g_local);
     g_gate.start(bridge::flag(bridge::S_R_GRIP), bridge::flag(bridge::S_R_TRIGGER), bridge::flag(bridge::S_L_TRIGGER));
     g_vr_right = right;
     g_asked_ok = false;
@@ -262,6 +265,7 @@ void right_hand() {   // HELD: the right hand's jobs, the drum's turn
 } // namespace
 
 bool ours() { return breech::ours() && gun::is(GUN); }
+bool works() { return ours() && g_ok; }
 bool active() { return g_phase != Phase::OFF; }
 bool right_free() { return g_phase == Phase::HELD; }
 int rounds() { return active() ? g_gate.rounds : 0; }
@@ -284,7 +288,7 @@ void frame() {
     const auto& g = gun::now();
     const auto& player = ready::now();
     if (g.generation != g_gen || !ours()) {
-        finish("the gun changed or went away", false);
+        finish("the gun changed or went away");
         g_open = g_ok = g_place_ok = g_base_ok = g_cyl_wrote = g_lid_wrote = false;
         g_lid_k = 0.0f;
         g_case_t = -1.0f;
@@ -297,7 +301,8 @@ void frame() {
         g_tf = g.transform;
         g_cyl = jointwriter::joint_by_name(g_tf, L"Cylinder");
         g_lid = jointwriter::joint_by_name(g_tf, L"Lid");
-        g_ok = local_of(g_cyl, g_cyl_rest) && local_of(g_lid, g_lid_rest);
+        g_ok = local_of(g_cyl, g_cyl_rest) && gunrounds::rest_of(g_lid, g_lid_rest);
+        g_lid_wrote = g_ok;      // put shut once: it may have been put away open
         g_cyl_on = g_ok ? j_parent().ptr(g_cyl) : nullptr;
         g_lid_on = g_ok ? j_parent().ptr(g_lid) : nullptr;
         LOGI("%s gateload: the %s: its drum and cover %s", TAG, g.kind->name, g_ok ? "found" : "NOT ALL FOUND: it cannot be loaded by hand");
@@ -317,10 +322,7 @@ void frame() {
     switch (g_phase) {
     case Phase::OFF:
         // LG anywhere (Tefa 2026-11-01), or a left hand that already holds the gun when the cover opens
-        if (g_open && lg && (lg_press || leftgrip::docked() != Part::NONE) && take()) {
-            to(Phase::HELD, "LG with the cover open: the left hand has the gun");
-            bridge::pulse(0, 0.5f);
-        }
+        g_take = g_open && lg && (lg_press || leftgrip::docked() != Part::NONE);   // taken in carry(), where the gun and both hands are read of one frame
         break;
     case Phase::HELD:
         if (!lg) handover(DROP_S, false, "LG let go: the cover stays open");
@@ -333,7 +335,7 @@ void frame() {
     case Phase::HANDOVER:
         if (now_s() - g_phase_t0 >= g_ho_len) {
             const bool stay = g_keep_left && lg;
-            finish("handed over", true);
+            finish("handed over");
             if (stay && leftgrip::has_hold("grip")) leftgrip::dock_on(Part::GRIP, nullptr);
         }
         break;
@@ -352,9 +354,14 @@ void carry() {
     const float now = now_s();
     const float dt = g_last_carry < 0.0f ? 0.0f : std::clamp(now - g_last_carry, 0.0f, 0.1f);
     g_last_carry = now;
+    if (g_take && g_phase == Phase::OFF && ready::now().hands_are_players && take()) {
+        to(Phase::HELD, "LG with the cover open: the left hand has the gun");
+        bridge::pulse(0, 0.5f);
+    }
+    g_take = false;
     if (active()) {
         bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // RG takes rounds now, it is no aim (after boltright's word)
-        if (!ready::now().hands_are_players) finish("the hands are not the player's", true);
+        if (!ready::now().hands_are_players) finish("the hands are not the player's");
     }
     if (active()) {
         // the right hand's target as the VR layer left it (what this file asked last frame, still standing, is not it)
@@ -367,7 +374,7 @@ void carry() {
             if (have) g_gun_room = blend(g_gun_room, mul(left_room, g_gun_in_left), 1.0f - std::exp(-dt / FOLLOW_S));
             g_gun_w = mul(g_room, g_gun_room);
         }
-        if (!jointwriter::carry_gun_now(g_tf, g_gun_w.p, g_gun_w.q)) { finish("the gun could not be placed", false); return; }
+        if (!jointwriter::carry_gun_now(g_tf, g_gun_w.p, g_gun_w.q)) { finish("the gun could not be placed"); return; }
     } else if (!tf_pose(g_tf, g_gun_w)) return;
 
     // the cover and the drum. What they hang on is read against the gun while the right hand has it: right after a carried gun

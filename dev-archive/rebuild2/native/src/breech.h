@@ -27,6 +27,7 @@
 namespace vr8::breech {
 
 bool ours();                  // the gun in hand opens to load and is loaded by hand (all three)
+bool works();                 // ... and its parts were found: only then is the game's own reload skipped
 void frame();                 // UpdateBehavior pre, after rack::frame() (it writes the fire block after it)
 void pose();                  // PrepareRendering post, beside partmove::pose(): the drum, the barrel, the latch, before the hands read them
 void hands();                 // ... after leftgrip and the wall: the rounds, the left hand on a case

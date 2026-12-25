@@ -20,6 +20,8 @@ using posemath::Pose;
 constexpr int MAX = 7;
 
 void frame();                                  // UpdateBehavior pre: the joints of the gun in hand, looked up when it changes
+// a joint's own rest on its parent, from the skeleton: never the open place a gun put away half way was left in
+bool rest_of(MO* joint, Pose& out);
 int count();                                   // chambers with a joint; 0 = not one of these guns, or not found
 bool seat(int i, Pose& on_parent);             // where the round rests, on the drum / the barrel
 void show_at(int i, const Pose& world, bool spent);   // this frame: the round there (spent: the grenade's fronts gone)

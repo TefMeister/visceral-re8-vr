@@ -48,6 +48,8 @@ Call& local_position() { static Call c("via.Joint", "get_LocalPosition", 0); ret
 Call& local_scale() { static Call c("via.Joint", "get_LocalScale", 0); return c; }
 Call& world_position() { static Call c("via.Joint", "get_Position", 0); return c; }
 
+} // namespace
+
 bool rest_of(MO* j, Pose& out) {   // the skeleton's own rest, else the joint as it stands
     if (j == nullptr) return false;
     if (!base_position().value(j, &out.p, sizeof out.p) && !local_position().value(j, &out.p, sizeof out.p)) return false;
@@ -56,6 +58,7 @@ bool rest_of(MO* j, Pose& out) {   // the skeleton's own rest, else the joint as
     return finite(out);
 }
 
+namespace {
 MO* mesh() { return gun::now().object != nullptr ? component(gun::now().object, "via.render.Mesh") : nullptr; }
 void set_part(int part, bool on) { if (MO* m = part >= 0 ? mesh() : nullptr) dyn_ptr(m, "setPartsEnable", {(void*)(uintptr_t)part, (void*)(uintptr_t)(on ? 1 : 0)}); }
 std::string parts_now() {
@@ -90,6 +93,7 @@ void look() {
             Round r;
             r.joint = jointwriter::joint_by_name(g.transform, name);
             if (!rest_of(r.joint, r.rest)) break;
+            r.was = Round::Ask::HIDE;        // put in its place once: the gun may have been put away with this one hidden
             g_round[g_n++] = r;
         }
         if (g_n > 0) { used = set; break; }

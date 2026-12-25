@@ -137,10 +137,10 @@ void reset() {
 void look(const gun::Now& g) {
     g_part.j = g.slide;                      // gun.cpp: "Cylinder" or "Carrier"
     g_parent = g_part.j != nullptr ? j_parent().ptr(g_part.j) : nullptr;
-    g_part.ok = local_of(g_part.j, g_part.rest);
+    g_part.ok = g_part.wrote = gunrounds::rest_of(g_part.j, g_part.rest);   // wrote: put there once (it may have been put away open)
     if (barrel()) {
         g_latch.j = jointwriter::joint_by_name(g.transform, L"Lever");
-        g_latch.ok = local_of(g_latch.j, g_latch.rest);
+        g_latch.ok = g_latch.wrote = gunrounds::rest_of(g_latch.j, g_latch.rest);
         g_end = jointwriter::joint_by_name(g.transform, L"vfx_muzzle2");
     }
     LOGI("%s breech: the %s: its %s %s (rest %.3f %.3f %.3f)%s%s; %d empty chamber(s) known", TAG, g.kind->name, barrel() ? "barrel" : "drum", g_part.ok ? "found" : "NOT FOUND: nothing moves",
@@ -344,6 +344,8 @@ bool ours() {
     const auto& g = gun::now();
     return !off && g.transform != nullptr && g.kind != nullptr && g.kind->breech != gun::Breech::NONE;
 }
+
+bool works() { return ours() && (gateload::ours() ? gateload::works() : g_was && g_part.ok); }
 
 int emptied() {
     const auto& g = gun::now();

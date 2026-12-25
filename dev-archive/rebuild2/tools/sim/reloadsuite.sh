@@ -22,6 +22,7 @@ for g in M1911 V61 USM-AI STAKE Samurai WCX Dragoon SYG-12; do run rackround $g;
 run pumpround M1897
 run pumpround W870
 run boltrightround
+for g in handcannon gm79 wolfsbane; do run breechround $g; done
 run maground
 run potround
 echo "DONE" >> "$OUT"
