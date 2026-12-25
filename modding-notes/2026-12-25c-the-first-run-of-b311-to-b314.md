@@ -87,5 +87,22 @@ second (`second_items.txt`: right shoulder mine, right hip pipe bomb, left shoul
 
 - How any of it feels or sounds: nobody has worn it. n=1 for nearly every line above.
 - The rounds seen in the top of a magazine that is not empty: the pictures show its back.
-- The Duke's real shop with a bomb in the hand (section 4 used a stand-in). Which page the journal spot opens (section 6).
-- `reloadsuite.sh short` has not been run on these builds.
+- The Duke's real shop with a bomb in the hand (section 4 used a stand-in).
+- Why the game's own map button does nothing when we press it (section 9): the journal no longer needs it.
+
+## 9. b317: the journal opens, every card has its drawing (22:16)
+
+| What | Test | Result (simulator, 2026-12-25) |
+| --- | --- | --- |
+| left back spot: the journal | `seconds.py back` | by either hand: the screen is up 0.08 s after the ask, on its Files page after 0.25 s; X shuts it, the game runs on (pause bits 0), the LEMI still in the hand |
+| the bomb, the first test on a fresh save | `playround.py bombhip` | 12 of 12 |
+| errors left by the throw (`get_Transform`) | the log of that run | none from the throw: the log's only such line (22:15:43) is from loading the save, before play, and b311 and b316 have the same one; b314 had 59 `[measured]` |
+| the drawings | `cardlook.py`, by eye | knife, LEMI, mine and pipe bomb stand on the ring with their counts |
+
+- **My first explanation was wrong:** the button does not fail because the save owns no map. The reader read the button's code: it never asks that. It asks a story switch,
+  and that switch is ON in this save `[measured]`. So the screen is opened the way the game's own scripts open it (`native/src/journal.cpp`), and the button is only the
+  fallback. The story's switch is obeyed: off = a short buzz, nothing opens.
+- **19 drawings** made on this PC (FLUX schnell, `tools/art/card_draw.py`), picked by eye, mirrored where the muzzle pointed left. The picture maker does not know the
+  GM 79 or the Skorpion: the GM 79 is drawn by our own script (`card_gm79.py`), the V61 is inked over a rough sketch and looks only roughly like the gun.
+- 76 throwaway files of the card maker (99 MB on disk) went to GitHub with b317 by my mistake; out again and ignored the next commit, still in the history.
+

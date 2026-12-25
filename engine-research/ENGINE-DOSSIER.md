@@ -536,11 +536,18 @@ Chris's med 941205456 (ri1022). In the hand a mine's object is `ri3051_Inventory
 `[verified-live 2026-12-25, simulator, n=3]`. Asked before it: `get_isMaxHealth`, `get_isQuickUseItemCommandAcceptable`. Not `requestUseItem`: a refused request
 wipes a weapon change that is waiting `[inferred-static]`. **Map / journal:** pad `CLeft`; in the church save it opens
 nothing `[measured 2026-12-25, 0.1 s and 1.2 s]`. NOT because that save owns no map (that was my wrong guess): the button never asks for one. It asks the story's own switch
-`IsPermitSubMenu` (2089514165, `app.ContentVariablesManager.getBoolValue`), pauses, flows and the shop `[inferred-static]`. The game's scripts open the same screen without
+`IsPermitSubMenu` (2089514165, `app.ContentVariablesManager.getBoolValue`), pauses, flows and the shop `[inferred-static]`; in that save the switch is ON and nothing is paused `[measured 2026-12-25, b317]`, so why OUR press of it does
+nothing is not known. The game's scripts open the same screen without
 that switch: `GUIManager.createGUI(SubMenu 0x2fcffe1c, false)`, `GlobalService.requestPause(InGamePartialNoMenu, true)`, the driver's `order.show(false)`; it opens on the map, the
-Files page is index 0 (`journal.cpp`). Is it up: `isShowingGUIGroup(0x2fcffe1c)`; `exclusiveArrayLastIndex` may stay 0 with it. `MapManager.addMap` wants a `Unit.MapID` (village
+Files page is index 0 (`journal.cpp`): up 0.08 s after the ask, on the Files page 0.25 s after it, X shuts it and the pause is let go `[verified-live 2026-12-25, simulator, n=2]`. Is it up: `isShowingGUIGroup(0x2fcffe1c)`; `exclusiveArrayLastIndex` may stay 0 with it. `MapManager.addMap` wants a `Unit.MapID` (village
 3506038854, castle 1366904657 and 890293461, factory 2807262678 and 1603767588), never the resource name's hash `[measured in the data files]`; after 133 wrong ones the game
 crashed within seconds on a background thread `[n=1; that they caused it is a hypothesis]`.
+What the button asks, all of it (`app.GUISupport.update`, 0x142c5b3c0) `[inferred-static]`: no item being looked at (`InteractManager.DetailSearchObject`), not at a gimmick, not
+shopping, `PauseProxy.PauseRequestBits` 0, the story's switch, system / fade / consecutive-event flow off and in-game flow on, neither `SubMenu` nor `ShopMenu` (0xb849d199) up. The
+switch goes off at a chapter's start when its flow has `SealMenu`, in c01, c03_1, c03_122 and the c10_4 boss, and in c02_1 between steps 1300 and 1600. The same button opened the map
+once on 2026-11-15 `[n=1, an older build]`, so our press of it on b316 may itself be at fault `[hypothesis]`. The very first map has the game's help over it.
+**What the heal button does** `[inferred-static]`: `PlayerItemUse.updateQuickUseItem` finds the first of ri1020, ri1022, ri1038, ri1039 in the case and asks
+`IPlayerOrder.requestUseItem(item, false, false)`; `isUsable` says no at full health, with cuffed hands or the right arm off.
 
 **Screens:** any screen up = `app.GUIManager.exclusiveArrayLastIndex` > 0; the Duke's shop = `get_isEnableShopEventFlow`; the shop's wall `GUIShopBg` is a model, so a
 hook on drawn screens never sees it `[verified-live 2026-12-25, n=1]`.
@@ -560,5 +567,8 @@ Past the arm's reach the wall used to judge the UNSTRETCHED arm, up to 32 cm sho
 **The crash at the close was our own closing script** (F-661, F-500): on the pretend headset the process's "main window" is the preview; closing that ends the VR session
 in a running game, REFramework (`VR::on_view_get_size`) gives the game a picture of 0 x 0, and re8.exe+0x4BCD803 reads a null object: 118 of 118 such closes since
 2026-12-05, none of the 84 others `[measured]`. The game's own window (class `via`) must be asked. A picture of 0 x 0 = that crash, whoever causes it.
+So a VR session that ends in mid-play on a real headset (the link breaks for good) could crash the game the same way `[hypothesis; not seen in 125 Quest 3 runs]`. Cured and seen:
+`closed: clean`, exit code 0 `[verified-live 2026-12-25, n=2]`. Five older dumps (2026-11-14 to 26: 4151C23 twice, 415879C, 4B8EBE6, 432560F) are other crashes. Settings are written
+half a minute after the start, not at the close `[measured, n=2]`.
 
 **Half-written files:** `zones.json` was read empty twice while something was writing it (2026-12-01, 12-11) `[measured, n=2]`: write beside it and rename.
