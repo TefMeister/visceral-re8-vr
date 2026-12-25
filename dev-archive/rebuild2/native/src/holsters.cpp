@@ -94,30 +94,42 @@ uint32_t item_id(MO* core) {
     return id;
 }
 
-// made by the request gate (RULE 5): the gun of spot s's quick slot, drawn
-void draw_from(int s) {
+// what spot s's quick slot holds, as the weapon itself; nullptr = no weapon there. `who` set: a line in the log says why not
+MO* slot_item(int s, const char* who) {
     const Spot& sp = TABLE[s];
-    const uint32_t bomb = throwable_in_hand();
-    g_aim_back = bomb != 0;   // a gun drawn with the grip kept shut aims as ever; a throwable must not see this press
     MO* slot = slot_value(sp.slot);
     MO* inv = gunpick::active_inventory();
-    if (slot == nullptr || inv == nullptr) { LOGW("%s holsters: RG in %s: %s: nothing done", TAG, sp.key, slot == nullptr ? "the quick slot was not found" : "no inventory"); return; }
+    if (slot == nullptr || inv == nullptr) {
+        if (who) LOGW("%s holsters: %s %s: %s: nothing done", TAG, who, sp.key, slot == nullptr ? "the quick slot was not found" : "no inventory");
+        return nullptr;
+    }
     MO* got = nullptr;
     if (!gunpick::call(inv, "getItemFromQuickSlot", {(void*)slot, (void*)(uintptr_t)0}, &got)) {
-        LOGW("%s holsters: RG in %s: getItemFromQuickSlot(%s) FAILED: nothing done", TAG, sp.key, sp.slot);
-        return;
+        if (who) LOGW("%s holsters: %s %s: getItemFromQuickSlot(%s) FAILED: nothing done", TAG, who, sp.key, sp.slot);
+        return nullptr;
     }
     if (!is_managed(got)) {
-        LOGI("%s holsters: RG in %s: quick slot %s is empty: nothing done", TAG, sp.key, sp.slot);
-        return;
+        if (who) LOGI("%s holsters: %s %s: quick slot %s is empty: nothing done", TAG, who, sp.key, sp.slot);
+        return nullptr;
     }
     MO* item = gunpick::as_item_core(got);
     auto* td = item != nullptr ? item->get_type_definition() : nullptr;
     // RE8-220: any weapon of the slot comes out (the knife too, as b178), not only guns
     if (td == nullptr || !td->is_derived_from("app.WeaponCore")) {
-        LOGI("%s holsters: RG in %s: quick slot %s holds %s, not a weapon: nothing done", TAG, sp.key, sp.slot, type_name(item).c_str());
-        return;
+        if (who) LOGI("%s holsters: %s %s: quick slot %s holds %s, not a weapon: nothing done", TAG, who, sp.key, sp.slot, type_name(item).c_str());
+        return nullptr;
     }
+    return item;
+}
+
+// made by the request gate (RULE 5): the gun of spot s's quick slot, drawn. `who`: what asked ("RG in", "the tablet of")
+void draw_from(int s, const char* who) {
+    const Spot& sp = TABLE[s];
+    const uint32_t bomb = throwable_in_hand();
+    g_aim_back = bomb != 0;   // a gun drawn with the grip kept shut aims as ever; a throwable must not see this press
+    MO* item = slot_item(s, who);
+    if (item == nullptr) return;
+    auto* td = item->get_type_definition();
     const uint32_t id = item_id(item), in_hand = bomb != 0 ? bomb : item_id(gun::now().core);
     if (td->is_derived_from("app.WeaponThrowableCore")) g_aim_back = true;
     // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
@@ -130,13 +142,13 @@ void draw_from(int s) {
     if (item == gun::now().core || (id != 0 && id == in_hand) || melee_back) {
         // RE8-220 step C: RG in the spot of the gun in hand puts it back there
         char back[128];
-        std::snprintf(back, sizeof back, "holsters: RG in %s with its own gun in hand (%u, %s)", sp.key, id, gunpick::name_of_item(id));
+        std::snprintf(back, sizeof back, "holsters: %s %s with its own gun in hand (%u, %s)", who, sp.key, id, gunpick::name_of_item(id));
         gunpick::put_away(back);
         return;
     }
-    char who[128];
-    std::snprintf(who, sizeof who, "holsters: RG in %s: quick slot %s holds gun %u (%s; in hand %u)", sp.key, sp.slot, id, gunpick::name_of_item(id), in_hand);
-    gunpick::equip_item(item, who);
+    char say[160];
+    std::snprintf(say, sizeof say, "holsters: %s %s: quick slot %s holds gun %u (%s; in hand %u)", who, sp.key, sp.slot, id, gunpick::name_of_item(id), in_hand);
+    gunpick::equip_item(item, say);
 }
 
 Quat qnorm(Quat q) {
@@ -233,7 +245,7 @@ void frame() {
         const int s = g_in;
         bridge::pulse(1, 0.6f);   // RE8-221
         LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);
-        gate::ask(gate::Kind::GunPick, [s]() { draw_from(s); });
+        gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "RG in"); });
     }
     g_rg_was = rg;
     if (g_in != was) {
@@ -245,6 +257,13 @@ void frame() {
     }
 }
 
+uint32_t slot_weapon(int s) {
+    MO* item = s >= 0 && s < SPOTS ? slot_item(s, nullptr) : nullptr;
+    return item != nullptr ? item_id(item) : 0;
+}
+void take(int s) {
+    if (s >= 0 && s < SPOTS) gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "the tablet of"); });
+}
 bool aim_back() { return g_aim_back; }
 
 void pose() {

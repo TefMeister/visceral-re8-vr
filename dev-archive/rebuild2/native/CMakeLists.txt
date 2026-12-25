@@ -107,6 +107,12 @@ if(MSVC)
     target_compile_options(breechtest PRIVATE /utf-8 /wd4267 /wd4189)
 endif()
 
+# the SHIPPED rule of picking a weapon tablet (src/tabletmath.h), no game (2026-12-25, RE8-246)
+add_executable(tablettest EXCLUDE_FROM_ALL tests/tablettest.cpp)
+if(MSVC)
+    target_compile_options(tablettest PRIVATE /utf-8 /W4)
+endif()
+
 # the lean fix's SHIPPED sums (src/leanmath.h) run over the recorded lean lines of a kept log, no game
 add_executable(leanreplay EXCLUDE_FROM_ALL tests/leanreplay.cpp)
 target_include_directories(leanreplay PRIVATE src)

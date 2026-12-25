@@ -11,7 +11,7 @@ run() { tasklist 2>/dev/null | grep -qi "re8.exe" || { echo "STOPPED: Village is
 if [ "${2:-}" = short ]; then
   run playround bombhip 1042576120   # first: a gun given later takes the left hip's quick slot
   run spareround M1911; run caseround M1897; run rackround LEMI empty; run rackround SYG-12 empty; run pumpround W870; run boltrightround
-  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround trip; run playround menus; run playround menubutton 12
+  run maground LEMI F2; run potround swap; run playround holsters; run playround bhold; run playround tabletpick; run playround trip; run playround menus; run playround menubutton 12
   echo "DONE" >> "$OUT"; exit 0
 fi
 run spareround M1911

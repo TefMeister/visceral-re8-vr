@@ -4,6 +4,7 @@
     python playround.py trip              DC-007: the LEMI put in its holster with its magazine in the hand, drawn again, a fresh one in:
                                           does the magazine sit in the same seat as before (mm and degrees)?
     python playround.py bhold             RE8-246: B 0.12 s = a tap (the magazine drops), B 0.6 s = the tablets, and then no drop
+    python playround.py tabletpick [folder]  RE8-246 T4: B held and the hand moved lights that holster's tablet, B let go takes its weapon
     python playround.py size [folder]     RE8-111: the weapon half and one and a half times as big (log line, a picture of each)
     python playround.py spheres           RE8-219 / RE8-238: a sphere on the body and one in the world: made, found, and the left hand stops there
     python playround.py menus [folder]    DC-005: a menu open, RG at the right hip: no weapon change
@@ -137,6 +138,32 @@ def bhold():
     check(evp.fresh_state().get("mag") == 0, "the magazine back in for the next test")
 
 
+def tabletpick():
+    import gameshot
+    folder = sys.argv[2] if len(sys.argv) > 2 else None
+    if folder: os.makedirs(folder, exist_ok=True)
+    way = [(6, 6), (6, -6), (-6, -6), (-6, 6)]; names = ["right shoulder", "right hip", "left hip", "left shoulder"]      # holsters.h TABLE's order, cm
+    def to(a, u, t=0.3): right([HOLD_R[0] + a / 100, HOLD_R[1] + u / 100, HOLD_R[2]], t)
+    def tab(): return evp.fresh_state(0.35)["tablets"]
+    def grab(n):
+        if folder: gameshot.grab()[0].save(os.path.join(folder, n + ".png"))
+    def let_go():
+        n0 = log_len(); R.pup("set", "b=0"); time.sleep(0.4); right(HOLD_R); time.sleep(1.6); s = evp.fresh_state()
+        return s, (s.get("gunname") if s.get("gun", 0) > 0 else "") or "", " / ".join(w[:150] for w in log_since(n0, "tablets:", "holsters: the tablet", "gunpick:"))[:360]
+    gun(97158149); s = evp.fresh_state(); check(s.get("gun") == 3046 and s.get("mag") == 0, "start: the LEMI in hand, its magazine in")
+    R.pup("set", "b=1"); time.sleep(0.6); t = tab(); has = [w != 0 for w in t["weapons"]]; print("      weapons in the four slots:", t["weapons"])
+    check(t["open"] and t["lit"] == -1, "B held, the hand still: open, nothing lit (%s)" % t["lit"]); grab("0-open")
+    to(2, 2); check(tab()["lit"] == -1, "2.8 cm away: still nothing lit")
+    for i, (a, u) in enumerate(way):
+        to(a, u); t = tab(); check(t["lit"] == (i if has[i] else -1), "towards the %s: lit %d, %s" % (names[i], t["lit"], "a weapon is there" if has[i] else "empty, so nothing")); grab("%d-%s" % (i + 1, names[i].replace(" ", "-")))
+    to(0, 0); check(tab()["lit"] == -1, "back in the middle: nothing lit"); s, have, words = let_go()
+    check(have == "LEMI" and not s["tablets"]["open"], "let go there: nothing taken, in hand '%s' | %s" % (have, words))
+    for i, want, say in ((1, "M1897", "the right hip's: the shotgun"), (1, "", "again: the shotgun is put away"), (0, "LEMI", "the right shoulder's: the LEMI")):
+        R.pup("set", "b=1"); time.sleep(0.6); to(*way[i]); s, have, words = let_go()
+        check((have == "") if want == "" else want in have, "%s: in hand '%s' | %s" % (say, have, words))
+    check(evp.fresh_state().get("mag") == 0, "the LEMI's magazine never dropped")
+
+
 class Files:
     """settings files changed for a test and put back byte for byte"""
     def __init__(self, *names): self.old = {os.path.join(evp.DATA, n): open(os.path.join(evp.DATA, n), "rb").read() for n in names}
@@ -260,7 +287,7 @@ def menubutton():
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "size": size, "spheres": spheres, "menus": menus, "bomb": bomb, "bombhip": bombhip, "menubutton": menubutton}.get(what)
+    todo = {"holsters": holsters, "trip": trip, "bhold": bhold, "tabletpick": tabletpick, "size": size, "spheres": spheres, "menus": menus, "bomb": bomb, "bombhip": bombhip, "menubutton": menubutton}.get(what)
     if todo is None: print(__doc__); sys.exit()
     kept = M.keep_learned()
     try: todo()

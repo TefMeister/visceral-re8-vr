@@ -3,12 +3,17 @@
 
 #include "base.h"
 #include "bbutton.h"
+#include "boltright.h"
 #include "bridge.h"
+#include "gateload.h"
+#include "holsters.h"
 #include "leftgrip.h"
 #include "poolshow.h"
 #include "ready.h"
 #include "switches.h"
+#include "tabletmath.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -16,12 +21,17 @@ namespace vr8::tablets {
 
 namespace {
 constexpr float DEG = 3.14159265f / 180.0f;
-// each tablet's quarter, in holsters.h TABLE's order: right shoulder, right hip, left hip, left shoulder (across, up)
-constexpr float QUARTER[4][2] = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
+using tabletmath::QUARTER;
 
 bool g_open = false, g_have_anchor = false;
 Vec3 g_anchor{}, g_right{1, 0, 0}, g_toward{0, 0, 1};   // room space: the middle, the player's right, towards the head (flat)
 int g_opens = 0, g_placed = 0;
+// T4: the pick
+tabletmath::Pick g_pick;
+Vec3 g_hand0{};                            // the right controller when the hold began (room space)
+uint32_t g_weapon[4] = {};                 // the weapon in each quick slot as the hold began, 0 = none
+float g_lift[4] = {}, g_pose_at = -1.0f;   // 0..1: how far each tablet has come towards the player
+int g_taken = -1, g_takes = 0;             // the last one taken (for the state file)
 
 Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
 Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
@@ -45,9 +55,21 @@ Quat about(Vec3 axis, float deg) { const float h = deg * DEG * 0.5f; return {axi
 
 bool test_show() { float v = 0.0f; return poolshow::numbers("show", &v, 1) == 1 && v > 0.5f; }
 
+Vec3 hand_now() { return {bridge::read_at(bridge::S_RIGHT_AT, 0), bridge::read_at(bridge::S_RIGHT_AT, 1), bridge::read_at(bridge::S_RIGHT_AT, 2)}; }
+
+// the lit tablet follows the hand; a tick on every change
+void pick_step() {
+    const Vec3 went = hand_now() - g_hand0;
+    const bool asleep = bridge::flag(bridge::S_RIGHT_ASLEEP);
+    bool can[4];
+    for (int s = 0; s < 4; ++s) can[s] = g_weapon[s] != 0 && !asleep;
+    const float across = went.x * g_right.x + went.y * g_right.y + went.z * g_right.z;
+    if (g_pick.step(across * 100.0f, went.y * 100.0f, can) && g_pick.lit >= 0) bridge::pulse(1, 0.3f);
+}
+
 // the hand's and the head's place now -> where the four stand (room space)
 bool take_anchor() {
-    const Vec3 hand{bridge::read_at(bridge::S_RIGHT_AT, 0), bridge::read_at(bridge::S_RIGHT_AT, 1), bridge::read_at(bridge::S_RIGHT_AT, 2)};
+    const Vec3 hand = hand_now();
     const Vec3 head{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
     if (!std::isfinite(hand.x) || !std::isfinite(head.x) || bridge::flag(bridge::S_RIGHT_ASLEEP)) return false;
     Vec3 away = hand - head;
@@ -57,6 +79,7 @@ bool take_anchor() {
     g_toward = scaled(away, -1.0f);
     g_right = unit(cross(Vec3{0, 1, 0}, g_toward));   // the tablets' own right as the player sees them comes out below by a look
     g_anchor = hand + scaled(away, PUSH_M);
+    g_hand0 = hand;
     return true;
 }
 
@@ -77,12 +100,30 @@ void frame() {
     const auto& player = ready::now();
     const bool in_play = player.hands_are_players && bridge::live();
     if (in_play) poolshow::want_panels(0, poolshow::PANELS);      // made ahead of the first hold
-    const bool want = in_play && (bbutton::held() || test_show());
+    const bool showing = test_show();
+    // not while a hand is off the gun for its reload: the gun hangs on the other hand then
+    const bool busy = gateload::active() || boltright::active();
+    const bool want = in_play && !player.screen_open && ((bbutton::held() && (g_open || !busy)) || showing);
     if (want && !g_open) {
         g_have_anchor = take_anchor();
-        if (g_have_anchor) { ++g_opens; bridge::pulse(1, 0.3f); LOGI("%s tablets: opened (%d): at %.2f %.2f %.2f in the room", TAG, g_opens, g_anchor.x, g_anchor.y, g_anchor.z); }
+        if (g_have_anchor) {
+            ++g_opens;
+            bridge::pulse(1, 0.3f);
+            g_pick = {};
+            for (int s = 0; s < 4; ++s) { g_weapon[s] = holsters::slot_weapon(s); g_lift[s] = 0.0f; }
+            LOGI("%s tablets: opened (%d): at %.2f %.2f %.2f in the room; weapons %u %u %u %u", TAG, g_opens, g_anchor.x, g_anchor.y, g_anchor.z,
+                 g_weapon[0], g_weapon[1], g_weapon[2], g_weapon[3]);
+        }
     }
-    if (!want && g_open) LOGI("%s tablets: closed", TAG);
+    if (want && g_open && !showing) pick_step();
+    if (!want && g_open) {
+        // B let go takes the lit one; closed by a film, a screen or a load: nothing is taken
+        const bool let_go = in_play && !player.screen_open && bbutton::managing() && !bbutton::held();
+        const int s = let_go ? g_pick.lit : -1;
+        LOGI("%s tablets: closed, %s", TAG, s >= 0 ? holsters::TABLE[s].key : let_go ? "nothing lit: nothing taken" : "not by B: nothing taken");
+        if (s >= 0) { ++g_takes; g_taken = s; bridge::pulse(1, 0.8f); holsters::take(s); }
+        g_pick = {};
+    }
     g_open = want && g_have_anchor;
     if (!want) g_have_anchor = false;
 }
@@ -109,10 +150,15 @@ void pose() {
     const Quat back_turn = qmul(face, qmul(qmul(about({0, 1, 0}, back_turn_deg[1]), about({1, 0, 0}, back_turn_deg[0])), about({0, 0, 1}, back_turn_deg[2])));
     const Vec3 wr = rotate(face, {1, 0, 0}), wu = rotate(face, {0, 1, 0}), wt = rotate(face, {0, 0, 1});
     const float dx = gap * 0.005f, dy = gap * GAP_UP_K * 0.005f;
+    const float now = now_s(), step = std::clamp((now - g_pose_at) / LIFT_S, 0.0f, 1.0f);
+    g_pose_at = now;
     for (int s = 0; s < 4; ++s) {
-        const Vec3 p = at + scaled(wr, QUARTER[s][0] * dx) + scaled(wu, QUARTER[s][1] * dy)
-                     - rotate(turn, Vec3{centre[0] * size[0], centre[1] * size[1], centre[2] * size[2]});
-        poolshow::panel(poolshow::TABLET_FIRST + s, p, turn, {size[0], size[1], size[2]});
+        g_lift[s] = s == g_pick.lit ? std::min(1.0f, g_lift[s] + step) : std::max(0.0f, g_lift[s] - step);
+        const float k = (g_weapon[s] == 0 && !test_show() ? EMPTY_K : 1.0f) + LIT_GROW * g_lift[s];   // an empty slot: a smaller tablet
+        const Vec3 sz{size[0] * k, size[1] * k, size[2] * k};
+        const Vec3 p = at + scaled(wr, QUARTER[s][0] * dx) + scaled(wu, QUARTER[s][1] * dy) + scaled(wt, LIT_M * g_lift[s])
+                     - rotate(turn, Vec3{centre[0] * sz.x, centre[1] * sz.y, centre[2] * sz.z});
+        poolshow::panel(poolshow::TABLET_FIRST + s, p, turn, sz);
         ++g_placed;
     }
     poolshow::panel(poolshow::BACKDROP, at + scaled(wt, -BACK_M) - rotate(back_turn, Vec3{back_centre[0] * back[0], back_centre[1] * back[1], back_centre[2] * back[2]}),
@@ -120,9 +166,10 @@ void pose() {
 }
 
 std::string state_json() {
-    char t[200];
-    std::snprintf(t, sizeof t, ",\"tablets\":{\"open\":%s,\"opens\":%d,\"placed\":%d,\"at\":[%.3f,%.3f,%.3f]}", g_open ? "true" : "false", g_opens, g_placed,
-                  g_anchor.x, g_anchor.y, g_anchor.z);
+    char t[320];
+    std::snprintf(t, sizeof t, ",\"tablets\":{\"open\":%s,\"opens\":%d,\"placed\":%d,\"at\":[%.3f,%.3f,%.3f],\"lit\":%d,\"taken\":%d,\"takes\":%d,\"weapons\":[%u,%u,%u,%u]}",
+                  g_open ? "true" : "false", g_opens, g_placed, g_anchor.x, g_anchor.y, g_anchor.z, g_pick.lit, g_taken, g_takes, g_weapon[0], g_weapon[1],
+                  g_weapon[2], g_weapon[3]);
     return t;
 }
 

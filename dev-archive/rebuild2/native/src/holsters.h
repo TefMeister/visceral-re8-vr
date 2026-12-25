@@ -29,6 +29,7 @@
 #pragma once
 #include "base.h"
 
+#include <cstdint>
 #include <string>
 
 namespace vr8::holsters {
@@ -58,6 +59,10 @@ void pose();      // PrepareRendering post, before pool::pose(): the open row's 
 // THE RULE every body spot follows (the pouch's, RE8-155): metres right / up / forward of the head, turned with the head's
 // left / right only, the head held where it was while the fly switch is on. Room space, as the bridge hands it over.
 bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room);
+// 2026-12-25 (RE8-246 T4, the weapon tablets): the weapon in spot s's quick slot by its number, 0 = none (a read, asks for nothing) ...
+uint32_t slot_weapon(int s);
+// ... and that weapon taken in hand, or put away when it is the one in hand: asked of the request gate, as RG in the spot does
+void take(int s);
 bool aim_back();  // the right grip belongs to a holster now, not to the game's aim (plugin.cpp writes S_BLOCK_AIM)
 std::string state_json();   // for evp_state.json: ,"holsters":{"in":"<key>"|"",...}
 

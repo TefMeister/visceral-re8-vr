@@ -10,7 +10,7 @@
 // right, left hip down left, left shoulder up left), on ONE square backdrop behind the four.
 //
 // STEP T2 (b308): the pieces exist and are seen: the backdrop and the four bare tablets, from the model tablets.txt
-// names (poolshow.h). No guns on them, no pick yet. Numbers in tablets.txt (all optional):
+// names (poolshow.h). No guns on them yet. Numbers in tablets.txt (all optional):
 //     size <x> <y> <z>        the tablet model's scale (its own box decides what that is in cm)
 //     backsize <x> <y> <z>    the backdrop's
 //     turn <x> <y> <z>        degrees, the model's own turn so its face looks at the player
@@ -18,7 +18,11 @@
 //     backturn <x> <y> <z>    the backdrop model's own turn
 //     gap <cm>                between the tablets' middles, across and up
 //     show 1                  the tablets stand in front of the hand all the time (a test look, no B needed)
-// Switch "tablets" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
+// STEP T4 (2026-12-25): THE PICK. The way the right hand moves from where the hold began lights one of the four (tabletmath.h): it
+// comes LIT_M towards the player and grows, with a tick; B let go takes that quick slot's weapon by the holsters' own route
+// (holsters::take: the weapon in hand is put away instead), nothing lit = nothing taken. An empty slot's tablet is smaller and
+// cannot be lit. They do not open behind one of the game's screens nor while a hand is off the gun for its reload.
+// Switch "tablets" in off.txt. [T1, T2 verified-live 2026-12-25, simulator, robot; note 2026-12-24c. T4 compile-verified 2026-12-25]
 #pragma once
 #include <string>
 
@@ -28,6 +32,8 @@ constexpr float PUSH_M = 0.10f;          // further from the head than the hand 
 constexpr float BACK_M = 0.03f;          // the backdrop stands this far behind the tablets
 constexpr float GAP_CM = 16.0f;          // between two tablets' middles (a 12 x 19 cm tablet: across 16, up 22)
 constexpr float GAP_UP_K = 1.4f;
+constexpr float LIT_M = 0.03f, LIT_GROW = 0.15f, LIFT_S = 0.10f;   // the lit one: this much nearer and bigger, over this long
+constexpr float EMPTY_K = 0.7f;          // an empty slot's tablet
 
 void frame();     // UpdateBehavior pre, after bbutton::frame() and before poolshow::frame()
 void pose();      // PrepareRendering post, before poolshow::pose()
