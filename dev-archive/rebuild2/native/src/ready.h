@@ -18,7 +18,7 @@ struct Snapshot {
     bool hands_are_players = false;
     // DC-005 (2026-12-25): one of the game's own screens is up (the case, the pause menu, the typewriter). The game counts them:
     // app.GUIManager.exclusiveArrayLastIndex is 0 in play and 1 with each of the three [measured 2026-12-25]. Taking a weapon, a
-    // magazine or a shell and B's tap stand still then. Switch "screens" in off.txt (then it is always false).
+    // magazine or a shell and B's tap stand still then. The Duke's shop counts too, by the game's own flag (isEnableShopEventFlow). Switch "screens" in off.txt (then it is always false).
     bool screen_open = false;
 };
 

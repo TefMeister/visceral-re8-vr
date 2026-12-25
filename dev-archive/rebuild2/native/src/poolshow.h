@@ -33,11 +33,15 @@ constexpr int NUMBERS = 8;                                                   // 
 enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, PANELS = 5,               // the sheet behind, four tablets (T4 lights a tablet by moving it)
                    SHELL_EXPLOSIVE = PANELS, SHELL_FLASH,                    // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
                    CARD_FIRST, NUMBERS_FIRST = CARD_FIRST + CARDS,           // T3: a weapon's own card; its ammo in digits (cardnums.h)
-                   PIECES = NUMBERS_FIRST + NUMBERS };
+                   MORE_FIRST = NUMBERS_FIRST + NUMBERS,                     // RE8-270: the pieces of cards 5 to 8 (more())
+                   PIECES = MORE_FIRST + 4 };
 
 void frame();                 // UpdateBehavior pre, after pool::frame(): the settings file, the making steps, show / hide
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
 void want_panels(int first, int count);   // asked every frame they may be needed soon: made ahead of the first show
+// 2026-12-25 (RE8-270): piece MORE_FIRST + i (0..3) with that weapon's card on it, a plain tablet when it has none: a second piece of the same
+// picture, for a card that may stand beside the first one. Which piece it is
+int more(int i, uint32_t weapon);
 int card(uint32_t weapon);     // the piece that is this weapon's card, -1 = it has none (tablets.txt names none)
 bool panel_ready(int index);
 bool panel_shown(int index);   // asked on the last frame too: it is drawn on this one

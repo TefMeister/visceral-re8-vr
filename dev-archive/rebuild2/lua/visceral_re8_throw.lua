@@ -44,6 +44,16 @@ function T.take(bomb, now)
     return now - at <= T.KEEP_S
 end
 
+-- one of the game's own screens is up, or the Duke's shop: a trigger let go behind it throws nothing (seen 2026-12-25: with the shop up
+-- the bomb flew). The same two answers native/src/ready.cpp goes by; the shop's own flag, since its wall is a model and no drawn screen.
+function T.screen_open()
+    local ok, up = pcall(function()
+        local gui = sdk.get_managed_singleton("app.GUIManager")
+        return gui ~= nil and (gui:get_field("exclusiveArrayLastIndex") > 0 or gui:call("get_isEnableShopEventFlow") == true)
+    end)
+    return ok and up or false
+end
+
 -- the throwable in the hand as that number, nil = none (the game's own type says what is one: bombs and mines)
 function T.address_of(weapon)
     if weapon == nil then return nil end

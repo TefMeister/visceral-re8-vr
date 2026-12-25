@@ -67,7 +67,8 @@ float g_file_at = -1000.0f, g_steady_since = -1.0f, g_step_at = -1000.0f, g_vali
 unsigned g_frame = 1, g_generation = ~0u;
 int g_logged = 0;
 
-int model_of(int piece) { return piece >= NUMBERS_FIRST ? NUMBERS_MODEL : piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int g_more[PIECES - MORE_FIRST] = {};   // the model of each piece from MORE_FIRST on: a card's, 0 = the plain tablet's
+int model_of(int piece) { return piece >= MORE_FIRST ? g_more[piece - MORE_FIRST] : piece >= NUMBERS_FIRST ? NUMBERS_MODEL : piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
 
 // a changed path: the old pieces are let go by their version, new ones are made on ask
 bool set_model(Model& m, const std::string& mesh, const std::string& mat) {
@@ -254,6 +255,12 @@ void frame() {
 void want_panels(int first, int count) {
     for (int i = first; i < first + count && i < PIECES; ++i)
         if (i >= 0) { g_piece[i].wanted = true; g_piece[i].wanted_frame = g_frame; }
+}
+
+int more(int i, uint32_t weapon) {
+    const int c = card(weapon);
+    g_more[i] = c >= 0 ? CARD_MODEL_FIRST + c - CARD_FIRST : 0;
+    return MORE_FIRST + i;
 }
 
 int card(uint32_t weapon) {

@@ -2,18 +2,23 @@
 #define _CRT_SECURE_NO_WARNINGS   // plain C file calls, as gamevalues.cpp
 #include "holsters.h"
 
+#include "backspots.h"
 #include "bridge.h"
 #include "gateload.h"
 #include "gate.h"
 #include "gun.h"
 #include "gunpick.h"
+#include "heal.h"
+#include "holstermath.h"
 #include "leftgrip.h"
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
 #include "ready.h"
 #include "switches.h"
+#include "things.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -21,29 +26,29 @@
 namespace vr8::holsters {
 
 namespace {
+using things::Thing;
 float g_cm[SPOTS][4] = {};                 // right, up, forward, size (cm) as last read
 bool g_read_ok = false;
 float g_read_at = -1000.0f;
 int g_in = -1;                             // the spot the right controller is in, -1 = none
 float g_in_d = -1.0f;                      // its distance from that spot's middle (m)
-// the game's melee weapons by their number, asked of the game (createItemCore -> app.WeaponMeleeCore) [measured 2026-12-25];
-// ri3044 and ri3058, ri3096, ri3118 are app.WeaponThrowableCore: a bomb or a mine
-constexpr const char* MELEE[] = {"ri3022", "ri3034", "ri3112", "ri3123"};
-bool is_melee(const std::string& id) {
-    for (const char* m : MELEE) if (id.rfind(m, 0) == 0) return true;
-    return false;
-}
-// the throwables: the item's number and its object's name, asked of the game the same way [measured 2026-12-25]
-struct Throwable { uint32_t id; const char* name; };
-constexpr Throwable THROWABLE[] = {{1042576120u, "ri3044"}, {1131327709u, "ri3058"}, {3652020516u, "ri3096"}, {1617108900u, "ri3118"}};
-uint32_t throwable_in_hand() {   // its number, 0 = none: the gun reader finds no gun core on a throwable
+// what the hand holds when it is no gun (the gun reader finds a transform and no gun core): one of thingslist.h's copies by its object's
+// name, nullptr = a gun, nothing, or something else. The four melee weapons and four of the bombs were asked of the game (createItemCore)
+// [measured 2026-12-25]; the mine and the other copies come from the files [measured in the files; that a mine in the hand reads so: not run]
+const things::Copy* thing_in_hand() {
     const auto& g = gun::now();
-    if (g.transform == nullptr || g.core != nullptr) return 0;
-    for (const auto& t : THROWABLE) if (g.id.rfind(t.name, 0) == 0) return t.id;
-    return 0;
+    return g.transform == nullptr || g.core != nullptr ? nullptr : things::of_object(g.id.c_str());
 }
+uint32_t throwable_in_hand() {   // its number, 0 = none
+    const things::Copy* c = thing_in_hand();
+    return c != nullptr && things::throwable(c->thing) ? c->id : 0;
+}
+holstermath::Press g_press;                // the press under way (holstermath.h)
+Thing g_second[SPOTS] = {Thing::NONE, Thing::NONE, Thing::NONE, Thing::NONE};   // second_items.txt
+float g_second_at = -1000.0f;
+int g_right_in = -1;                       // the right hand's spot of all six: 0..3 = TABLE, SPOTS.. = backspots.h's, -1 = none
+Vec3 g_press_hand{};                       // the right controller when the press began (the log says how far it went)
 bool g_aim_back = false;                   // the right grip is not the game's aim now (holsters.h, aim_back)
-bool g_rg_was = false;                     // the right grip last frame (step B: a press is its edge)
 
 // THE QUICK SLOT, as the game names it (b258, 2026-12-17). b254-b257 handed getItemFromQuickSlot a plain number and the
 // call threw every time [measured: "failed" for 0..7]. The game's own type list says why [inferred-static 2026-12-17,
@@ -122,33 +127,70 @@ MO* slot_item(int s, const char* who) {
     return item;
 }
 
-// made by the request gate (RULE 5): the gun of spot s's quick slot, drawn. `who`: what asked ("RG in", "the tablet of")
-void draw_from(int s, const char* who) {
-    const Spot& sp = TABLE[s];
-    const uint32_t bomb = throwable_in_hand();
-    g_aim_back = bomb != 0;   // a gun drawn with the grip kept shut aims as ever; a throwable must not see this press
-    MO* item = slot_item(s, who);
-    if (item == nullptr) return;
-    auto* td = item->get_type_definition();
-    const uint32_t id = item_id(item), in_hand = bomb != 0 ? bomb : item_id(gun::now().core);
-    if (td->is_derived_from("app.WeaponThrowableCore")) g_aim_back = true;
-    // the knife: the gun reader has its transform but no gun core, so its number cannot be matched; a melee weapon in hand
-    // and a melee weapon in this slot count as the same one (Village's slots hold one knife) [measured 2026-12-22]
-    // DC-006 (2026-12-24): "a weapon with no gun core" is a pipe bomb or a mine too: it went away and no knife came. Now the
-    // thing in hand must be a melee weapon by its number
-    const std::string& held = gun::now().id;
-    const bool melee_back = !td->is_derived_from("app.WeaponGunCore") && gun::now().transform != nullptr && gun::now().core == nullptr
-                            && is_melee(held);
-    if (item == gun::now().core || (id != 0 && id == in_hand) || melee_back) {
-        // RE8-220 step C: RG in the spot of the gun in hand puts it back there
-        char back[128];
-        std::snprintf(back, sizeof back, "holsters: %s %s with its own gun in hand (%u, %s)", who, sp.key, id, gunpick::name_of_item(id));
-        gunpick::put_away(back);
+// is this item of the case what the hand holds. Guns and throwables by their number. The knife: the gun reader has its transform but no gun
+// core, so its number cannot be matched; a melee weapon in hand and a melee item count as the same one (Village's slots hold one knife)
+// [measured 2026-12-22]. DC-006 (2026-12-24): the thing in hand must be a melee weapon by its name (a bomb has no gun core either);
+// 2026-12-25 (RE8-270): and the item must be one too: with the knife in hand a bomb's spot put the knife away instead of giving the bomb.
+bool in_hand(MO* item) {
+    auto* td = is_managed(item) ? item->get_type_definition() : nullptr;
+    if (td == nullptr) return false;
+    if (item == gun::now().core) return true;
+    const things::Copy* thing = thing_in_hand();
+    if (thing != nullptr && thing->thing == Thing::KNIFE) return td->is_derived_from("app.WeaponMeleeCore");
+    const uint32_t id = item_id(item);
+    return id != 0 && id == (thing != nullptr ? thing->id : item_id(gun::now().core));
+}
+
+const char* say_item(uint32_t id) {   // a word for the log
+    const Thing t = things::of_item(id);
+    return t != Thing::NONE ? things::name(t) : gunpick::name_of_item(id);
+}
+
+// made by the request gate (RULE 5): this item in the hand, or put away when it is what the hand holds (RE8-220 step C)
+void draw_item(MO* item, const char* from) {
+    const uint32_t id = item_id(item), bomb = throwable_in_hand();
+    if (item->get_type_definition()->is_derived_from("app.WeaponThrowableCore")) g_aim_back = true;
+    char say[192];
+    if (in_hand(item)) {
+        std::snprintf(say, sizeof say, "holsters: %s with that in hand (%u, %s)", from, id, say_item(id));
+        gunpick::put_away(say);
         return;
     }
-    char say[160];
-    std::snprintf(say, sizeof say, "holsters: %s %s: quick slot %s holds gun %u (%s; in hand %u)", who, sp.key, sp.slot, id, gunpick::name_of_item(id), in_hand);
+    std::snprintf(say, sizeof say, "holsters: %s: %u (%s; in hand %u)", from, id, say_item(id), bomb != 0 ? bomb : item_id(gun::now().core));
     gunpick::equip_item(item, say);
+}
+
+// ... the weapon of spot s's quick slot. `who`: what asked ("RG in", "the tablet of")
+void draw_from(int s, const char* who) {
+    g_aim_back = throwable_in_hand() != 0;   // a gun drawn with the grip kept shut aims as ever; a throwable must not see this press
+    MO* item = slot_item(s, who);
+    if (item == nullptr) return;
+    char from[96];
+    std::snprintf(from, sizeof from, "%s %s, quick slot %s", who, TABLE[s].key, TABLE[s].slot);
+    draw_item(item, from);
+}
+
+// ... a thing of thingslist.h, out of the case by its number
+void draw_thing(Thing t, const std::string& who) {
+    g_aim_back = throwable_in_hand() != 0;
+    MO* item = things::in_case(t);
+    if (item == nullptr) { LOGI("%s holsters: %s: no %s in the case: nothing drawn", TAG, who.c_str(), things::name(t)); return; }
+    draw_item(item, who.c_str());
+}
+void ask_thing(Thing t, const std::string& who) {
+    if (t == Thing::MED) { heal::ask(who.c_str()); return; }   // drunk, not drawn; it asks the gate itself
+    gate::ask(gate::Kind::GunPick, [t, who]() { draw_thing(t, who); });
+}
+
+// what a press in spot s can mean, asked as it begins (reads only). One meaning = it counts at once
+holstermath::Means means(int s) {
+    using holstermath::Means;
+    const Thing second = switches::off("seconditems") ? Thing::NONE : g_second[s];
+    if (second == Thing::NONE) return Means::ONLY_MAIN;
+    MO* main = slot_item(s, nullptr);
+    if (main != nullptr && (in_hand(main) || things::of_item(item_id(main)) == second)) return Means::ONLY_MAIN;
+    MO* other = second != Thing::MED ? things::in_case(second) : nullptr;
+    return other != nullptr && in_hand(other) ? Means::ONLY_SECOND : Means::TWO;
 }
 
 Quat qnorm(Quat q) {
@@ -162,23 +204,7 @@ void read_file() {
     const float now = now_s();
     if (now - g_read_at < FILE_EVERY_S) return;
     g_read_at = now;
-    float v[SPOTS][4];
-    for (int s = 0; s < SPOTS; ++s) { v[s][0] = TABLE[s].right_cm; v[s][1] = TABLE[s].up_cm; v[s][2] = TABLE[s].fwd_cm; v[s][3] = TABLE[s].size_cm; }
-    if (FILE* in = _wfopen(paths::data(FILE_NAME).c_str(), L"r"); in != nullptr) {
-        bool ok = true;
-        for (int s = 0; s < SPOTS && ok; ++s)
-            for (int a = 0; a < 4 && ok; ++a) {
-                float x = 0.0f;
-                if (std::fscanf(in, "%f", &x) != 1 || !std::isfinite(x)) { ok = false; break; }
-                v[s][a] = x;
-            }
-        std::fclose(in);
-    }
-    bool changed = !g_read_ok;
-    for (int s = 0; s < SPOTS; ++s) {
-        const float c[4] = {clampf(v[s][0], RIGHT_LO, RIGHT_HI), clampf(v[s][1], UP_LO, UP_HI), clampf(v[s][2], FWD_LO, FWD_HI), clampf(v[s][3], SIZE_LO, SIZE_HI)};
-        for (int a = 0; a < 4; ++a) if (c[a] != g_cm[s][a]) { changed = true; g_cm[s][a] = c[a]; }
-    }
+    const bool changed = read_places(FILE_NAME, TABLE, SPOTS, g_cm) || !g_read_ok;
     g_read_ok = true;
     if (changed)
         for (int s = 0; s < SPOTS; ++s)
@@ -186,8 +212,54 @@ void read_file() {
                  g_cm[s][0], g_cm[s][1], g_cm[s][2], g_cm[s][3]);
 }
 
+// second_items.txt: "<spot> <thing>" a line, # = a remark. Any order; a spot not named has no second thing; the left hip never has one
+void read_second() {
+    const float now = now_s();
+    if (now - g_second_at < FILE_EVERY_S) return;
+    const bool first = g_second_at < 0.0f;
+    g_second_at = now;
+    Thing v[SPOTS] = {Thing::NONE, Thing::NONE, Thing::NONE, Thing::NONE};
+    std::string wrong;
+    if (FILE* in = _wfopen(paths::data(SECOND_FILE).c_str(), L"r"); in != nullptr) {
+        char line[160], key[48], word[48];
+        while (std::fgets(line, sizeof line, in) != nullptr) {
+            if (char* c = std::strchr(line, '#'); c != nullptr) *c = 0;
+            const int n = std::sscanf(line, "%47s %47s", key, word);
+            if (n < 1) continue;
+            int s = 0;
+            while (s < SPOTS && std::strcmp(TABLE[s].key, key) != 0) ++s;
+            Thing t = Thing::NONE;
+            if (n == 2 && s < SPOTS && things::by_name(word, t) && (s != LEFT_HIP || t == Thing::NONE)) v[s] = t;
+            else wrong += std::string(wrong.empty() ? "" : ", ") + key + (n == 2 ? std::string(" ") + word : "");
+        }
+        std::fclose(in);
+    }
+    static std::string wrong_told;
+    if (wrong != wrong_told) { wrong_told = wrong; if (!wrong.empty()) LOGW("%s holsters: second_items.txt: not understood, left out: %s", TAG, wrong.c_str()); }
+    if (!first && std::equal(v, v + SPOTS, g_second)) return;
+    std::copy(v, v + SPOTS, g_second);
+    for (int s = 0; s < SPOTS; ++s) LOGI("%s holsters: %s: RG held %.2f s = %s", TAG, TABLE[s].key, holstermath::HOLD_S, g_second[s] == Thing::NONE ? "nothing of its own (one meaning)" : things::name(g_second[s]));
+}
+
 bool spot_room(int s, Vec3& room) { return body_spot(g_cm[s][0] * 0.01f, g_cm[s][1] * 0.01f, g_cm[s][2] * 0.01f, room); }
 } // namespace
+
+bool read_places(const wchar_t* file, const Spot* table, int n, float (*cm)[4]) {
+    FILE* in = _wfopen(paths::data(file).c_str(), L"r");
+    bool ok = in != nullptr, changed = false;
+    for (int s = 0; s < n; ++s) {
+        const float lo[4] = {RIGHT_LO, UP_LO, FWD_LO, SIZE_LO}, hi[4] = {RIGHT_HI, UP_HI, FWD_HI, SIZE_HI};
+        const float own[4] = {table[s].right_cm, table[s].up_cm, table[s].fwd_cm, table[s].size_cm};
+        for (int a = 0; a < 4; ++a) {
+            float x = 0.0f;
+            ok = ok && std::fscanf(in, "%f", &x) == 1 && std::isfinite(x);
+            const float v = clampf(ok ? x : own[a], lo[a], hi[a]);
+            if (v != cm[s][a]) { cm[s][a] = v; changed = true; }
+        }
+    }
+    if (in != nullptr) std::fclose(in);
+    return changed;
+}
 
 bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room) {
     Vec3 hmd{bridge::read_at(bridge::S_HMD_AT, 0), bridge::read_at(bridge::S_HMD_AT, 1), bridge::read_at(bridge::S_HMD_AT, 2)};
@@ -216,38 +288,53 @@ bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room) {
 }
 
 void frame() {
-    if (switches::off("holsters")) { g_in = -1; g_aim_back = false; return; }
+    if (switches::off("holsters")) { g_in = g_right_in = -1; g_press = {}; g_aim_back = false; backspots::right_hand(-1); return; }
     read_file();
+    read_second();
     const int was = g_in;
-    g_in_d = -1.0f;
     const Vec3 hand{bridge::read_at(bridge::S_RIGHT_AT, 0), bridge::read_at(bridge::S_RIGHT_AT, 1), bridge::read_at(bridge::S_RIGHT_AT, 2)};
-    if (!bridge::live() || bridge::flag(bridge::S_RIGHT_ASLEEP) || !std::isfinite(hand.x)) { g_in = -1; }
-    else {
-        int best = -1;
-        float best_d = 1e9f;
-        for (int s = 0; s < SPOTS; ++s) {
-            Vec3 c{};
-            if (!spot_room(s, c)) continue;
-            const float d = length(hand - c), r = g_cm[s][3] * 0.01f;
-            const bool inside = s == g_in ? d < r * LEAVE_K : d < r;   // in under its size, out past LEAVE_K sizes (no flicker)
-            if (inside && d < best_d) { best = s; best_d = d; }
-        }
-        g_in = best;
-        g_in_d = best >= 0 ? best_d : -1.0f;
+    const bool awake = bridge::live() && !bridge::flag(bridge::S_RIGHT_ASLEEP) && std::isfinite(hand.x);
+    constexpr int ALL = SPOTS + backspots::SPOTS;   // the four and the two on the back: the nearer middle has the hand
+    float d[ALL], r[ALL];
+    for (int i = 0; i < ALL; ++i) {
+        Vec3 c{};
+        bool there = awake;
+        if (i < SPOTS) { there = there && spot_room(i, c); r[i] = g_cm[i][3] * 0.01f; }
+        else { r[i] = 0.0f; there = there && backspots::place(i - SPOTS, c, r[i]); }
+        d[i] = there ? length(hand - c) : -1.0f;
     }
-    // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
-    const bool rg = bridge::flag(bridge::S_R_GRIP);
+    g_right_in = holstermath::nearest(d, r, ALL, g_right_in, LEAVE_K);
+    g_in = g_right_in < SPOTS ? g_right_in : -1;
+    g_in_d = g_in >= 0 ? d[g_in] : -1.0f;
     // DC-005 (2026-12-25): not in a film and not behind one of the game's screens
     // 2026-12-25 (RE8-224): nor while the right hand loads the Wolfsbane: its RG at the hip takes rounds
-    const bool here = g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open && !gateload::active();
-    if (!rg) g_aim_back = here;   // before the press: the script hands the grip over a frame before this part sees it
-    if (rg && !g_rg_was && here) {
-        const int s = g_in;
+    const bool closed = !awake || bridge::flag(bridge::S_CUTSCENE) || ready::now().screen_open || gateload::active();
+    backspots::right_hand(!closed && g_right_in >= SPOTS ? g_right_in - SPOTS : -1);
+    // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
+    const bool rg = bridge::flag(bridge::S_R_GRIP);
+    if (!rg) g_aim_back = !closed && g_right_in >= 0;   // before the press: the script hands the grip over a frame before this part sees it
+    // ... and it stays the holster's while a press waits for its meaning, until draw_item / draw_from says otherwise
+    holstermath::Means can = holstermath::Means::TWO;
+    if (g_press.begins(rg, g_in, closed)) {
+        can = means(g_in);
+        g_press_hand = hand;
         bridge::pulse(1, 0.6f);   // RE8-221
-        LOGI("%s holsters: RG pressed in the %s holster: asked of the request gate", TAG, TABLE[s].key);
-        gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "RG in"); });
     }
-    g_rg_was = rg;
+    const holstermath::Does does = g_press.step(rg, g_in, closed, can, now_s(), length(hand - g_press_hand));
+    if (does != holstermath::Does::NOTHING) {
+        const int s = g_press.spot;
+        const bool second = does == holstermath::Does::SECOND, waited = g_press.held_s > 0.0f;
+        char how[96] = "at the press: one meaning";
+        if (waited) std::snprintf(how, sizeof how, "%s after %.2f s, the hand %.0f cm from where it was pressed",
+                                  second ? "still held in the spot" : rg ? "pulled out of the spot" : "let go", g_press.held_s, length(hand - g_press_hand) * 100.0f);
+        LOGI("%s holsters: RG in the %s holster, %s: %s: asked of the request gate", TAG, TABLE[s].key, how, second ? things::name(g_second[s]) : "its quick slot's weapon");
+        if (second) {
+            if (waited && things::in_case(g_second[s]) != nullptr) bridge::pulse(1, 0.9f);   // it tripped; nothing there = nothing felt
+            ask_thing(g_second[s], std::string("RG held in ") + TABLE[s].key);
+        } else {
+            gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "RG in"); });
+        }
+    }
     if (g_in != was) {
         static int told = 0;
         if (told++ < 200) {
@@ -264,6 +351,7 @@ uint32_t slot_weapon(int s) {
 void take(int s) {
     if (s >= 0 && s < SPOTS) gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "the tablet of"); });
 }
+void take_thing(Thing t) { ask_thing(t, "its card"); }
 bool aim_back() { return g_aim_back; }
 
 void pose() {
@@ -276,9 +364,11 @@ void pose() {
 }
 
 std::string state_json() {
-    char text[96];
-    std::snprintf(text, sizeof text, ",\"holsters\":{\"in\":\"%s\",\"cm\":%.1f}", g_in >= 0 ? TABLE[g_in].key : "", g_in_d >= 0.0f ? g_in_d * 100.0f : -1.0f);
-    return text;
+    char text[224];
+    std::snprintf(text, sizeof text, ",\"holsters\":{\"in\":\"%s\",\"cm\":%.1f,\"waits\":%s,\"aim_back\":%s,\"second\":[\"%s\",\"%s\",\"%s\",\"%s\"]}", g_in >= 0 ? TABLE[g_in].key : "",
+                  g_in_d >= 0.0f ? g_in_d * 100.0f : -1.0f, g_press.waits ? "true" : "false", g_aim_back ? "true" : "false",
+                  things::name(g_second[0]), things::name(g_second[1]), things::name(g_second[2]), things::name(g_second[3]));
+    return text + backspots::state_json();
 }
 
 } // namespace vr8::holsters

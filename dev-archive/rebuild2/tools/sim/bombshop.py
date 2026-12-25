@@ -1,5 +1,6 @@
-"""bombshop.py -- RE8-262 (2026-12-25): A TRIGGER LET GO IN THE DUKE'S SHOP THROWS NOTHING. The shop's own wall (GUIShopBg, what
-re8_vr.lua knows the shop by) is opened by script where the robot stands and closed again by the game's own call; no shop data, no OK.
+"""bombshop.py -- RE8-262 (2026-12-25): A TRIGGER LET GO IN THE DUKE'S SHOP THROWS NOTHING. The game is told "the shop is entered" by its
+own call (enterShopEvent) and the shop's wall is shown where the robot stands; left again by the game's own calls; no shop data, no OK.
+A stand-in: the real shop next to the Duke has not been tried. Run it in a save IN PLAY: in a film nothing can be thrown, so all passes.
     python bombshop.py 1042576120 [picture folder]
   1  RT held, the shop comes up, RT let go in it, the shop closed      the bomb is still in the hand
   2  RT pressed and let go while the shop is up                         still in the hand
@@ -12,11 +13,11 @@ import gameshot, playround as T, probe, rackround as R
 
 HASH = 'sdk.find_type_definition("via.murmur_hash"):get_method("calc32"):call(nil, "ShopBg")'
 MAKE = '''local gm = sdk.get_managed_singleton("app.GUIManager")
-_G.__shop = gm:call("createGUI(System.UInt32, System.Boolean)", %s, true); return __shop and "made" or "no handle"''' % HASH
+_G.__shop = gm:call("createGUI(System.UInt32, System.Boolean)", %s, true); gm:call("enterShopEvent"); return __shop and "made" or "no handle"''' % HASH
 SHOW = '''local d = __shop and __shop:get_field("<driver>k__BackingField"); if d == nil then return "no driver" end
 local a, e = pcall(function() d:call("set_drawSuspend", false) end); local b, f = pcall(function() d:call("onShow", true) end)
 return "open " .. tostring(a) .. " " .. tostring(b) .. " " .. tostring(e or f or "") .. " suspended " .. tostring(d:call("get_drawSuspend"))'''   # (made and shown in one go threw)
-CLOSE = 'sdk.get_managed_singleton("app.GUIManager"):call("suicideGUIShop"); return "closed"'
+CLOSE = 'local gm = sdk.get_managed_singleton("app.GUIManager"); gm:call("suicideGUIShop"); gm:call("leaveShopEvent"); return "closed"'
 
 def ask(text): r = str(probe.run(text)); print("      " + r.strip().replace("\n", " ")[:150], flush=True); return r
 

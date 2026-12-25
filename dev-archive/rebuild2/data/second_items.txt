@@ -1,0 +1,8 @@
+# second_items.txt -- the SECOND thing of a holster: the right grip kept held there (0.35 s) draws it, a short press or a pull out of the
+# spot draws the main weapon as ever (RE8-270; native/src/holsters.h). Read again within half a second of a change.
+# One line a spot: right_shoulder, right_hip, left_shoulder. The left hip has none. No line, or "none" = one meaning, no waiting.
+# Things: knife pipebomb mine flash grenade med none
+# A first guess, Tefa chooses. (The left shoulder's quick slot holds the knife as the game sets it: while it does, both presses are the knife.)
+left_shoulder knife
+right_hip pipebomb
+right_shoulder mine

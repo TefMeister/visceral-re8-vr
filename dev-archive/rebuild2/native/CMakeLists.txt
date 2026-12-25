@@ -22,6 +22,10 @@ add_library(visceral_re8 SHARED
     src/poolmake.cpp
     src/poolshow.cpp
     src/tablets.cpp
+    src/things.cpp
+    src/backspots.cpp
+    src/heal.cpp
+    src/padpress.cpp
     src/cardnums.cpp
     src/armstretch.cpp
     src/bodyposer.cpp
@@ -128,6 +132,12 @@ endif()
 add_executable(cardnumstest EXCLUDE_FROM_ALL tests/cardnumstest.cpp)
 if(MSVC)
     target_compile_options(cardnumstest PRIVATE /utf-8 /W4)
+endif()
+
+# what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game
+add_executable(holstertest EXCLUDE_FROM_ALL tests/holstertest.cpp)
+if(MSVC)
+    target_compile_options(holstertest PRIVATE /utf-8 /W4)
 endif()
 
 # the SHIPPED rule of picking a weapon tablet (src/tabletmath.h), no game (2026-12-25, RE8-246)

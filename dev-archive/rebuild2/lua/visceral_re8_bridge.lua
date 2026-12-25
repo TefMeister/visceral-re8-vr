@@ -32,7 +32,7 @@ local S_L_X, S_L_Y, S_R_A, S_R_B = 44, 45, 46, 47
 local S_L_GRIP_AXIS, S_R_GRIP_AXIS = 48, 49
 local S_LEFT_TURN, S_RIGHT_TURN = 50, 54
 local S_R_STICK_CLICK = 58
-local S_COUNT = 67   -- 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due)
+local S_COUNT = 68   -- 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due); 2026-12-25: 67 = a button pressed for the player
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
 -- off.txt when `scriptbody` is asked for: the loader's own placing and its own slide stand then.
@@ -125,6 +125,8 @@ re.on_pre_application_entry("UpdateHID", function()
         rawset(_G, "__visceral_block_aim", noaim ~= nil and noaim > 0.5)
         local game_b = arr:read_float(ARRAY_DATA_AT + 66 * 4)   -- 2026-12-22 (RE8-246 T1, bbutton.h): 0 = B as it is, 1 = none, 2 = pressed
         rawset(_G, "__visceral_game_b", game_b ~= nil and math.floor(game_b + 0.5) or 0)
+        local press = arr:read_float(ARRAY_DATA_AT + 67 * 4)    -- 2026-12-25 (RE8-270, padpress.h): 0 = none, 1 = heal, 2 = map / journal
+        rawset(_G, "__visceral_press", press ~= nil and math.floor(press + 0.5) or 0)
         rawset(_G, "__visceral_rumble_scale", (scale ~= nil and scale >= 1.0) and (scale - 1.0) or nil)
         for hand = 0, 1 do
             local amp = arr:read_float(ARRAY_DATA_AT + (61 + hand) * 4)

@@ -92,7 +92,10 @@
 #include "tablets.h"
 #include "puppet.h"
 #include "gunpick.h"
+#include "backspots.h"
+#include "heal.h"
 #include "holsters.h"
+#include "padpress.h"
 #include "quickcross.h"
 #include "reload.h"
 #include "rack.h"
@@ -119,14 +122,17 @@ void on_update() {
     ready::refresh();
     menubutton::frame();                           // 2026-12-25 (RE8-256): the menu press reaches the game with a pad connected too
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
-    if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); return; }
+    if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); padpress::let_go(); return; }
     bbutton::frame();                              // 2026-12-22 (RE8-246 T1): B's tap and hold, before every part that reads them
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
     if (!switches::off("puppet")) gunpick::frame();  // 2026-12-17 (RE8-174): which known guns the case holds, once a second
     holsters::frame();                             // 2026-12-17 (RE8-160): the four holster spots, the right hand in / out
+    backspots::frame();                            // 2026-12-25 (RE8-270): the med drink and the journal on the back; holsters says whose the right hand is
+    heal::frame();                                 // ... was one drunk
     if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
     gate::run();                                   // what the parts asked for last frame is made here, only here
+    padpress::frame();                             // 2026-12-25 (RE8-270): a button of the game's own pressed for the player, as the gate said
     tablets::frame();                              // 2026-12-22 (RE8-246): the weapon tablets: open on B held, where they stand
     if (!switches::off("pool")) poolshow::frame(); // ... and their pieces' making steps, show / hide (rule 4, as the pool's)
     if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
@@ -176,7 +182,7 @@ void on_prepare_rendering() {
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
-    if (!switches::off("leftgrip")) holsters::pose();   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
+    if (!switches::off("leftgrip")) { holsters::pose(); backspots::pose(); }   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
     if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand
     if (!switches::off("haptics")) haptics::pose();     // 2026-12-22 (RE8-221): the left-on-gun flag and the rumble strength, for the script
     if (!switches::off("solids")) solids::place();      // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes, before the hands are pushed

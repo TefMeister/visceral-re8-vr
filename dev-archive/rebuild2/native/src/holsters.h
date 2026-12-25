@@ -25,9 +25,18 @@
 // So RG is not handed over as aim (aim_back() -> the bridge's S_BLOCK_AIM) while the open hand is in a spot, and through a press
 // made there when a throwable is drawn or in hand, until RG is let go. A throwable's own spot takes it back like a gun's.
 // The quick-slot cross as the four holster points is quickcross.cpp.
+// TWO THINGS A SPOT (2026-12-25, RE8-270, Tefa: "is there a way to add knife, land mine, pipe bomb, as alternitive to the 3 main
+// hlosters, all except left hip - drawn with the long hold of RG?"): a short press, or the hand pulled out of the spot, is the quick slot's
+// weapon as ever; RG held HOLD_S in the spot is the spot's SECOND thing (holstermath.h, the rule; native/tests/holstertest.cpp). Which thing
+// that is: second_items.txt, one line a spot, "<spot> <thing>" with thingslist.h's words, read again as holsters.txt is. The second thing
+// comes out of the case by its number: it needs no quick slot. The left hip has one meaning always. A spot whose quick slot holds that very
+// thing (the knife at the left shoulder, as the game sets it) has one meaning too. This file does not change what a quick slot holds.
+// The right hand's two spots on the back (backspots.h) are chosen here with the four, so one press is never two spots'.
+// Switch "seconditems" in off.txt: every press is the main weapon's, at once, as before.
 // Switch "holsters" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
+#include "thingslist.h"
 
 #include <cstdint>
 #include <string>
@@ -36,6 +45,8 @@ namespace vr8::holsters {
 
 constexpr int SPOTS = 4;
 constexpr const wchar_t* FILE_NAME = L"holsters.txt";
+constexpr const wchar_t* SECOND_FILE = L"second_items.txt";
+constexpr int LEFT_HIP = 2;                   // the one spot with no second thing
 constexpr float FILE_EVERY_S = 0.5f;          // re-read twice a second (the Holsters tab tunes it live)
 constexpr float LEAVE_K = 1.4f;               // a hand inside stays inside until this many sizes away (b178: 20 cm in, 28 out)
 // the ends the file's numbers are kept inside (cm): the Holsters tab's slider ends
@@ -59,10 +70,13 @@ void pose();      // PrepareRendering post, before pool::pose(): the open row's 
 // THE RULE every body spot follows (the pouch's, RE8-155): metres right / up / forward of the head, turned with the head's
 // left / right only, the head held where it was while the fly switch is on. Room space, as the bridge hands it over.
 bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room);
+// n spots' right / up / forward / size (cm) out of a file of plain numbers, the table's own where the file has none; true = something changed
+bool read_places(const wchar_t* file, const Spot* table, int n, float (*cm)[4]);
 // 2026-12-25 (RE8-246 T4, the weapon tablets): the weapon in spot s's quick slot by its number, 0 = none (a read, asks for nothing) ...
 uint32_t slot_weapon(int s);
 // ... and that weapon taken in hand, or put away when it is the one in hand: asked of the request gate, as RG in the spot does
 void take(int s);
+void take_thing(things::Thing t);   // 2026-12-25 (RE8-270): the same for a thing of thingslist.h, by its number; the med drink is drunk (heal.h)
 bool aim_back();  // the right grip belongs to a holster now, not to the game's aim (plugin.cpp writes S_BLOCK_AIM)
 std::string state_json();   // for evp_state.json: ,"holsters":{"in":"<key>"|"",...}
 

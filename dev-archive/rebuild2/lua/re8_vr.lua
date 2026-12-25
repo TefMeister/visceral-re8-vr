@@ -372,7 +372,7 @@ local function update_pad_device(device)
     local visceral_bomb = visceral_throw ~= nil and visceral_throw.address_of(re8vr.weapon) or nil
     local visceral_wound = visceral_throw ~= nil and visceral_throw.step(visceral_bomb, vrmod:is_action_active(action_trigger, right_joystick),
         is_inventory_open or is_map_open or re8vr.is_in_cutscene or not re8vr.can_use_hands
-        or os.clock() - last_shop_open_time < 0.3, os.clock())   -- (the Duke's shop: a trigger let go behind it throws nothing)
+        or (visceral_bomb ~= nil and visceral_throw.screen_open()), os.clock())
     if is_inventory_open then visceral_bomb = nil end   -- in the case the buttons are the case's
 
     -- VISCERAL 2026-12-22 (RE8-223, native/src/rack.h): no shot while the plugin says a pump is due
@@ -439,6 +439,15 @@ local function update_pad_device(device)
         re8vr.wants_heal = false
     end
     
+    -- VISCERAL 2026-12-25 (RE8-270, native/src/padpress.h): the med drink and the journal from the back: the game's own button, pressed
+    -- for the player as long as a tap
+    local visceral_press = rawget(_G, "__visceral_press") or 0
+    if visceral_press == 1 and not is_inventory_open then
+        cur_button = cur_button | via.hid.GamePadButton.RTrigTop
+    elseif visceral_press == 2 then
+        cur_button = cur_button | via.hid.GamePadButton.CLeft
+    end
+
     re8vr.is_holding_left_grip = vrmod:is_action_active(action_grip, left_joystick)
 
     if re8vr.wants_block or vrmod:is_action_active(action_block, left_joystick) or vrmod:is_action_active(action_block, right_joystick) then

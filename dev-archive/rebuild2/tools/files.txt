@@ -45,6 +45,9 @@ data/fingerwall.txt reframework/data/visceral_re8/fingerwall.txt keep
 # 2026-12-17 (RE8-160): the four weapon holster spots, right / up / forward / size cm each (holsters.h); "keep": the
 # Holsters tab of Enhanced VR Presence tunes them in the game folder, an install never writes over it
 data/holsters.txt reframework/data/visceral_re8/holsters.txt keep
+# 2026-12-25 (RE8-270): what a holster gives when RG is held there (one word a spot), and the two spots on the back (backspots.h)
+data/second_items.txt reframework/data/visceral_re8/second_items.txt keep
+data/backspots.txt reframework/data/visceral_re8/backspots.txt keep
 # (2026-12-11: "keep": the Holsters tab of Enhanced VR Presence tunes the pouch in the game folder; an install no longer writes over it)
 # 2026-12-11 (RE8-113 V3, the Weapon tab): the weapon in the right hand aimed, moved and sized from zones.json "aim"
 lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua

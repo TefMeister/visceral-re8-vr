@@ -24,7 +24,15 @@
 // cannot be lit. They do not open behind one of the game's screens nor while a hand is off the gun for its reload.
 // STEP T3 (2026-12-25): each weapon's own card (poolshow.h, the lines "cardmesh" and "card<number>" of tablets.txt); a weapon without
 // one shows the plain tablet, as before.
-// Switch "tablets" in off.txt. [T1, T2 verified-live 2026-12-25, simulator, robot; note 2026-12-24c. T3, T4 compile-verified 2026-12-25]
+// THE EIGHT (2026-12-25, RE8-270, Tefa: "8 cards in total with long B press - 4 for guns and 4 for bomb, mine, knife and med drink"): the four
+// quick slots as before and four things out of the case by their number (thingslist.h); taking one is the holsters' take_thing(): in the
+// hand, away when it is what the hand holds, or drunk. A thing the case has none of keeps its card, small, with a 0, and cannot be lit. Where
+// the eight stand: tabletmath.h, chosen in tablets.txt (all optional):
+//     layout ring | rows | four     ring = the guns in the corners as before, the others between them (what counts without the line)
+//     gap8 <across> <up>            cm between two cards' middles when there are eight
+//     size8 <k>                     the cards' size against "size" when there are eight
+//     backsize8 <x> <y> <z>         the backdrop's own scale then; without the line it is worked out for a flat square of 1 m
+// Switch "cards8" in off.txt: the four alone, as they were. Switch "tablets" in off.txt. [T1, T2 verified-live 2026-12-25, simulator, robot; note 2026-12-24c. T3, T4 compile-verified 2026-12-25]
 #pragma once
 #include <string>
 
@@ -36,6 +44,9 @@ constexpr float GAP_CM = 16.0f;          // between two tablets' middles (a 12 x
 constexpr float GAP_UP_K = 1.4f;
 constexpr float LIT_M = 0.03f, LIT_GROW = 0.15f, LIFT_S = 0.10f;   // the lit one: this much nearer and bigger, over this long
 constexpr float EMPTY_K = 0.7f;          // an empty slot's tablet
+constexpr float GAP8_CM[2] = {13.0f, 17.0f};      // eight cards: across, up
+constexpr float SIZE8_K = 0.875f;                 // ... and their size: 10.5 x 14 cm
+constexpr float BACK8_EDGE_M = 0.04f;             // the backdrop past the outermost cards
 
 void frame();     // UpdateBehavior pre, after bbutton::frame() and before poolshow::frame()
 void pose();      // PrepareRendering post, before poolshow::pose()

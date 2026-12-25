@@ -48,6 +48,14 @@ const Kind KINDS[] = {
     {"ri3116_Inventory", "Handcannon PZ",              R::ROUND, S::PISTOL, false, false, false, B::CYLINDER},
     {"ri3022_Inventory", "Knife (melee)",              R::NONE,  S::PISTOL, false, false, false, B::NONE},
     {"ri3044_Inventory", "Throwable (ri3044)",         R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3051_Inventory", "Throwable (mine, ri3051)",       R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3095_Inventory", "Throwable (mine, ri3095)",       R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3096_Inventory", "Throwable (pipe bomb, ri3096)",  R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3149_Inventory", "Throwable (pipe bomb, ri3149)",  R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3058_Inventory", "Throwable (flash, ri3058)",      R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3132_Inventory", "Throwable (flash, ri3132)",      R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3118_Inventory", "Throwable (grenade, ri3118)",    R::NONE,  S::PISTOL, false, false, false, B::NONE},
+    {"ri3131_Inventory", "Throwable (grenade, ri3131)",    R::NONE,  S::PISTOL, false, false, false, B::NONE},
 };
 
 const Kind* kind_of(const std::string& raw, std::string& id) {

@@ -54,7 +54,9 @@ enum Ball : int {
     GUN_FIRST = EXTRA_FIRST + 2 * EXTRA_PER_ARM, GUN_COUNT = 64,
     // 2026-12-22 (RE8-219 F / RE8-238): solids.cpp: the shapes on the body and in the world, drawn WITH depth
     SOLID_FIRST = GUN_FIRST + GUN_COUNT, SOLID_COUNT = 96,
-    BALLS_MAX = SOLID_FIRST + SOLID_COUNT,
+    // 2026-12-25 (RE8-270): backspots.cpp: the two spots on the back, in its TABLE's order
+    BACKSPOT_FIRST = SOLID_FIRST + SOLID_COUNT, BACKSPOT_COUNT = 2,
+    BALLS_MAX = BACKSPOT_FIRST + BACKSPOT_COUNT,
 };
 
 void frame();                 // UpdateBehavior pre: the making steps, the show / hide switches

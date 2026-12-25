@@ -11,6 +11,11 @@ backmat visceral/card_sheet.mdf2
 backcentre 0 0 0
 backsize 0.36 0.476 1
 backturn 0 0 0
+# 2026-12-25 (RE8-270): eight cards: "layout ring" = the guns in the corners, the pipe bomb right, the mine left, the knife up, the med
+# drink down; "layout rows" = two rows of four; "layout four" = the guns alone. gap8 = cm between the middles across and up, size8 = against "size"
+layout ring
+gap8 13 17
+size8 0.875
 gap 16
 flick 14 0.18
 show 0

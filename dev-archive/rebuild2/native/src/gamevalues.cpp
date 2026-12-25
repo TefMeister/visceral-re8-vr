@@ -4,6 +4,7 @@
 
 #include "base.h"
 #include "fingersettings.h"
+#include "backspots.h"
 #include "holsters.h"
 #include "paths.h"
 #include "switches.h"
@@ -45,6 +46,10 @@ constexpr File holster_file() {
     return f;
 }
 const File HOLSTERS = holster_file();
+// 2026-12-25 (RE8-270): the two spots on the back, the same four numbers each, a file of their own
+namespace BS = vr8::backspots;
+const File BACKSPOTS{BS::FILE_NAME, BS::SPOTS * 4, {BS::TABLE[0].right_cm, BS::TABLE[0].up_cm, BS::TABLE[0].fwd_cm, BS::TABLE[0].size_cm,
+                                                    BS::TABLE[1].right_cm, BS::TABLE[1].up_cm, BS::TABLE[1].fwd_cm, BS::TABLE[1].size_cm}};
 static_assert(HS::SPOTS * 4 <= FILE_MAX, "holsters.txt has more numbers than FILE_MAX");
 // 2026-12-17 (RE8-164 stage 2): the finger shapes' file; its numbers, ends and sentences are fingersettings.h's table
 namespace FS = vr8::fingersettings;
@@ -83,6 +88,14 @@ Value VALUES[] = {
     {"holster.left_shoulder_up", &HOLSTERS, 13, CM, HS::UP_LO, HS::UP_HI, "the left shoulder holster: metres above the head (negative = below it) [kept]"},
     {"holster.left_shoulder_fwd", &HOLSTERS, 14, CM, HS::FWD_LO, HS::FWD_HI, "the left shoulder holster: metres in front of the head [kept]"},
     {"holster.left_shoulder_size", &HOLSTERS, 15, CM, HS::SIZE_LO, HS::SIZE_HI, "the left shoulder holster: its radius, metres: the right hand is in it inside this [kept]"},
+    {"holster.right_back_right", &BACKSPOTS, 0, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the med drink on the right of the back: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.right_back_up", &BACKSPOTS, 1, CM, HS::UP_LO, HS::UP_HI, "the med drink on the right of the back: metres above the head (negative = below it) [kept]"},
+    {"holster.right_back_fwd", &BACKSPOTS, 2, CM, HS::FWD_LO, HS::FWD_HI, "the med drink on the right of the back: metres in front of the head (negative = behind it) [kept]"},
+    {"holster.right_back_size", &BACKSPOTS, 3, CM, HS::SIZE_LO, HS::SIZE_HI, "the med drink on the right of the back: its radius, metres [kept]"},
+    {"holster.left_back_right", &BACKSPOTS, 4, CM, HS::RIGHT_LO, HS::RIGHT_HI, "the journal on the left of the back: metres to the right of the head (left is negative), turned with the head's left / right only [kept]"},
+    {"holster.left_back_up", &BACKSPOTS, 5, CM, HS::UP_LO, HS::UP_HI, "the journal on the left of the back: metres above the head (negative = below it) [kept]"},
+    {"holster.left_back_fwd", &BACKSPOTS, 6, CM, HS::FWD_LO, HS::FWD_HI, "the journal on the left of the back: metres in front of the head (negative = behind it) [kept]"},
+    {"holster.left_back_size", &BACKSPOTS, 7, CM, HS::SIZE_LO, HS::SIZE_HI, "the journal on the left of the back: its radius, metres [kept]"},
     {"reload.well", &RELOAD, 0, CM, 2.0f, 30.0f, "a magazine goes in within this many metres of the well (only when zones.json names no well) [kept]"},
     {"reload.pull", &RELOAD, 1, CM, 2.0f, 30.0f, "a released magazine is out of the gun when pulled this many metres [kept]"},
     // 2026-12-11 (b226): the hand wall as collide.* with the tags Enhanced VR Presence's Collision tab builds its rows from

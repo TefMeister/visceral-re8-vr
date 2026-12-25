@@ -56,7 +56,8 @@ enum Slot : int {
     S_BLOCK_FIRE = 64,     // 2026-12-22 (RE8-223, rack.h), WRITTEN BY THE PLUGIN: 1 = the right trigger is not handed to the game (a pump is due)
     S_BLOCK_AIM = 65,      // 2026-12-22 (RE8-223, boltright.h), WRITTEN BY THE PLUGIN: 1 = the right grip is not handed to the game as its aim (it works the bolt)
     S_GAME_B = 66,         // 2026-12-22 (RE8-246 T1, bbutton.h), WRITTEN BY THE PLUGIN: what the game sees of the right B: 0 = as the controller has it, 1 = nothing, 2 = pressed
-    S_COUNT = 67,          // the array's length
+    S_PRESS = 67,          // 2026-12-25 (RE8-270, padpress.h), WRITTEN BY THE PLUGIN: a button of the game pressed for the player: 0 = none, 1 = heal, 2 = map / journal
+    S_COUNT = 68,          // the array's length
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go
