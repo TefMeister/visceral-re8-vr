@@ -10,8 +10,10 @@
 // model can be tried in a running game:
 //     mesh <path of a .mesh>          the tablet's model          mat <path of an .mdf2>  (or none: the model's bare look)
 //     backmesh <path> / backmat <path>    the backdrop's (falls back to the tablet's)
+// The two spent shells are our own models (b178's, from the game's case: dev-archive/native/tools/blender/build_gm79_spent_shell.py),
+// loose files under natives/stm/visceral: they need REFramework's loose-file loader on (tools/settings.txt).
 // A changed path lets the old pieces go (hidden, left to the scene) and makes new ones: a test-run convenience.
-// Switch "tablets" in off.txt. [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
+// Switch "tablets" in off.txt (the shells stay). [verified-live 2026-12-25, simulator, robot; note 2026-12-24c]
 #pragma once
 #include "base.h"
 
@@ -19,12 +21,14 @@
 
 namespace vr8::poolshow {
 
-enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, LIT_FIRST = 5, PANELS = 9 };   // four tablets, four lit frames
+enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, LIT_FIRST = 5, PANELS = 9,   // four tablets, four lit frames
+                   SHELL_EXPLOSIVE = PANELS, SHELL_FLASH, PIECES };             // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
 
 void frame();                 // UpdateBehavior pre, after pool::frame(): the settings file, the making steps, show / hide
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
 void want_panels(int first, int count);   // asked every frame they may be needed soon: made ahead of the first show
 bool panel_ready(int index);
+bool panel_shown(int index);   // asked on the last frame too: it is drawn on this one
 // asked every frame the panel should show: its middle and turn in the world, its size as the model's own scale
 void panel(int index, const Vec3& at, const Quat& turn, const Vec3& scale);
 // one line of tablets.txt by its first word ("" when the file has none); numbers(key, out, n) reads up to n floats of it

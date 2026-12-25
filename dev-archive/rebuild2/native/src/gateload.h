@@ -4,7 +4,8 @@
 //   right B (a tap)   the thumb flicks the loading cover (the gun's Lid) open; one spent case comes out. B again shuts it.
 //   LG, anywhere      with the cover open: the LEFT hand takes the gun by the drum and carries it, the right hand is free
 //   RG at the pouch   takes as many rounds as the drum has room for; RG held to the cover: the right hand docks there
-//   RT                puts one in;   LT   turns the drum one chamber, a spent case falls out: only then the next goes in
+//   RT                puts one in, and the left hand turns the drum one chamber by itself, a spent case falls out (Tefa
+//                     2026-12-25; LT did it before): only then the next goes in, an RT that came too early right after
 //   the last one in   the right hand goes back to the grip, the thumb shuts the cover, the gun eases back onto the right
 //                     controller; LG still held: the left hand takes the two-handed hold
 //   LG let go         the gun goes back to the right hand; the cover stays open
@@ -28,6 +29,7 @@ void hands();              // ... after leftgrip and the wall: the right hand, t
 bool gun(Vec3& p, Quat& q);        // where the gun is carried; false = not carried
 bool gun_hand(Vec3& p, Quat& q);   // ... and where its grip's hand would be (the left hand's hold is measured from it)
 bool right_free();         // the right hand is off the grip: no grip pose on it
+void turn_hand(Vec3& p, Quat& q);  // the left hand on the drum, moved round with its turn
 int rounds();              // in the right hand
 // for breech.cpp, which answers for all three guns
 bool anchor(Vec3& world);

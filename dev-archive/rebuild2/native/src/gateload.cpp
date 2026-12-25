@@ -37,6 +37,8 @@ constexpr float HANDOVER_S = 0.30f, DROP_S = 0.12f;   // the gun back onto the r
 constexpr float COVER_R_M = 0.10f;           // the cover's zone when zones.json names none
 constexpr float CASE_AT_OPEN_S = 0.15f, CASE_AFTER_TURN_S = 0.05f, CASE_PUSH_MS = 0.4f;
 constexpr float REACH_S = 0.10f, PUSH_S = 0.12f, ENTRY_M = 0.03f;   // a round's way in: to behind the hole, then in
+static_assert(REACH_S + PUSH_S <= GATE_IN_S + 1e-6f, "the drum would turn with the round half way in");
+constexpr float HAND_BACK_S = 0.20f;         // the left hand eases back after it turned the drum
 constexpr float SAME_M = 1e-6f;
 constexpr int MAX_LINES = 300, ROUNDS_MAX = gunrounds::MAX;
 
@@ -54,6 +56,7 @@ bool g_ok = false, g_cyl_wrote = false, g_lid_wrote = false, g_place_ok = false;
 Pose g_gun_w{}, g_cyl_w{}, g_lid_w{};        // as drawn this frame
 bool g_open = false;
 float g_lid_k = 0.0f, g_turn = 0.0f;         // drawn: the cover's swing 0..1, the drum's turn in chambers
+float g_hand_k = 0.0f;                       // ... how far the left hand has gone round with it, 0..1
 int g_turns = 0;
 Ch g_ch[ROUNDS_MAX]{};
 int g_n = 0;
@@ -130,6 +133,12 @@ void case_out(float delay) {   // the chamber at the hole gives up its case, if 
     g_ch[at_hole(g_turns)] = Ch::EMPTY;
     breech::set_emptied(breech::emptied() + 1);
     g_case_t = now_s() + delay;
+}
+
+void turn_drum() {   // one chamber on; what is there gives up its case
+    ++g_turns;
+    bridge::pulse(0, 0.4f);
+    case_out(v(breechset::TURN_S) + CASE_AFTER_TURN_S);
 }
 
 void open_cover() {
@@ -212,7 +221,8 @@ bool take() {
     g_gun_room = mul(inverse(g_room), gun);
     g_hung_on = tf_parent().ptr(g_tf);
     g_parented = g_hung_on != nullptr && tf_local_position().value(g_tf, &g_local.p, sizeof g_local.p) && tf_local_rotation().value(g_tf, &g_local.q, sizeof g_local.q) && finite(g_local);
-    g_gate.start(bridge::flag(bridge::S_R_GRIP), bridge::flag(bridge::S_R_TRIGGER), bridge::flag(bridge::S_L_TRIGGER));
+    g_gate.start(bridge::flag(bridge::S_R_GRIP), bridge::flag(bridge::S_R_TRIGGER));
+    if (g_n > 0 && free_now() > 0 && g_ch[at_hole(g_turns)] == Ch::LIVE) turn_drum();   // LG was let go before the drum had turned on
     g_vr_right = right;
     g_asked_ok = false;
     g_ru = 0.0f;
@@ -238,7 +248,7 @@ void right_hand() {   // HELD: the right hand's jobs, the drum's turn
     GateIn in;
     in.rg = bridge::flag(bridge::S_R_GRIP);
     in.rt = bridge::flag(bridge::S_R_TRIGGER);
-    in.lt = bridge::flag(bridge::S_L_TRIGGER);
+    in.turn_s = v(breechset::TURN_S);
     Vec3 pouch{}, rp{};
     Quat rq{};
     float r = 0.0f;
@@ -246,19 +256,12 @@ void right_hand() {   // HELD: the right hand's jobs, the drum's turn
     in.at_cover = g_cover_d >= 0.0f && g_cover_d < g_cover_r;
     in.free = free_now();
     in.carried = std::max(0, ammo::carried());
-    const unsigned s = g_gate.step(in);
+    const unsigned s = g_gate.step(in, now_s());
     if (s & TOOK) { bridge::pulse(1, 0.5f); say("RG at the pouch: %d round(s) in the right hand (room for %d, %d carried)", g_gate.rounds, in.free, in.carried); }
     if (s & NONE_TO_TAKE) { bridge::pulse(1, 0.2f); say("RG at the pouch: nothing to take (room for %d, %d carried)", in.free, in.carried); }
     if (s & PUT_BACK) say("RG let go: the rounds go back in the pouch");
     if (s & DOCKED) { bridge::pulse(1, 0.4f); say("the right hand is at the cover (%.1f cm): RT puts one in", g_cover_d * 100.0f); }
-    if (s & TURN_FIRST) { bridge::pulse(1, 0.2f); say("RT: turn the drum with LT first"); }
-    if (s & NO_TURN) say("LT: the drum turns only after a round has gone in");
-    if (s & TURNED) {
-        ++g_turns;
-        bridge::pulse(0, 0.4f);
-        case_out(v(breechset::TURN_S) + CASE_AFTER_TURN_S);
-        say("LT: the drum turned one chamber (%d turn(s))", g_turns);
-    }
+    if (s & TURNED) { turn_drum(); say("the left hand turns the drum one chamber (%d turn(s))", g_turns); }
     if (s & ROUND_IN) { bridge::pulse(1, 0.6f); load_one(); }
     if (s & DONE) { g_gate.docked = false; to(Phase::RETURN, "the right hand is empty"); }
 }
@@ -290,7 +293,7 @@ void frame() {
     if (g.generation != g_gen || !ours()) {
         finish("the gun changed or went away");
         g_open = g_ok = g_place_ok = g_base_ok = g_cyl_wrote = g_lid_wrote = false;
-        g_lid_k = 0.0f;
+        g_lid_k = g_hand_k = 0.0f;
         g_case_t = -1.0f;
         g_in_i = -1;
         g_gen = g.generation;
@@ -389,6 +392,8 @@ void carry() {
     if (!g_base_ok) return;
     g_lid_k = toward(g_lid_k, g_open ? 1.0f : 0.0f, dt, v(breechset::LID_S));
     if (g_open) g_turn = toward(g_turn, (float)g_turns, dt, v(breechset::TURN_S));
+    const bool turning = g_open && (float)g_turns - g_turn > 1e-3f;
+    g_hand_k = toward(g_hand_k, turning ? 1.0f : 0.0f, dt, turning ? v(breechset::TURN_S) : HAND_BACK_S);
     if (!g_open && !g_cyl_wrote && local_of(g_cyl, as_is)) g_cyl_rest = as_is;   // the game turns it at each shot
     if (g_lid_k <= 0.0f && !g_lid_wrote && local_of(g_lid, as_is)) g_lid_rest = as_is;
     const Pose cyl{g_cyl_rest.p, qnorm(qmul(g_cyl_rest.q, axis_turn({0, 0, 1}, step_deg() * g_turn)))};
@@ -481,6 +486,13 @@ void hands() {
     }
 }
 
+void turn_hand(Vec3& p, Quat& q) {   // the left hand under the drum goes round with it a little, as if it pushed it on
+    if (!ours() || !g_place_ok || g_hand_k <= 0.0f) return;
+    const Pose out = mul(about(g_cyl_w.p, axis_turn(rotate(g_cyl_w.q, {0, 0, 1}), v(breechset::HAND_TURN_DEG) * smooth(g_hand_k))), {p, q});
+    if (!finite(out)) return;
+    p = out.p;
+    q = out.q;
+}
 bool anchor(Vec3& world) { if (!ours() || !g_place_ok) return false; world = g_cyl_w.p; return true; }
 bool well(Vec3& centre, float& radius_m) {
     if (!ours() || !g_place_ok) return false;

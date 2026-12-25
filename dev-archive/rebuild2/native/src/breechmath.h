@@ -5,10 +5,16 @@
 // to-load.md), each with Tefa's word where there is one:
 //   Drum    the Handcannon PZ: LG on the drum, LT held and the hand dragged out to the left opens it; one round per LT; LT with
 //           no round in the hand shuts it, or a flick of the gun hand right or up (2026-10-27, 11-01).
-//   Barrel  the GM 79: right B flicks the latch; then a flick muzzle-down, or LG + LT on the barrel pulled down, opens it; let
-//           go part way it falls open; the hand or a flick up shuts it and the latch shuts itself (2026-11-23, 11-25).
+//   Barrel  the GM 79: right B flicks the latch; then a flick muzzle-down, or LG + LT on its top or its front grip and "even a
+//           little bit of motion controller movement in the direction, down when opening, up when closing" (Tefa 2026-12-25):
+//           the barrel goes the whole way by itself. Shut, the latch shuts itself (2026-11-25).
+//   Chamber the GM 79's one round and the left hand. Tefa 2026-12-25: no hand docks at the chamber any more; "once bringing the
+//           ammo to the activation zone the animation takes over and shows the reload regardless of LG being held or not". A
+//           spent case still in there is swapped: it comes out, the live one goes in, the case stays in the hand until LG
+//           is let go.
 //   Gate    the Wolfsbane, once its cover is open and the left hand has the gun: RG at the pouch takes the rounds, RG held to
-//           the cover docks the right hand, RT puts one in, LT turns the drum before the next (2026-11-01, 11-06).
+//           the cover docks the right hand, RT puts them in one at a time, and the left hand turns the drum by itself after
+//           each (Tefa 2026-12-25; until then LT turned it, 2026-11-06).
 #pragma once
 #include "posemath.h"
 
@@ -83,7 +89,8 @@ struct Drum {
 // ---- the GM 79's latch and barrel -------------------------------------------------------------------------------
 constexpr float LATCH_S = 0.10f;                               // the thumb's way onto the latch before it turns
 constexpr float BARREL_WAY_M = 0.18f * 40.0f * 3.14159265f / 180.0f;   // the hand's way down for the whole swing (18 cm lever, 40 degrees)
-constexpr float BARREL_CLICKS = 0.06f;                         // let go this near shut: it clicks shut
+constexpr float BARREL_CLICKS = 0.06f;                         // taken this near shut and let go before the nudge: it stays shut
+constexpr float BARREL_WAS_OPEN = 0.25f;                       // it must have been this far open before its shutting shuts the latch
 constexpr float BARREL_FALL0 = 2.0f, BARREL_FALL = 14.0f;      // falling open: whole swings a second, and per second squared
 constexpr float BARREL_SWING_S = 0.15f;                        // swung shut
 constexpr float BARREL_FLICK_DEG_S = 420.0f, BARREL_COOL_S = 0.35f;
@@ -91,9 +98,10 @@ struct BarrelIn {
     bool tap = false;          // right B
     bool both = false;         // LG + LT with the left hand on the barrel or its front grip
     float down_m = 0.0f;       // how far the left hand is under the gun hand
+    float nudge_m = 0.02f;     // this much of the hand's way down or up is enough: the barrel goes the rest by itself
     float pitch_rate = 0.0f;   // the gun's turn, degrees a second, + = the muzzle comes up
 };
-enum BarrelSays : unsigned { LATCH_OPEN = 1, LATCH_SHUT = 2, LATCHED = 4, GRABBED = 8, FELL = 16, SWUNG = 32, OPENED = 64, SHUT = 128, LET_GO = 256, HANGS = 512 };
+enum BarrelSays : unsigned { LATCH_OPEN = 1, LATCH_SHUT = 2, LATCHED = 4, GRABBED = 8, FELL = 16, SWUNG = 32, OPENED = 64, SHUT = 128, LET_GO = 256, HANGS = 512, NUDGED = 1024 };
 struct Barrel {
     enum class Move { NONE, HAND, FALLING, SHUTTING };
     bool latch = false;        // the latch is open
@@ -102,10 +110,12 @@ struct Barrel {
     Move move = Move::NONE;
     float vel = 0.0f, latch_t = -1.0f, ref = 0.0f, ang0 = 0.0f, last_flick = -10.0f;
     bool latch_to = false, both_was = false, part_open = false;
+    bool used = false;         // this LG + LT has done its move: the next one needs a fresh press
     unsigned step(const BarrelIn& in, float now, float dt) {
         unsigned says = 0;
-        const bool grab = in.both && !both_was;
+        const bool press = in.both && !both_was;
         both_was = in.both;
+        if (!in.both) used = false;
         const bool shut = ang <= 0.001f;
         if (in.tap) {
             if (!shut) says |= HANGS;
@@ -115,17 +125,21 @@ struct Barrel {
             latch_t = -1.0f;
             if (shut && latch != latch_to) { latch = latch_to; says |= latch ? LATCH_OPEN : LATCH_SHUT; }
         }
-        if (move != Move::HAND && grab) {
-            if (!latch) says |= LATCHED;
+        if (move != Move::HAND && in.both && !used) {   // also when the latch opens under a hand that already holds on
+            if (!latch) { if (press) says |= LATCHED; }
             else { move = Move::HAND; ref = in.down_m; ang0 = ang; vel = 0.0f; says |= GRABBED; }
         }
         if (move == Move::HAND) {
             if (in.both) {
-                ang = std::clamp(ang0 + (in.down_m - ref) / BARREL_WAY_M, 0.0f, 1.0f);
-                if (ang <= 0.0f && part_open) move = Move::NONE;   // brought shut: the hand's part ends, though it still holds on
-            } else if (ang <= BARREL_CLICKS) move = Move::SHUTTING;
-            else if (ang >= 0.999f) move = Move::NONE;
-            else { move = Move::FALLING; vel = 0.0f; says |= LET_GO; }
+                // the nudge counts from the furthest the hand has been the other way
+                if (ang0 <= 0.001f) ref = std::min(ref, in.down_m);
+                else if (ang0 >= 0.999f) ref = std::max(ref, in.down_m);
+                const float d = in.down_m - ref;
+                ang = std::clamp(ang0 + d / BARREL_WAY_M, 0.0f, 1.0f);
+                if (d >= in.nudge_m) { move = Move::FALLING; vel = BARREL_FALL0; used = true; says |= NUDGED; }
+                else if (d <= -in.nudge_m) { move = Move::SHUTTING; used = true; says |= NUDGED; }
+            } else if (ang0 <= BARREL_CLICKS) move = Move::SHUTTING;
+            else { move = Move::FALLING; vel = 0.0f; if (ang < 0.999f) says |= LET_GO; }
         }
         if (now - last_flick >= BARREL_COOL_S && move != Move::HAND) {
             if (latch && shut && in.pitch_rate <= -BARREL_FLICK_DEG_S) { move = Move::FALLING; vel = BARREL_FALL0; last_flick = now; says |= FELL; }
@@ -141,8 +155,8 @@ struct Barrel {
         }
         if (!open && ang >= 0.999f) { open = true; says |= OPENED; }
         else if (open && ang < 0.9f) open = false;
-        if (ang > 0.001f) part_open = true;
-        else if (part_open && move != Move::HAND) {
+        if (ang > BARREL_WAS_OPEN) part_open = true;
+        else if (ang <= 0.001f && part_open && move != Move::HAND) {
             part_open = false;
             open = false;
             says |= SHUT;
@@ -153,29 +167,115 @@ struct Barrel {
     bool blocks_fire() const { return latch || ang > 0.02f; }
 };
 
+// ---- the GM 79's one round: the left hand, the pouch, the chamber ------------------------------------------------
+constexpr float CASE_OUT_S = 0.25f;                            // the case's way out of the chamber's back
+constexpr float ROUND_GOES_IN_S = 0.35f, ROUND_ON_LINE = 0.6f; // a grenade's way in; the first part of it onto the chamber's line
+struct LoadMoves { float case_out = 1.0f, on_line = 0.0f, in = 0.0f; bool done = false; };   // each 0..1
+inline LoadMoves load_moves(float t, bool swap) {              // t: seconds since the grenade came to the chamber
+    LoadMoves m;
+    if (swap) { m.case_out = posemath::smooth(t / CASE_OUT_S); t -= CASE_OUT_S; }
+    const float line = ROUND_GOES_IN_S * ROUND_ON_LINE;
+    m.on_line = posemath::smooth(t / line);
+    m.in = posemath::smooth((t - line) / (ROUND_GOES_IN_S - line));
+    m.done = t >= ROUND_GOES_IN_S;
+    return m;
+}
+struct ChamberIn {
+    bool lg = false, lt = false;
+    bool at_pouch = false, at_well = false, away = true;       // away: well clear of the chamber end
+    bool free = true;                                          // the left hand has hold of no part
+    bool nearest = true;                                       // ... and none is nearer to it than the chamber end
+    bool open = false, spent = false, live = false;            // the barrel hangs open; what is in it
+    int carried = 0;
+    bool busy = false;                                         // the game's count is being changed: nothing new is begun
+};
+enum ChamberSays : unsigned { TOOK_ONE = 1, NONE_THERE = 2, TO_POUCH = 4, GOES_IN = 8, SWAPS = 16, SEATED = 32, CASE_OUT = 64, LIVE_OUT = 128, THROWN = 256 };
+enum class Held { EMPTY, LIVE, CASE, IN, OUT };                // IN, OUT: the animation has it; it runs to its end, LG or not
+struct Chamber {
+    Held held = Held::EMPTY;
+    bool swap = false, live_out = false;
+    bool must_leave = false;                                   // a grenade just taken out goes in again only after the hand was away
+    bool let_go = false;                                       // LG was let go while the animation ran
+    float t0 = 0.0f;
+    bool lg_was = false, lt_was = false, pouch_was = false;
+    unsigned step(const ChamberIn& in, float now) {
+        if (in.busy) { if (!in.lg) let_go = true; return 0; }  // (a press now is seen on the next frame)
+        const bool press = in.lg && !lg_was, lt_press = in.lt && !lt_was;
+        const bool into_pouch = in.lg && in.at_pouch && (press || !pouch_was);
+        lg_was = in.lg; lt_was = in.lt; pouch_was = in.at_pouch;
+        if (in.away) must_leave = false;
+        unsigned says = 0;
+        if (held == Held::IN || held == Held::OUT) {
+            if (!in.lg) let_go = true;
+            if (held == Held::IN) {
+                if (!load_moves(now - t0, swap).done) return 0;
+                says |= SEATED;
+                held = swap ? Held::CASE : Held::EMPTY;
+            } else {
+                if (now - t0 < CASE_OUT_S) return 0;
+                held = live_out ? Held::LIVE : Held::CASE;
+                must_leave = live_out;
+            }
+            return let_go ? says | drop() : says;
+        }
+        if (!in.lg) return drop();
+        if (into_pouch && in.free && (held == Held::EMPTY || held == Held::CASE)) {
+            if (!in.live && in.carried > 0) {
+                says |= drop() | TOOK_ONE;                     // a case still in the hand is thrown away for it
+                held = Held::LIVE;
+                must_leave = false;
+            } else if (held == Held::EMPTY) says |= NONE_THERE;
+        }
+        if (!in.open || !in.at_well) return says;
+        if (held == Held::LIVE && !in.live && !must_leave) {
+            begin(Held::IN, now);
+            swap = in.spent;
+            says |= swap ? GOES_IN | SWAPS : GOES_IN;
+        } else if (held == Held::EMPTY && in.free && in.nearest && in.spent && press) {
+            begin(Held::OUT, now);
+            live_out = false;
+            says |= CASE_OUT;
+        } else if (held == Held::EMPTY && in.free && in.nearest && in.live && lt_press) {   // a live one only with LT as well: the hand is here after every load
+            begin(Held::OUT, now);
+            live_out = true;
+            says |= LIVE_OUT;
+        }
+        return says;
+    }
+private:
+    void begin(Held h, float now) { held = h; t0 = now; let_go = false; }
+    unsigned drop() {
+        const Held was = held;
+        held = Held::EMPTY;
+        return was == Held::CASE ? THROWN : was == Held::LIVE ? TO_POUCH : 0u;
+    }
+};
+
 // ---- the Wolfsbane's loading: the right hand's jobs while the left hand has the gun ------------------------------
+constexpr float GATE_IN_S = 0.22f;                             // a round's way into its chamber; then the drum turns
 struct GateIn {
-    bool rg = false, rt = false, lt = false;
+    bool rg = false, rt = false;
+    float turn_s = 0.15f;                                      // the drum's turn: no round goes in before it is over
     bool at_pouch = false, at_cover = false;   // the right hand in the ammo pouch / at the loading cover
     int free = 0, carried = 0;
 };
-enum GateSays : unsigned { TOOK = 1, NONE_TO_TAKE = 2, PUT_BACK = 4, DOCKED = 8, UNDOCKED = 16, ROUND_IN = 32, TURN_FIRST = 64, TURNED = 128, NO_TURN = 256, DONE = 512 };
+enum GateSays : unsigned { TOOK = 1, NONE_TO_TAKE = 2, PUT_BACK = 4, DOCKED = 8, UNDOCKED = 16, ROUND_IN = 32, TURNED = 128, DONE = 512 };
 struct Gate {
     int rounds = 0;            // in the right hand
     bool docked = false, need_turn = false;
-    bool rg_was = false, rt_was = false, lt_was = false, pouch_was = false;
-    void start(bool rg, bool rt, bool lt) { *this = Gate{}; rg_was = rg; rt_was = rt; lt_was = lt; }
-    unsigned step(const GateIn& in) {
+    bool asked = false;        // RT came while the last one was still going in or the drum turning: it goes in right after
+    float in_t = -10.0f;       // the last one went in then
+    bool rg_was = false, rt_was = false, pouch_was = false;
+    void start(bool rg, bool rt) { *this = Gate{}; rg_was = rg; rt_was = rt; }
+    unsigned step(const GateIn& in, float now) {
         unsigned says = 0;
         // RG pressed in the pouch, or already held when the hand comes in (the left hand's rule, RE8-144)
         const bool take = in.at_pouch && in.rg && (!rg_was || !pouch_was);
-        const bool rt = in.rt && !rt_was, lt = in.lt && !lt_was;
-        rg_was = in.rg; rt_was = in.rt; lt_was = in.lt; pouch_was = in.at_pouch;
-        if (lt) {
-            if (need_turn) { need_turn = false; says |= TURNED; }
-            else says |= NO_TURN;
-        }
+        const bool rt = in.rt && !rt_was;
+        rg_was = in.rg; rt_was = in.rt; pouch_was = in.at_pouch;
+        if (need_turn && now - in_t >= GATE_IN_S) { need_turn = false; says |= TURNED; }   // the left hand turns it, whatever the right one does
         if (!in.rg) {
+            asked = false;
             if (rounds > 0) { rounds = 0; says |= PUT_BACK; }
             if (docked) { docked = false; says |= UNDOCKED; }
             return says;
@@ -185,12 +285,14 @@ struct Gate {
             says |= rounds > 0 ? TOOK : NONE_TO_TAKE;
         }
         if (!docked && rounds > 0 && in.at_cover) { docked = true; return says | DOCKED; }
-        if (docked && rt) {
-            if (need_turn) return says | TURN_FIRST;
+        if (docked && rt) asked = true;
+        if (docked && asked && rounds > 0 && !need_turn && now - in_t >= GATE_IN_S + in.turn_s) {
+            asked = false;
+            in_t = now;
             --rounds;
-            need_turn = true;
             says |= ROUND_IN;
             if (rounds == 0) says |= DONE;   // it held no more than the drum had room for: full, or the ammo is out
+            else need_turn = true;
         }
         return says;
     }

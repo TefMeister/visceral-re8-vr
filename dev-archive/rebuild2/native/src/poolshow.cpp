@@ -2,6 +2,7 @@
 #include "poolshow.h"
 
 #include "bridge.h"
+#include "gun.h"
 #include "jointwriter.h"
 #include "paths.h"
 #include "poolmake.h"
@@ -34,7 +35,8 @@ struct Model {                 // one model of the game's files and its material
     float asked_at = -1.0f;
     unsigned version = 0;      // +1 whenever the paths change
 };
-Model g_model[2];              // 0 the tablet's, 1 the backdrop's
+// 0 the tablet's, 1 the backdrop's; then our own two (RE8-224), loose files of this mod: the GM 79's spent shells
+Model g_model[4] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"}};
 unsigned g_version = 0;        // one counter for both: a stamp never means two things
 
 struct Piece {
@@ -50,7 +52,7 @@ struct Piece {
     float tried_since = -1.0f, tried_at = -1000.0f, set_at = -1.0f;
     int remakes = 0, materials = 0;
 };
-Piece g_piece[PANELS];
+Piece g_piece[PIECES];
 
 std::map<std::string, std::string> g_set;
 const std::string g_none;
@@ -59,7 +61,8 @@ float g_file_at = -1000.0f, g_steady_since = -1.0f, g_step_at = -1000.0f, g_vali
 unsigned g_frame = 1, g_generation = ~0u;
 int g_logged = 0;
 
-int model_of(int piece) { return piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int model_of(int piece) { return piece >= PANELS ? 2 + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int first_piece() { return switches::off("tablets") ? (int)PANELS : 0; }   // the switch is the tablets' own
 
 void read_file(float now) {
     if (now - g_file_at < FILE_EVERY_S) return;
@@ -143,6 +146,8 @@ void step(int i, float now) {
             dyn_value(p.mesh, "get_MaterialNum", &p.materials, sizeof p.materials);
             // NO per-material switching: a first try of b308 switched single materials off here (via.render.Mesh.setMaterialsEnable) and a
             // piece with ANY material off drew nothing at all; on again did not bring it back [verified-live 2026-12-22, simulator, n=8 pieces]
+            if (i >= PANELS && gun::now().object != nullptr)   // a round lies in the hand beside the gun: drawn as the gun is
+                if (MO* like = component(gun::now().object, "via.render.Mesh")) { copy_settings(like, p.mesh); switch_on(p.go, p.mesh); }   // (in pool.cpp's order)
             p.stage = Stage::READY;
             p.shown = false;
             if (g_logged++ < 60) LOGI("%s poolshow: panel %d is ready (%s, %d material(s)%s)", TAG, i, m.mesh.c_str(), p.materials, p.remakes ? ", made again" : "");
@@ -186,8 +191,8 @@ int numbers(const char* key, float* out, int n) {
 void frame() {
     ++g_frame;
     const float now = now_s();
-    if (switches::off("tablets")) return;
-    read_file(now);
+    const int first = first_piece();
+    if (first == 0) read_file(now);
     const auto& player = ready::now();
     if (player.generation != g_generation) { g_generation = player.generation; g_steady_since = -1.0f; g_valid_at = -1000.0f; }
     if (player.player == nullptr) { g_steady_since = -1.0f; return; }
@@ -198,7 +203,7 @@ void frame() {
             if (p.go != nullptr && !valid(p.go)) { let_go(p.go, p.mesh); const bool w = p.wanted; p = Piece{}; p.wanted = w; ++gone; }
         if (gone != 0) LOGI("%s poolshow: %d piece(s) went with their scene: let go, made again when asked for", TAG, gone);
     }
-    for (int i = 0; i < PANELS; ++i) {
+    for (int i = first; i < PIECES; ++i) {
         Piece& p = g_piece[i];
         if (p.stage != Stage::NONE && p.stage != Stage::FAILED && p.version != g_model[model_of(i)].version) { hide_and_forget(p); continue; }
         if (p.stage == Stage::FAILED && p.version != g_model[model_of(i)].version) { p.stage = Stage::NONE; p.remakes = 0; }
@@ -214,7 +219,7 @@ void frame() {
     if (g_steady_since < 0.0f) g_steady_since = now;
     if (now - g_steady_since < STEADY_S || now - g_step_at < STEP_EVERY_S) return;
     g_step_at = now;
-    for (int i = 0; i < PANELS; ++i) {
+    for (int i = first; i < PIECES; ++i) {
         Piece& p = g_piece[i];
         if (p.wanted && p.wanted_frame + 2 >= g_frame && (p.stage == Stage::NONE || p.stage == Stage::OBJECT || p.stage == Stage::CHECK)) {
             if (p.stage == Stage::NONE) p.version = g_model[model_of(i)].version;
@@ -225,14 +230,15 @@ void frame() {
 }
 
 void want_panels(int first, int count) {
-    for (int i = first; i < first + count && i < PANELS; ++i)
+    for (int i = first; i < first + count && i < PIECES; ++i)
         if (i >= 0) { g_piece[i].wanted = true; g_piece[i].wanted_frame = g_frame; }
 }
 
-bool panel_ready(int index) { return index >= 0 && index < PANELS && g_piece[index].stage == Stage::READY; }
+bool panel_ready(int index) { return index >= 0 && index < PIECES && g_piece[index].stage == Stage::READY; }
+bool panel_shown(int index) { return panel_ready(index) && g_piece[index].shown; }
 
 void panel(int index, const Vec3& at, const Quat& turn, const Vec3& scale) {
-    if (index < 0 || index >= PANELS || !std::isfinite(at.x) || !std::isfinite(turn.w) || !std::isfinite(scale.x)) return;
+    if (index < 0 || index >= PIECES || !std::isfinite(at.x) || !std::isfinite(turn.w) || !std::isfinite(scale.x)) return;
     Piece& p = g_piece[index];
     p.wanted = true; p.wanted_frame = g_frame;
     p.asked_frame = g_frame;
@@ -240,8 +246,8 @@ void panel(int index, const Vec3& at, const Quat& turn, const Vec3& scale) {
 }
 
 void pose() {
-    if (switches::off("tablets")) return;
-    for (Piece& p : g_piece) {
+    for (int i = first_piece(); i < PIECES; ++i) {
+        Piece& p = g_piece[i];
         if (p.stage != Stage::READY || !p.shown || p.asked_frame + 1 < g_frame || !is_managed(p.transform)) continue;
         jointwriter::ask_transform(jointwriter::Owner::Pool, p.transform, p.at, p.turn, p.scale);
     }
@@ -250,7 +256,7 @@ void pose() {
 std::string state_json() {
     std::string out = ",\"poolshow\":{\"stage\":[";
     int shown = 0;
-    for (int i = 0; i < PANELS; ++i) { out += (i ? "," : "") + std::to_string((int)g_piece[i].stage); shown += g_piece[i].shown ? 1 : 0; }
+    for (int i = 0; i < PIECES; ++i) { out += (i ? "," : "") + std::to_string((int)g_piece[i].stage); shown += g_piece[i].shown ? 1 : 0; }
     return out + "],\"shown\":" + std::to_string(shown) + ",\"materials\":" + std::to_string(g_piece[TABLET_FIRST].materials) + "}";
 }
 

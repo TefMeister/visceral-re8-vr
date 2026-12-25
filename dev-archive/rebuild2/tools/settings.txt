@@ -8,3 +8,5 @@ RE8VR_AutoHideLowerBodyCutscenes=false
 # carry rose" (a day, as in b178: checked there 2026-10-28 and 2026-11-05). The Rose carry is our own check
 # (visceral_re8_game_arms.lua), not this timer.
 VR_MotionControlsInactivityTimer=86400.000000
+# 2026-12-25 (RE8-224): our own model of the GM 79's spent shell is a loose file (files.txt); b178 ran with this on too
+LooseFileLoader_Enabled=true

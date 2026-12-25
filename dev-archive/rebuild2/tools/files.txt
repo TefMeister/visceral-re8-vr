@@ -26,6 +26,11 @@ data/gunshapes.json reframework/data/visceral_re8/gunshapes.json keep
 data/shells.txt reframework/data/visceral_re8/shells.txt keep
 # 2026-12-25 (RE8-224): the guns that open to load: how far a drum, a barrel, a cover swings, where the hands sit (breechset.h)
 data/breech.txt reframework/data/visceral_re8/breech.txt keep
+# ... the GM 79's spent shell: our own model (made from the game's case) and its two colours, needed when a live grenade and the
+# spent one show at once. Loose files: they need LooseFileLoader_Enabled (settings.txt)
+models/gm79/gm79_spent_shell.mesh.2101050001 natives/stm/visceral/gm79_spent_shell.mesh.2101050001
+models/gm79/gm79_shell_explosive.mdf2.19 natives/stm/visceral/gm79_shell_explosive.mdf2.19
+models/gm79/gm79_shell_flash.mdf2.19 natives/stm/visceral/gm79_shell_flash.mdf2.19
 # 2026-12-02 (RE8-104, RE8-105): live tuning files, read again every 2 s in play; written over at each install (tuning that
 # should stay goes into the source copy). wall.txt: on, hand cm, forearm cm, palm cm, show. reload.txt: well cm (only when
 # zones.json names no well), pull-out cm, the pouch right / up / forward cm and its size cm.

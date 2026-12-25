@@ -3,10 +3,12 @@ The gun named is put in the hand and given rounds (the test-only command "rounds
   handcannon  the left hand on the drum (LG), LT + 7 cm out to the left: open. Muzzle up: the spent cases fall out. The pouch
               (LG): as many rounds as empty chambers. Back to the drum with LG held: the hand docks; one LT = one round. LT with
               none left: shut.
-  gm79        right B: the latch. LG + LT on the front grip, the hand 15 cm down: open. LG at the chamber end + LT, 12 cm back:
-              the case is out; LG let go: gone. A grenade from the pouch to the chamber end: in. LG + LT on the front grip, up: shut.
-  wolfsbane   right B: the cover. LG: the left hand has the gun. RG at the pouch; RG held to the cover: docked. RT: one in; RT
-              again: refused; LT: the drum turns; until none is left: the cover shut, the gun back on the right hand.
+  gm79        right B: the latch. LG + LT on the front grip and 3 cm down: all the way open; on the barrel's top and 3 cm up:
+              shut, the latch too; open again from the top. A live one from the pouch to the chamber with the spent one still in:
+              the swap by itself, the case stays in the hand until LG is let go. LG + LT there: the live one out; back in with LG
+              let go the moment it starts: it still goes in. Shut from the front grip. (A loaded gun is fired once first, muzzle up.)
+  wolfsbane   right B: the cover. LG: the left hand has the gun. RG at the pouch; RG held to the cover: docked. RT: one in and the
+              drum turns by itself; two quick RT: two in, one after the other; until none is left: shut, back on the right hand.
     python breechround.py handcannon|gm79|wolfsbane [picture folder]
 Exit: 0 = every step passed. Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh) and evp.py run;
 the app closed. Tefa's learned-hold files are kept and put back (F-507).
@@ -81,29 +83,47 @@ def handcannon(m):
     b = br(); check("LT with none left: shut", not b.get("open") and b.get("k", 1) < 0.02, short(b))
     R.pup("set", "lg=0")
 
+def nudge(m, row, up):
+    """LG + LT on that part and the hand 3 cm up or down"""
+    hand = onto(m, row)
+    if hand is None: return check("a zone on the barrel's " + row, False, [z["id"] for z in evp.fresh_state().get("zones", [])])
+    R.pup("set", "lg=1"); time.sleep(0.6); R.pup("set", "lt=1"); time.sleep(0.3)
+    R.glide(plus(hand, [0, 0.03 if up else -0.03, 0]), 0.4); time.sleep(0.6)
+    R.pup("set", "lt=0"); time.sleep(0.2); R.pup("set", "lg=0"); time.sleep(0.4)
+    return True
+
+def bring(m, let_go=False):
+    """the live one in the hand to the chamber end, until the animation has it"""
+    zr, _ = R.zone_room(m, "well"); hand = list(zr); R.glide(hand, 0.6)
+    for _ in range(8):
+        s = evp.fresh_state(); b = br(s); z = next((z for z in s["zones"] if z["id"] == "well"), None)
+        if b.get("hand") != "live" or z is None: break
+        p, q = evp.to_room(m, s["lhand_w"][:3]), evp.to_room(m, z["w"])
+        hand = [hand[k] + 0.7 * (q[k] - p[k]) for k in range(3)]; R.glide(hand, 0.25)
+    began = br().get("hand")
+    if let_go: R.pup("set", "lg=0")
+    time.sleep(1.1)
+    return began
+
 def gm79(m):
+    if br().get("loaded"):
+        r = cmd()["right"]; R.pup("set", "right=%s" % ",".join("%.4f" % x for x in r[:4] + [r[4] + 50])); time.sleep(1.0)
+        R.pup("tap", "rt", "0.15"); time.sleep(2.5); R.pup("set", "right=%s" % ",".join("%.4f" % x for x in r)); time.sleep(0.8)
+    b = br(); check("a spent case in the barrel", b.get("cases") == 1, short(b))
     R.pup("tap", "b", "0.12"); time.sleep(0.6)
     b = br(); check("right B: the latch", b.get("latch"), short(b))
-    hand = onto(m, "grip")
-    if not check("a zone on the front grip", hand is not None, [z["id"] for z in evp.fresh_state().get("zones", [])]): return
-    R.pup("set", "lg=1"); time.sleep(0.6); R.pup("set", "lt=1"); time.sleep(0.3)
-    low = plus(hand, [0, -0.15, 0]); R.glide(low, 0.7)
-    b = br(); check("LG + LT and down: open", b.get("open"), short(b))
-    R.pup("set", "lt=0"); time.sleep(0.3); R.pup("set", "lg=0"); time.sleep(0.5)
-    had = b.get("loaded", 0)
-    end = onto(m, "well", near=0.35); R.pup("set", "lg=1"); time.sleep(0.5)
-    b = br(); check("LG at the chamber: fingers on the case", b.get("hand") == "pull", short(b))
-    R.pup("set", "lt=1"); time.sleep(0.3); R.glide(plus(end, gun_way(m, [0, 0, -0.13])), 0.7)
-    b = br(); check("LT and back: it is out", b.get("hand") == ("rounds" if had else "case") and b.get("emptied") == 1, short(b))
-    R.pup("set", "lt=0"); time.sleep(0.2); R.pup("set", "lg=0"); time.sleep(0.8)
-    b = br(); check("LG let go: the hand is empty", b.get("hand") == "empty", short(b))
-    b = pouch_rounds(); check("LG at the pouch: one grenade", b.get("rounds") == 1, short(b))
-    onto(m, "well", near=0.35); time.sleep(0.9)
-    b = br(); check("to the chamber: it goes in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))
-    R.pup("set", "lg=0"); time.sleep(0.4); hand = onto(m, "grip"); R.pup("set", "lg=1"); time.sleep(0.6); R.pup("set", "lt=1"); time.sleep(0.3)
-    R.glide(plus(hand, [0, 0.20, 0]), 0.8); time.sleep(0.4)
-    b = br(); check("LG + LT and up: shut, the latch too", not b.get("open") and b.get("k", 1) < 0.02 and not b.get("latch"), short(b))
-    R.pup("set", "lt=0"); time.sleep(0.2); R.pup("set", "lg=0")
+    nudge(m, "grip", False); b = br(); check("front grip, 3 cm down: all the way open", b.get("open") and b.get("k", 0) > 0.99, short(b))
+    nudge(m, "part", True); b = br(); check("top, 3 cm up: shut, the latch too", not b.get("open") and b.get("k", 1) < 0.02 and not b.get("latch"), short(b))
+    R.pup("tap", "b", "0.12"); time.sleep(0.6); nudge(m, "part", False); b = br(); check("top, 3 cm down: open again", b.get("open"), short(b))
+    check("our own spent shell is there", b.get("our_case"), "our_case %s (false: the loose files or their setting are missing)" % b.get("our_case"))
+    b = pouch_rounds(); check("a live one from the pouch, the case still in", b.get("hand") == "live" and b.get("cases") == 1, short(b))
+    began = bring(m); b = br(); check("at the chamber: the swap by itself", b.get("loaded") == 1 and b.get("hand") == "case" and b.get("cases") == 0, "%s then %s" % (began, short(b)))
+    R.pup("set", "lg=0"); time.sleep(0.5); b = br(); check("LG let go: the spent one is thrown away", b.get("hand") == "empty", short(b))
+    onto(m, "well", near=0.35); R.pup("set", "lg=1"); time.sleep(0.5); b = br(); check("LG alone leaves the live one in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))
+    R.pup("set", "lt=1"); time.sleep(0.8); R.pup("set", "lt=0"); b = br(); check("LG + LT: the live one is out", b.get("loaded") == 0 and b.get("hand") == "live", short(b))
+    R.glide([-0.25, 1.25, -0.20], 0.6); time.sleep(0.3)
+    bring(m, let_go=True); b = br(); check("LG let go half way: it still goes in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))
+    nudge(m, "grip", True); b = br(); check("front grip, 3 cm up: shut, the latch too", not b.get("open") and b.get("k", 1) < 0.02 and not b.get("latch"), short(b))
 
 def wolfsbane(m):
     R.pup("tap", "b", "0.12"); time.sleep(0.7)
@@ -116,11 +136,14 @@ def wolfsbane(m):
     check("RG at the pouch: the rounds", n > 0, short(b))
     onto(m, "well", "rhand_w", right_glide, near=0.8); time.sleep(0.4)
     b = br(); check("RG held to the cover: docked", b.get("docked"), "%.1f cm %s" % (b.get("well_d", -1) * 100, short(b)))
-    R.pup("tap", "rt", "0.15"); time.sleep(0.5); b = br(); check("RT: one in", b.get("loaded") == had + 1 and (b.get("need_turn") or n == 1), short(b))
-    if n > 1:
-        R.pup("tap", "rt", "0.15"); time.sleep(0.5); b = br(); check("RT again: refused", b.get("loaded") == had + 1, short(b))
-        for _ in range(n - 1):
-            R.pup("tap", "lt", "0.15"); time.sleep(0.35); R.pup("tap", "rt", "0.15"); time.sleep(0.45)
+    t0 = b.get("turns", 0); R.pup("tap", "rt", "0.15"); time.sleep(0.8); b = br()
+    check("RT: one in, the drum turns by itself", b.get("loaded") == had + 1 and (n == 1 or b.get("turns") == t0 + 1), "%s turns %s" % (short(b), b.get("turns")))
+    if n > 2:
+        R.pup("tap", "rt", "0.08"); time.sleep(0.05); R.pup("tap", "rt", "0.08"); time.sleep(1.2); b = br()
+        check("two quick RT: two in, one after the other", b.get("loaded") == had + 3, short(b))
+    for _ in range(n):
+        if not br().get("rounds"): break
+        R.pup("tap", "rt", "0.15"); time.sleep(0.6)
     time.sleep(1.2); R.pup("set", "rg=0"); R.pup("glide", "right", "%.4f,%.4f,%.4f" % tuple(home[:3]), "0.6"); time.sleep(1.2)
     s = evp.fresh_state(); b = br(s)
     check("the last one in: shut, back on the right hand", b.get("loaded") == had + n and not b.get("open") and b.get("phase") == "off", short(b))

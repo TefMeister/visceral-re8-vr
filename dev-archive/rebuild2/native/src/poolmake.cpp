@@ -133,7 +133,7 @@ void copy_settings(MO* from, MO* to) {
         std::snprintf(buf, sizeof buf, "%s%s %u -> %u", changed.empty() ? "" : ", ", prop.c_str(), vb, va);
         changed += buf;
     }
-    LOGI("%s pool: the gun's drawing settings copied onto the second magazine: %s", TAG, changed.empty() ? "none differed" : changed.c_str());
+    LOGI("%s pool: the gun's drawing settings copied onto our piece: %s", TAG, changed.empty() ? "none differed" : changed.c_str());
 }
 
 } // namespace vr8::poolmake

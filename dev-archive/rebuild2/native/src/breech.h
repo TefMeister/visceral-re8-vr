@@ -6,17 +6,19 @@
 //   open: the spent cases fall out. LG at the ammo pouch takes as many rounds as there are empty chambers; brought to the drum
 //   with LG still held the hand docks; each LT puts one in. LT with none in the hand shuts it, or a flick of the gun hand
 //   right or up with the left hand off the drum.
-// GM 79: right B (a tap) flicks the latch open. Then a flick muzzle-down, or LG + LT on the barrel's top or its front grip and
-//   the hand moved down, opens it. LG at the chamber's end + LT pulls the case out (10 cm; a live grenade the same way: it goes
-//   back to the carried ammo); LG let go throws the case away. A grenade from the pouch (LG) brought to the chamber's end goes in.
-//   The hand or a flick up shuts it, and the latch shuts itself.
+// GM 79 (Tefa 2026-12-25): right B (a tap) flicks the latch open. LG on the barrel's top or its front grip + LT and a nudge down
+//   (2 cm) opens it all the way, a nudge up shuts it and its latch; a flick of the gun hand down or up does the same.
+//   A grenade from the pouch (LG) brought to the chamber's end: from there the animation has it, LG or not: a spent case still
+//   in there comes out first and stays in the hand until LG is let go, the live one goes in. LG there with an empty hand takes
+//   the case out; LG + LT a live one (back to the carried ammo).
 // No shot goes off while any of it is open (S_BLOCK_FIRE), and the game's own reload of these guns is skipped (reloadhook.h).
 //
 // THE ZONES are rows the EVP app already shapes (leftgrip.h): "part" = the drum / the top of the barrel, "grip" = the GM 79's
 // front grip, "well" = its chamber end. The "default" rows of zones.json are tuned for pistols and do not count for these guns.
 //
-// NOT HERE YET (the old build had them): sounds, the two kinds of grenade and their coloured rounds, a live grenade in the hand
-// while a case is still in the barrel. Switch "breech" in off.txt. [compile-verified 2026-12-25]
+// The gun has ONE grenade joint, so the live one is drawn with it and the spent case with our own model (poolshow.h).
+//
+// NOT HERE YET (the old build had them): sounds, the choice between the two kinds of grenade, the bands on the live ones. Switch "breech" in off.txt. [compile-verified 2026-12-25]
 #pragma once
 #include "fingermath.h"
 #include "leftgrip.h"

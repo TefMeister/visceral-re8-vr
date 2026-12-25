@@ -17,8 +17,15 @@ top_y_cm 6.9
 top_z_cm 5.8
 latch_deg 28
 latch_s 0.08
+# LG + LT on its top or front grip: this much of a nudge down opens it, up shuts it
+nudge_cm 2
+# the spent case in the palm while the live grenade goes in: from the live one, in the chamber's axes
+beside_x_cm 0
+beside_y_cm 4.2
+beside_z_cm 0
 # the Wolfsbane: its loading cover; the left palm that carries it (from the drum's middle); the round at the cover (from the
-# cover's joint); which hole the rounds go through (the chamber nearest the cover, this many on); one turn of the drum (seconds)
+# cover's joint); which hole the rounds go through (the chamber nearest the cover, this many on); one turn of the drum (seconds),
+# and how far the left hand goes round with it before it eases back
 lid_deg 80
 lid_s 0.12
 left_x_cm 0
@@ -28,4 +35,5 @@ cover_x_cm 0
 cover_y_cm 0
 cover_z_cm -3
 hole_step -1
-turn_s 0.08
+turn_s 0.15
+hand_turn_deg 25

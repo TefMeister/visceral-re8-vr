@@ -79,54 +79,150 @@ static void barrel() {
     p.in.pitch_rate = 600.0f; s = p.run(0.02f); p.in.pitch_rate = 0.0f; s |= p.run(0.4f);
     check((s & SWUNG) && (s & SHUT) && (s & LATCH_SHUT) && !p.b.latch && !p.b.open && !p.b.blocks_fire(), "barrel: a flick up shuts it, the latch shuts itself, it fires again");
 
-    Play h;   // by hand
+    Play h;   // by hand: a nudge is enough
     h.in.tap = true; h.run(0.3f);
     h.in.both = true; h.in.down_m = 0.10f; s = h.run(0.05f);
     check((s & GRABBED) && h.b.ang == 0.0f, "barrel: taken where it is, no jump");
-    h.in.down_m = 0.10f + BARREL_WAY_M * 0.5f; h.run(0.05f);
-    check(near(h.b.ang, 0.5f), "barrel: half the way down is half open");
-    h.in.down_m = 0.10f + BARREL_WAY_M * 1.3f; s = h.run(0.05f);
-    check((s & OPENED) && h.b.ang == 1.0f, "barrel: pulled all the way it is open");
+    h.in.down_m = 0.115f; h.run(0.05f);
+    check(h.b.ang > 0.05f && h.b.ang < 0.2f, "barrel: 1.5 cm down: it follows the hand, no more");
+    h.in.down_m = 0.121f; s = h.run(0.5f);
+    check((s & NUDGED) && (s & OPENED) && h.b.ang == 1.0f, "barrel: 2 cm down: it goes all the way open by itself");
+    h.in.down_m = 0.05f; s = h.run(0.5f);
+    check(s == 0 && h.b.ang == 1.0f, "barrel: the same LT does not shut it again");
     h.in.both = false; h.run(0.3f);
     check(h.b.ang == 1.0f && h.b.open, "barrel: let go open, it stays open");
-    h.in.both = true; h.run(0.02f); h.in.down_m -= BARREL_WAY_M; s = h.run(0.4f);
-    check((s & SHUT) && (s & LATCH_SHUT) && h.b.ang == 0.0f, "barrel: lifted shut, the latch shuts though the hand still holds on");
+    h.in.both = true; h.run(0.02f); h.in.down_m = 0.09f; s = h.run(0.1f);
+    check(h.b.ang == 1.0f && !(s & NUDGED), "barrel: open and pulled further down: nothing");
+    h.in.down_m = 0.069f; s = h.run(0.5f);
+    check((s & NUDGED) && (s & SHUT) && (s & LATCH_SHUT) && h.b.ang == 0.0f && !h.b.latch && !h.b.blocks_fire(), "barrel: 2 cm up from there: all the way shut, the latch too, though the hand still holds on");
     h.in.both = false; h.run(0.2f); h.in.tap = true; h.run(0.3f);
-    h.in.both = true; h.in.down_m = 0.0f; h.run(0.02f); h.in.down_m = BARREL_WAY_M * 0.4f; h.run(0.02f); h.in.both = false; s = h.run(0.6f);
-    check((s & LET_GO) && h.b.open, "barrel: let go part way, it falls open");
+    h.in.both = true; h.run(0.02f); h.in.down_m += 0.01f; h.run(0.02f); h.in.both = false; s = h.run(0.6f);
+    check(h.b.ang == 0.0f && h.b.latch && !(s & SHUT), "barrel: let go before the nudge: still shut, its latch still open");
     Play c;
-    c.in.tap = true; c.run(0.3f); c.in.both = true; c.run(0.02f); c.in.down_m = BARREL_WAY_M * 0.04f; c.run(0.02f); c.in.both = false; s = c.run(0.3f);
-    check((s & SHUT) && c.b.ang == 0.0f, "barrel: let go almost shut, it clicks shut");
+    c.in.both = true; s = c.run(0.1f); c.in.tap = true; s |= c.run(0.3f); c.in.down_m = 0.03f; s |= c.run(0.5f);
+    check((s & LATCHED) && (s & OPENED), "barrel: LG + LT already held when B opens the latch: the nudge works");
+    Play u;
+    u.in.tap = true; u.run(0.3f); u.in.both = true; u.run(0.02f); u.in.down_m = -0.10f; u.run(0.1f); u.in.down_m = -0.079f; s = u.run(0.5f);
+    check((s & OPENED), "barrel: the hand went up first: the nudge down counts from there");
+}
+
+struct Shell {   // the GM 79's chamber and the left hand at 90 pictures a second, the game's count kept beside it
+    Chamber c;
+    ChamberIn in;
+    float now = 1.0f;
+    int thrown = 0, back = 0, seated = 0;
+    unsigned run(float seconds) {
+        unsigned all = 0;
+        for (int i = 0; i < (int)(seconds * 90.0f + 0.5f); ++i) {
+            now += 1.0f / 90.0f;
+            const unsigned s = c.step(in, now);
+            if (s & SWAPS) in.spent = false;
+            if (s & CASE_OUT) in.spent = false;
+            if (s & LIVE_OUT) { in.live = false; ++in.carried; }
+            if (s & SEATED) { in.live = true; --in.carried; ++seated; }
+            if (s & THROWN) ++thrown;
+            if (s & TO_POUCH) ++back;
+            all |= s;
+        }
+        return all;
+    }
+};
+static void chamber() {
+    Shell a;   // Tefa 2026-12-25: a live one in the hand, brought to a barrel with a spent case in it
+    a.in.open = a.in.spent = true; a.in.carried = 3;
+    a.in.at_pouch = true; a.in.lg = true;
+    check((a.run(0.05f) & TOOK_ONE) && a.c.held == Held::LIVE, "chamber: LG at the pouch takes one, though a case is still in the barrel");
+    a.in.at_pouch = false; a.run(0.2f);
+    a.in.at_well = true; a.in.away = false;
+    unsigned s = a.run(0.02f);
+    check((s & GOES_IN) && (s & SWAPS) && a.c.held == Held::IN, "chamber: brought to the chamber end, the swap begins by itself");
+    s = a.run(1.0f);
+    check(a.seated == 1 && a.in.carried == 2 && a.c.held == Held::CASE && a.thrown == 0, "chamber: the live one is in, the spent one stays in the hand");
+    a.in.lg = false; s = a.run(0.05f);
+    check((s & THROWN) && a.c.held == Held::EMPTY && a.thrown == 1, "chamber: until LG is let go");
+
+    Shell b;   // LG let go the moment it has begun
+    b.in.open = b.in.spent = true; b.in.carried = 1; b.in.at_pouch = b.in.lg = true; b.run(0.05f);
+    b.in.at_pouch = false; b.in.at_well = true; b.in.away = false; b.run(0.02f); b.in.lg = false; b.run(1.0f);
+    check(b.seated == 1 && b.in.live && b.thrown == 1 && b.back == 0 && b.c.held == Held::EMPTY, "chamber: LG let go in the middle: the round still goes in, the case falls at the end");
+    Shell b2;
+    b2.in.open = true; b2.in.carried = 1; b2.in.at_pouch = b2.in.lg = true; b2.run(0.05f);
+    b2.in.at_pouch = false; b2.in.at_well = true; b2.run(0.02f); b2.in.lg = false; b2.run(0.05f); b2.in.lg = true; b2.run(1.0f);
+    check(b2.seated == 1 && b2.c.held == Held::EMPTY && b2.thrown == 0, "chamber: an empty barrel: straight in, nothing is thrown");
+
+    Shell d;   // an empty hand
+    d.in.open = d.in.spent = d.in.at_well = true; d.in.carried = 2; d.in.lg = true;
+    check((d.run(0.02f) & CASE_OUT) && d.c.held == Held::OUT, "chamber: LG there with an empty hand: the case comes out");
+    d.run(0.5f);
+    check(d.c.held == Held::CASE, "chamber: ... into the hand");
+    d.in.at_well = false; d.in.at_pouch = true; s = d.run(0.05f);
+    check((s & THROWN) && (s & TOOK_ONE) && d.c.held == Held::LIVE, "chamber: LG held into the pouch with the case: it is swapped for a live one there");
+    d.in.at_pouch = false; d.in.lg = false; d.run(0.05f);
+    check(d.back == 1 && d.in.carried == 2, "chamber: LG let go on the way: the live one is back in the pouch");
+
+    Shell e;   // a live one in the barrel
+    e.in.open = e.in.live = e.in.at_well = true; e.in.away = false; e.in.carried = 2; e.in.lg = true;
+    check(e.run(0.3f) == 0 && e.in.live, "chamber: LG alone never takes a live one out");
+    e.in.lt = true; s = e.run(0.5f);
+    check((s & LIVE_OUT) && !(s & GOES_IN) && e.c.held == Held::LIVE && e.in.carried == 3, "chamber: LG + LT does, and it does not go straight back in");
+    e.in.away = true; e.in.at_well = false; e.run(0.1f); e.in.away = false; e.in.at_well = true;
+    check((e.run(0.02f) & GOES_IN), "chamber: ... only after the hand was away");
+    Shell f;
+    f.in.live = f.in.at_pouch = f.in.lg = true; f.in.carried = 4;
+    check((f.run(0.05f) & NONE_THERE) && f.c.held == Held::EMPTY, "chamber: a loaded barrel: the pouch gives nothing");
+    Shell g;
+    g.in.spent = g.in.at_pouch = g.in.lg = true; g.in.carried = 1; g.run(0.05f); g.in.at_pouch = false; g.in.at_well = true; g.run(0.5f);
+    check(g.c.held == Held::LIVE && g.seated == 0, "chamber: the barrel not open: nothing goes in");
+    g.in.open = true;
+    check((g.run(0.02f) & SWAPS), "chamber: ... until it falls open under the hand");
+
+    bool order = true;   // the case is out before the live one starts in; every move ends where it should
+    for (int i = 0; i <= 100; ++i) { const LoadMoves m = load_moves(0.01f * (float)i, true); if ((m.on_line > 0.0f && m.case_out < 1.0f) || (m.in > 0.0f && m.on_line < 1.0f)) order = false; }
+    const LoadMoves end = load_moves(CASE_OUT_S + ROUND_GOES_IN_S + 0.001f, true), first = load_moves(0.0f, true);
+    check(order && end.done && end.in == 1.0f && first.case_out == 0.0f && !first.done, "chamber: out first, then onto the line, then in");
 }
 
 static void gate() {
     Gate g;
     GateIn in;
-    g.start(false, false, false);
+    float t = 1.0f;
+    g.start(false, false);
     in.at_pouch = true; in.free = 5; in.carried = 3; in.rg = true;
-    check(g.step(in) == TOOK && g.rounds == 3, "gate: RG at the pouch takes what is carried, no more");
-    check(g.step(in) == 0 && g.rounds == 3, "gate: held, it takes no more");
+    check(g.step(in, t) == TOOK && g.rounds == 3, "gate: RG at the pouch takes what is carried, no more");
+    check(g.step(in, t) == 0 && g.rounds == 3, "gate: held, it takes no more");
     in.at_pouch = false; in.at_cover = true; in.rt = true;
-    check(g.step(in) == DOCKED && g.rounds == 3, "gate: RG held to the cover docks; RT already down puts nothing in");
-    in.rt = false; g.step(in); in.rt = true;
-    check(g.step(in) == ROUND_IN && g.rounds == 2 && g.need_turn, "gate: RT puts the first in");
-    in.rt = false; g.step(in); in.rt = true;
-    check(g.step(in) == TURN_FIRST && g.rounds == 2, "gate: not the next before the drum has turned");
-    in.rt = false; in.lt = true;
-    check(g.step(in) == TURNED && !g.need_turn, "gate: LT turns it");
-    in.lt = false; g.step(in); in.lt = true;
-    check(g.step(in) == NO_TURN, "gate: LT turns it once per round");
-    in.lt = false; in.rt = true; g.step(in); in.rt = false; in.lt = true; g.step(in); in.lt = false; in.rt = true;
-    check(g.step(in) == (ROUND_IN | DONE) && g.rounds == 0, "gate: the last one ends it");
+    check(g.step(in, t) == DOCKED && g.rounds == 3, "gate: RG held to the cover docks; RT already down puts nothing in");
+    in.rt = false; g.step(in, t += 0.01f); in.rt = true;
+    check(g.step(in, t += 0.01f) == ROUND_IN && g.rounds == 2 && g.need_turn, "gate: RT puts the first in");
+    in.rt = false; g.step(in, t += 0.01f); in.rt = true;
+    check(g.step(in, t += 0.01f) == 0 && g.rounds == 2, "gate: a quick second RT waits for the drum");
+    in.rt = false;
+    int turned = 0, went_in = 0;
+    float turned_at = 0.0f, in_at = 0.0f;
+    for (int i = 0; i < 90; ++i) {
+        const unsigned s = g.step(in, t += 1.0f / 90.0f);
+        if (s & TURNED) { ++turned; if (turned == 1) turned_at = t; }
+        if (s & ROUND_IN) { ++went_in; in_at = t; }
+    }
+    check(went_in == 1 && g.rounds == 1 && turned_at > 0.0f && in_at - turned_at >= in.turn_s - 0.02f, "gate: the drum turns by itself, then that round goes in, one only");
+    check(turned == 2 && !g.need_turn, "gate: ... and the drum turns again, no LT");
+    in.rt = true;
+    check(g.step(in, t += 0.01f) == (ROUND_IN | DONE) && g.rounds == 0, "gate: the last one ends it");
+    Gate c;
+    c.start(false, false);
+    in = GateIn{};
+    in.at_pouch = in.rg = true; in.free = in.carried = 2; c.step(in, t); in.at_pouch = false; in.at_cover = true; c.step(in, t); in.rt = true; c.step(in, t);
+    in.rg = in.rt = false; c.step(in, t += 0.1f);
+    check(c.rounds == 0 && (c.step(in, t += 0.2f) & TURNED), "gate: RG let go after one: the drum still turns to the next chamber");
     Gate b;
     in = GateIn{};
-    b.start(true, false, false);
+    b.start(true, false);
     in.rg = true; in.at_pouch = true; in.free = 0; in.carried = 9;
-    check(b.step(in) == NONE_TO_TAKE && b.rounds == 0, "gate: a full drum takes nothing");
-    in.at_pouch = false; b.step(in); in.at_pouch = true; in.free = 2;
-    check(b.step(in) == TOOK && b.rounds == 2, "gate: RG held into the pouch counts as a press there");
+    check(b.step(in, t) == NONE_TO_TAKE && b.rounds == 0, "gate: a full drum takes nothing");
+    in.at_pouch = false; b.step(in, t); in.at_pouch = true; in.free = 2;
+    check(b.step(in, t) == TOOK && b.rounds == 2, "gate: RG held into the pouch counts as a press there");
     in.rg = false;
-    check(b.step(in) == PUT_BACK && b.rounds == 0, "gate: RG let go puts them back");
+    check(b.step(in, t) == PUT_BACK && b.rounds == 0, "gate: RG let go puts them back");
 }
 
 static void places() {
@@ -145,7 +241,7 @@ static void places() {
 }
 
 int main() {
-    drum(); flick(); barrel(); gate(); places();
+    drum(); flick(); barrel(); chamber(); gate(); places();
     std::printf("breechtest: %d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

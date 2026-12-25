@@ -12,6 +12,7 @@
 #include "gunrounds.h"
 #include "jointwriter.h"
 #include "pool.h"
+#include "poolshow.h"
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
@@ -32,21 +33,20 @@ namespace {
 // ---- the named numbers (the ones a look is tuned with are in breechset.h) -------------------------------------------
 constexpr float CASES_FALL_DEG = 30.0f;      // the muzzle this far up with the drum open: the cases fall out
 constexpr float CASE_PUSH_MS = 0.4f;         // ... out of the chambers' backs this fast
-constexpr float PULL_M = 0.10f;              // a case is out after this much of a pull
-constexpr float SLIP_S = 0.12f;              // let go early: back in, the whole way in this long
+constexpr float PULL_M = 0.10f;              // a case is out of the chamber, a grenade starts on its way in, this far behind its seat
 constexpr float WELL_R_M = 0.07f;            // the chamber end's zone when zones.json names none
 constexpr float LEAVE_K = 1.5f;              // a grenade just taken out goes in again only after the hand was this many sizes away
-constexpr float IN_S = 0.35f, IN_TURN = 0.6f;   // a grenade's way in: the first part of it onto the chamber's line
-constexpr float IN_HAND_M = 0.05f;           // the hand follows it in no nearer than this to its seat
-constexpr float TAKE_S = 0.10f;              // the hand onto a case; a case out of the barrel into the fingers
+constexpr float IN_HAND_M = 0.05f, IN_HAND_SWAP_M = 0.08f;   // the hand follows it in no nearer than this to its seat; ... with a case in the palm
+constexpr float TAKE_S = 0.10f;              // the hand onto a case; a case from the palm into the fingers
+constexpr float FALL_S = 0.6f, FALL_G = 9.8f, FALL_SPIN_DEG_S = 540.0f;   // a case thrown away (gunrounds.cpp's numbers)
+constexpr uint32_t FLASH_ROUND = 1583016682; // the GM 79's flash grenade; any other = the explosive one [measured 2026-11-25]
 constexpr float RETURN_S = 0.15f;            // the hand back to the controller
 constexpr float TURN_FOLLOW = 0.6f;          // the flick's turn rate is smoothed by this much a frame
 constexpr float POUCH_LEAVE_K = 1.2f;
 constexpr float HC_ROUND_R = 0.006f, HC_ROUND_LEN = 0.040f, GM_ROUND_R = 0.020f, GM_ROUND_LEN = 0.090f;   // for the fingers to close on
 constexpr int MAX_LINES = 300;
 
-enum class Hand { EMPTY, ROUNDS, PULL, CASE, IN };
-const char* const HAND_NAME[] = {"empty", "rounds", "pull", "case", "in"};
+const char* const HELD_NAME[] = {"empty", "live", "case", "in", "out"};
 
 // ---- the gun in hand --------------------------------------------------------------------------------------------
 struct Joint { MO* j = nullptr; Pose rest{}; bool ok = false, wrote = false; };
@@ -65,16 +65,23 @@ Pose g_gun_w{}, g_part_w{}, g_part_rest{};   // the gun in the world; its part t
 bool g_place_ok = false;
 
 // ---- the left hand ----------------------------------------------------------------------------------------------
-Hand g_hand = Hand::EMPTY;
-int g_rounds = 0;
-bool g_lg_was = false, g_lt_was = false, g_b_was = false, g_in_pouch = false, g_must_leave = false, g_asked = false;
+int g_rounds = 0;                            // the drum: rounds in the hand
+Chamber g_c;                                 // the barrel: the hand's one round or case (breechmath.h)
+bool g_lg_was = false, g_b_was = false, g_in_pouch = false, g_asked = false;
+bool g_seating = false;                      // the grenade is in, the game's count follows on the next frame
 float g_well_d = -1.0f, g_well_r = WELL_R_M;
 Vec3 g_well_c{};
-float g_pull = 0.0f, g_pull_u0 = 0.0f, g_t0 = 0.0f;
-Pose g_fingers{}, g_from{}, g_drawn{}, g_hand_rel{}, g_hand_last{};
+Pose g_fingers{}, g_drawn{};                 // where the fingers hold a round; the drum's round there
+bool g_fingers_ok = false, g_drawn_ok = false;
+Pose g_hand_w{}, g_hand_last{}, g_hand_rel{};   // the hand as drawn; when it last rode; on the round it rides with
+Pose g_round_w{}, g_case_w{};                // the grenade and the spent case, as drawn outside the chamber
+bool g_round_ok = false, g_case_ok = false, g_riding = false;
+Pose g_from_on{}, g_from_hand{};             // where a move began: in the barrel's frame, in the hand's
 Vec3 g_snap{};
-bool g_fingers_ok = false, g_drawn_ok = false, g_riding = false;
-float g_return_t0 = -100.0f;
+float g_t0 = -100.0f, g_return_t0 = -100.0f, g_fall_t0 = -1.0f;
+Pose g_fall{};
+int g_in_was = -99;
+uint32_t g_kind = 0;                         // which grenade was last in the barrel: its spent case has that colour
 Quat g_turn_was{0, 0, 0, 1};
 float g_rate = 0.0f, g_last = -1.0f, g_last_pose = -1.0f;
 int g_lines = 0;
@@ -116,22 +123,20 @@ bool gun_world(Pose& out) {
 int free_now() { const int cap = ammo::capacity(), in = ammo::loaded(); return cap > 0 && in >= 0 ? std::max(0, cap - in) : 0; }
 int cases_in() { return std::max(0, free_now() - emptied()); }
 
-void hand_free(const char* why) {
-    if (g_hand != Hand::EMPTY) say("the left hand is free (%s)", why);
-    g_hand = Hand::EMPTY;
-    g_rounds = 0;
-}
 void reset() {
     g_part = g_latch = Joint{};
     g_parent = g_end = nullptr;
     g_drum = Drum{};
     g_barrel = Barrel{};
     g_flick = Flick{};
-    g_k = g_latch_k = g_load_k = g_pull = g_rate = 0.0f;
-    g_place_ok = g_fingers_ok = g_drawn_ok = g_riding = g_in_pouch = g_must_leave = g_asked = false;
+    g_k = g_latch_k = g_load_k = g_rate = 0.0f;
+    g_place_ok = g_fingers_ok = g_drawn_ok = g_round_ok = g_case_ok = g_riding = g_in_pouch = g_asked = g_seating = false;
     g_well_d = -1.0f;
-    g_hand = Hand::EMPTY;
     g_rounds = 0;
+    g_c = Chamber{};
+    g_t0 = g_return_t0 = -100.0f;
+    g_fall_t0 = -1.0f;
+    g_in_was = -99;
     g_last = g_last_pose = -1.0f;
 }
 void look(const gun::Now& g) {
@@ -147,6 +152,7 @@ void look(const gun::Now& g) {
          g_part.rest.p.x, g_part.rest.p.y, g_part.rest.p.z, barrel() ? g_latch.ok ? ", the latch found" : ", the latch NOT found" : "", barrel() ? g_end ? ", the chamber end found" : ", the chamber end NOT found" : "", emptied());
 }
 
+int case_piece() { return g_kind == FLASH_ROUND ? poolshow::SHELL_FLASH : poolshow::SHELL_EXPLOSIVE; }
 // the part's own move now, in the gun's frame (nothing = shut)
 Pose move_now() {
     if (barrel()) return hinged(g_part_rest, {1, 0, 0}, v(breechset::BARREL_DEG) * g_k);
@@ -158,37 +164,34 @@ Pose pulled_out(float m) { Pose s{}; gunrounds::seat(0, s); s.p.z -= m; return m
 void load_one() {
     g_asked = true;
     gate::ask(gate::Kind::Reload, []() {
-        g_asked = false;
+        g_asked = g_seating = false;
         const int n = ammo::load_from_carried(1);
         ammo::tell_display();
         if (n > 0) { set_emptied(emptied() - 1); if (g_rounds > 0) --g_rounds; }
-        if (g_hand == Hand::IN || g_rounds == 0) { g_hand = Hand::EMPTY; g_rounds = 0; }
         bridge::pulse(0, 0.6f);
         bridge::pulse(1, 0.35f);
         say("%s (loaded %d of %d, carried %d, %d left in the hand)", n > 0 ? "a round is in" : "NO round went in", ammo::loaded(), ammo::capacity(), ammo::carried(), g_rounds);
     });
 }
-void take_live_out() {   // the live grenade pulled out: back with the carried ones, which is what the hand now holds one of
+void not_out(const char* why) { g_c.held = Held::EMPTY; say("%s", why); }
+void take_live_out() {   // the live grenade taken out: back with the carried ones, which is what the hand now holds one of
     g_asked = true;
     gate::ask(gate::Kind::Reload, []() {
         g_asked = false;
         const int had = ammo::loaded();
-        if (had <= 0 || !ammo::set_loaded(had - 1)) { hand_free("the round could not be taken out"); return; }
+        if (had <= 0 || !ammo::set_loaded(had - 1)) { not_out("the live round could not be taken out"); return; }
         if (ammo::give_to_carried(ammo::bullet(), 1) < 1) {
             ammo::set_loaded(had);
-            hand_free("the carried ammo would not take the round: it stays in the gun");
+            not_out("the carried ammo would not take the live round: it stays in the gun");
             return;
         }
         set_emptied(emptied() + 1);
         ammo::tell_display();
-        g_hand = Hand::ROUNDS;
-        g_rounds = 1;
-        g_must_leave = true;
-        say("the live round is out, in the left hand (loaded %d, carried %d)", ammo::loaded(), ammo::carried());
+        say("the live round is out of the barrel (loaded %d, carried %d)", ammo::loaded(), ammo::carried());
     });
 }
 
-void pouch(bool lg, bool press) {
+bool pouch() {   // is the left hand in the ammo pouch; returns whether it was
     Vec3 spot{};
     float r = 0.0f;
     const bool was = g_in_pouch;
@@ -197,17 +200,18 @@ void pouch(bool lg, bool press) {
         const Vec3 left{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
         g_in_pouch = length(left - spot) < (was ? r * POUCH_LEAVE_K : r);
     }
-    if (!(press || (lg && g_in_pouch && !was)) || !g_in_pouch || g_hand != Hand::EMPTY || leftgrip::docked() != Part::NONE || ready::now().screen_open) return;
+    return was;
+}
+void drum_pouch(bool lg, bool press, bool was) {
+    if (!lg && g_rounds > 0 && !g_asked) { g_rounds = 0; say("LG let go: the rounds go back in the pouch"); }
+    if (!(press || (lg && g_in_pouch && !was)) || !g_in_pouch || g_rounds > 0 || leftgrip::docked() != Part::NONE || ready::now().screen_open) return;
     const int n = std::min(emptied(), std::max(0, ammo::carried()));
     if (n <= 0) {
         bridge::pulse(0, 0.2f);
         say("LG at the pouch: nothing taken (%d chamber(s) empty, %d with a spent case, %d carried)", emptied(), cases_in(), ammo::carried());
         return;
     }
-    g_hand = Hand::ROUNDS;
     g_rounds = n;
-    g_must_leave = false;
-    g_t0 = -100.0f;
     bridge::pulse(0, 0.5f);
     say("LG at the pouch: %d round(s) in the left hand (%d empty, %d carried)", n, emptied(), ammo::carried());
 }
@@ -222,7 +226,7 @@ void drum_frame(bool lg, bool lt, float now) {
     Quat lq{}, rq{};
     const bool both = leftgrip::controller_room(false, lp, lq) && leftgrip::controller_room(true, rp, rq);
     if (both) in.left_m = -rotate(conjugate(rq), lp - rp).x;   // a controller's own +x is its right
-    if (g_asked && lt && !g_lt_was) return;   // a round is on its way in: this press is not "the hand is empty, shut it"
+    if (g_asked) return;   // a round is on its way in: a press now is seen on the next frame, not taken for "the hand is empty, shut it"
     switch (g_drum.step(in)) {
     case DrumSays::TAKEN: say("LT on the drum: drag it %.0f cm out to the left", DRUM_DRAG_M * 100.0f); break;
     case DrumSays::SLIPPED: say("LT let go before the drum was out: it stays shut"); break;
@@ -254,11 +258,57 @@ void drum_frame(bool lg, bool lt, float now) {
         say("muzzle up: %d spent case(s) fall out", n);
     }
     // rounds in the hand brought to the drum with LG still held: the hand docks as if LG had just been pressed
-    if (g_hand == Hand::ROUNDS && lg && leftgrip::docked() == Part::NONE && leftgrip::hand_in() == Part::SLIDE) leftgrip::take_now();
+    if (g_rounds > 0 && lg && leftgrip::docked() == Part::NONE && leftgrip::hand_in() == Part::SLIDE) leftgrip::take_now();
 }
 
-void barrel_frame(bool lg, bool lg_press, bool lt, bool b, float now, float dt) {
+// what the hand does with the round and the case, once the barrel's own step is done
+void chamber_frame(bool lg, bool lt, float now) {
+    if (const int in = ammo::loaded(); in != g_in_was) { g_in_was = in; if (in > 0 || g_kind == 0) g_kind = ammo::bullet(); }
+    ChamberIn c;
+    c.lg = lg;
+    c.lt = lt;
+    c.at_pouch = g_in_pouch && !ready::now().screen_open;
+    c.at_well = g_well_d >= 0.0f && g_well_d < g_well_r;
+    c.away = g_well_d > g_well_r * LEAVE_K;
+    c.free = leftgrip::docked() == Part::NONE;
+    Vec3 top{};
+    c.nearest = leftgrip::hand_in() == Part::NONE || !anchor(top) || g_well_d <= length(g_fingers.p - top);
+    c.open = g_barrel.open;
+    c.spent = cases_in() > 0;
+    c.live = ammo::loaded() > 0;
+    c.carried = std::max(0, ammo::carried());
+    c.busy = g_asked;
+    const Held was = g_c.held;
+    const unsigned s = g_c.step(c, now);
+    if (s & THROWN) {
+        if (g_case_ok) { g_fall = g_case_w; g_fall_t0 = now; }
+        say("the spent case is thrown away");
+    }
+    if (s & TO_POUCH) say("LG let go: the grenade goes back in the pouch");
+    if (s & NONE_THERE) { bridge::pulse(0, 0.2f); say("LG at the pouch: nothing taken (%s, %d carried)", c.live ? "a live one is in the barrel" : "none left", c.carried); }
+    if (s & TOOK_ONE) { g_t0 = -100.0f; bridge::pulse(0, 0.5f); say("LG at the pouch: a grenade in the left hand (%s in the barrel, %d carried)", c.spent ? "a spent case" : "nothing", c.carried); }
+    if (s & (GOES_IN | CASE_OUT | LIVE_OUT)) {   // the animation takes over: the hand rides with what it has
+        const Pose with = s & GOES_IN ? g_round_w : pulled_out(0.0f);
+        g_from_on = mul(inverse(g_part_w), with);
+        g_hand_rel = mul(inverse(with), g_hand_w);
+        g_snap = s & GOES_IN ? Vec3{} : rotate(conjugate(with.q), g_well_c - g_fingers.p);
+        g_riding = finite(g_hand_rel);
+        bridge::pulse(0, 0.4f);
+    }
+    if (s & GOES_IN) say("the grenade is at the chamber (%.1f cm): %s", g_well_d * 100.0f, s & SWAPS ? "the spent case comes out, it goes in" : "it goes in");
+    if (s & (SWAPS | CASE_OUT)) set_emptied(emptied() + 1);
+    if (s & CASE_OUT) say("LG at the chamber: the spent case comes out into the hand");
+    if (s & LIVE_OUT) { say("LG + LT at the chamber: the live round comes out"); take_live_out(); }
+    if (s & SEATED) { g_seating = true; load_one(); }
+    if ((was == Held::IN || was == Held::OUT) && (g_c.held == Held::CASE || g_c.held == Held::LIVE)) {   // from the palm into the fingers
+        g_from_hand = mul(inverse(g_hand_w), g_c.held == Held::CASE ? g_case_w : g_round_w);
+        g_t0 = now;
+    }
+}
+
+void barrel_frame(bool lg, bool lt, bool b, float now, float dt) {
     BarrelIn in;
+    in.nudge_m = std::max(0.005f, v(breechset::NUDGE_CM) * 0.01f);
     in.tap = bbutton::managing() ? bbutton::tapped() : b && !g_b_was;
     const Part docked = leftgrip::docked();
     in.both = lt && !puppet::on() && (docked == Part::SLIDE || docked == Part::GRIP);
@@ -275,67 +325,20 @@ void barrel_frame(bool lg, bool lg_press, bool lt, bool b, float now, float dt) 
         else in.both = false;
     } else g_rate = 0.0f;
     in.pitch_rate = g_rate;
+    if (g_c.held == Held::IN || g_c.held == Held::OUT) { in.both = false; in.pitch_rate = 0.0f; }   // it does not shut on a round half way
     const unsigned s = g_barrel.step(in, now, dt);
     if (in.tap && !(s & HANGS)) bbutton::flick();
     if (s & HANGS) say("right B: the barrel hangs open: shut it first");
     if (s & LATCHED) { bridge::pulse(0, 0.2f); say("LG + LT on the barrel, but its latch is shut: right B first"); }
     if (s & (LATCH_OPEN | LATCH_SHUT)) { bridge::pulse(1, 0.3f); say("the latch is %s", s & LATCH_OPEN ? "OPEN" : "shut: it fires again"); }
-    if (s & GRABBED) say("LG + LT: the hand has the barrel (%.0f %% open)", g_barrel.ang0 * 100.0f);
+    if (s & GRABBED) say("LG + LT on the barrel's %s (%.0f %% open)", docked == Part::GRIP ? "front grip" : "top", g_barrel.ang0 * 100.0f);
+    if (s & NUDGED) say("a nudge %s: the barrel goes the rest by itself", g_barrel.move == Barrel::Move::SHUTTING ? "up" : "down");
     if (s & (FELL | LET_GO)) say(s & FELL ? "a flick down: the barrel falls open" : "the barrel let go part way: it falls open");
     if (s & SWUNG) say("a flick up: the barrel swings shut");
     if (s & OPENED) { bridge::pulse(0, 0.6f); bridge::pulse(1, 0.8f); say("the barrel is OPEN (loaded %d, %d case in it)", ammo::loaded(), cases_in()); }
     if (s & SHUT) { bridge::pulse(1, 0.8f); say("the barrel is SHUT (loaded %d)", ammo::loaded()); }
 
-    const bool at_well = g_well_d >= 0.0f && g_well_d < g_well_r;
-    if (g_must_leave && g_well_d > g_well_r * LEAVE_K) g_must_leave = false;
-    if (!g_barrel.open && (g_hand == Hand::PULL || g_hand == Hand::IN)) hand_free("the barrel is not open any more");
-    // LG at the chamber end with something in it: thumb and finger on it (the nearer of this and the barrel's own zone)
-    if (g_hand == Hand::EMPTY && lg_press && at_well && g_barrel.open && (ammo::loaded() > 0 || cases_in() > 0) && docked == Part::NONE) {
-        Vec3 top{};
-        if (leftgrip::hand_in() == Part::NONE || !anchor(top) || g_well_d <= length(g_fingers.p - top)) {
-            Pose hand{};
-            if (leftgrip::ik_target_left(hand.p, hand.q)) {
-                const Pose round = pulled_out(0.0f);
-                g_hand = Hand::PULL;
-                g_pull = 0.0f;
-                g_t0 = now;
-                g_hand_rel = mul(inverse(round), hand);
-                g_snap = rotate(conjugate(round.q), g_well_c - g_fingers.p);
-                bridge::pulse(0, 0.4f);
-                say("LG at the chamber: the fingers are on the %s: LT and pull it out", ammo::loaded() > 0 ? "live round" : "spent case");
-            }
-        }
-    }
-    if (g_hand == Hand::PULL && !g_asked) {
-        Vec3 cp{};
-        Quat cq{};
-        const bool have = lt && leftgrip::controller_world(false, cp, cq);
-        const float u = have ? -dot(cp - g_part_w.p, rotate(g_part_w.q, {0, 0, 1})) : 0.0f;   // along the barrel's way out, from the barrel itself
-        if (have && !g_lt_was) g_pull_u0 = u - g_pull;
-        if (have) g_pull = std::clamp(u - g_pull_u0, 0.0f, PULL_M);
-        else g_pull = toward(g_pull, 0.0f, dt, SLIP_S * g_pull / PULL_M + 1e-3f);
-        if (g_pull >= PULL_M) {
-            g_from = pulled_out(g_pull);
-            g_t0 = now;                          // (g_pull stays: until the game's count has changed the round is still drawn out here)
-            bridge::pulse(0, 0.6f);
-            if (ammo::loaded() > 0) take_live_out();
-            else {
-                g_hand = Hand::CASE;
-                set_emptied(emptied() + 1);
-                say("the spent case is out, in the left hand: LG let go throws it away");
-            }
-        }
-    }
-    if (g_hand == Hand::ROUNDS && lg && at_well && g_barrel.open && emptied() > 0 && !g_must_leave && g_drawn_ok && !g_asked) {
-        Pose hand{};
-        g_hand = Hand::IN;
-        g_t0 = now;
-        g_from = g_drawn;
-        g_riding = leftgrip::ik_target_left(hand.p, hand.q);
-        g_hand_rel = mul(inverse(g_from), hand);
-        say("the round is at the chamber (%.1f cm): it goes in", g_well_d * 100.0f);
-    }
-    if (g_hand == Hand::IN && now - g_t0 >= IN_S && !g_asked) load_one();
+    chamber_frame(lg, lt, now);
 }
 } // namespace
 
@@ -378,15 +381,10 @@ void frame() {
     const bool here = player.hands_are_players;
     const bool lg = here && leftgrip::grip_held(), lt = here && bridge::flag(bridge::S_L_TRIGGER), b = here && bridge::flag(bridge::S_R_B);
     const bool lg_press = lg && !g_lg_was;
-    if (!lg && g_hand != Hand::EMPTY && !g_asked) {
-        if (g_hand == Hand::CASE && g_drawn_ok) gunrounds::drop(0, g_drawn, {0, 0, 0});
-        hand_free(g_hand == Hand::CASE ? "LG let go: the case is thrown away" : g_hand == Hand::PULL ? "LG let go: it slides back in" : "LG let go: back in the pouch");
-    }
-    pouch(lg, lg_press);
-    if (barrel()) barrel_frame(lg, lg_press, lt, b, now, dt);
-    else drum_frame(lg, lt, now);
+    const bool was_in = pouch();
+    if (barrel()) barrel_frame(lg, lt, b, now, dt);
+    else { drum_pouch(lg, lg_press, was_in); drum_frame(lg, lt, now); }
     g_lg_was = lg;
-    g_lt_was = lt;
     g_b_was = b;
     g_last = now;
     bridge::write(bridge::S_BLOCK_FIRE, (barrel() ? g_barrel.blocks_fire() : g_drum.open || g_drum.dragging) ? 1.0f : 0.0f);
@@ -400,7 +398,7 @@ void pose() {
     g_last_pose = now;
     if (barrel()) g_k = g_barrel.ang;
     else g_k = toward(g_k, g_drum.open ? 1.0f : g_drum.pulled, dt, v(breechset::DRUM_S));
-    g_load_k = toward(g_load_k, !barrel() && g_drum.open && g_hand == Hand::ROUNDS ? 1.0f : 0.0f, dt, v(breechset::LOAD_S));
+    g_load_k = toward(g_load_k, !barrel() && g_drum.open && g_rounds > 0 ? 1.0f : 0.0f, dt, v(breechset::LOAD_S));
     // shut and not written: the game's own turn of the drum (each shot) is its rest from here
     Pose as_is{}, body{};
     if (g_k <= 0.0f && !g_part.wrote && local_of(g_part.j, as_is)) g_part.rest = as_is;
@@ -422,6 +420,7 @@ void pose() {
             g_latch.wrote = g_latch_k > 0.0f;
         }
     }
+    if (barrel()) poolshow::want_panels(case_piece(), 1);   // made in the background, ready before the first swap
     if (barrel() && g_end != nullptr) {   // where a grenade goes in: the chamber end as the barrel is drawn, moved by the app's row
         Pose end_on{};
         if (local_of(g_end, end_on)) {
@@ -441,6 +440,7 @@ bool anchor(Vec3& world) {
 }
 
 void carry_hand(Part part, Vec3& p, Quat& q, bool back) {
+    if (gateload::active()) { if (part == Part::SLIDE && !back) gateload::turn_hand(p, q); return; }
     if (!mine() || !g_place_ok || !(part == Part::SLIDE || (part == Part::GRIP && barrel()))) return;
     const Vec3 load = rotate(g_gun_w.q, Vec3{v(breechset::LOAD_X_CM), v(breechset::LOAD_Y_CM), v(breechset::LOAD_Z_CM)});
     const Pose by = mul(g_gun_w, mul(move_now(), inverse(g_gun_w)));   // the part's move, in the world
@@ -449,64 +449,99 @@ void carry_hand(Part part, Vec3& p, Quat& q, bool back) {
     q = out.q;
 }
 
-bool hand_busy() { return g_hand == Hand::PULL || g_hand == Hand::CASE || g_hand == Hand::IN; }
+bool hand_busy() { return mine() && barrel() && (g_c.held == Held::IN || g_c.held == Held::OUT || g_c.held == Held::CASE); }
 
-void hands() {
-    g_drawn_ok = false;
-    g_well_d = -1.0f;
-    if (!mine() || !g_place_ok || !ready::now().hands_are_players) return;
-    const float now = now_s();
+namespace {
+// the spent case with our own model, so that a live grenade can be drawn at the same time with the gun's own joint (the gun has
+// only that one). false = the model does not show (yet): the gun's joint must do
+bool our_case(const Pose& at) {
+    static Call size("via.Transform", "get_LocalScale", 0);
+    Vec3 s{1, 1, 1};
+    if (!size.value(gun::now().transform, &s, sizeof s) || !(s.x > 0.01f)) s = {1, 1, 1};
+    poolshow::panel(case_piece(), at.p, at.q, s);
+    return poolshow::panel_shown(case_piece());
+}
+void loose_case(const Pose& at) { if (!our_case(at) && !g_round_ok && !g_seating) gunrounds::show_at(0, at, true); }
+
+void barrel_hands(float now) {
+    Pose stands{}, there{};
+    const bool have = leftgrip::ik_target_left(stands.p, stands.q);
+    Pose hand = stands;
+    leftgrip::dock_target(hand.p, hand.q);
+    g_fingers_ok = have && gunrounds::in_fingers(true, stands, stands, there);
+    const Pose grip = mul(inverse(stands), there);   // a round as the fingers hold it, in the hand's own frame
+    if (g_fingers_ok) g_fingers = mul(hand, grip);
+    if (g_end != nullptr && g_fingers_ok) {
+        g_well_d = length(g_fingers.p - g_well_c);
+        if (leftgrip::sphere_wanted("well")) pool::ball(pool::ball_slot(pool::WELL, g_well_d < g_well_r), g_well_c, g_well_r, pool::Colour::WELL);
+    }
+    g_round_ok = g_case_ok = false;
+    bool ask = false;
+    const float t = now - g_c.t0;
+    if (g_c.held == Held::IN) {
+        const LoadMoves m = load_moves(t, g_c.swap);
+        const Pose beside{{v(breechset::BESIDE_X_CM) * 0.01f, v(breechset::BESIDE_Y_CM) * 0.01f, v(breechset::BESIDE_Z_CM) * 0.01f}, {}};   // the case from the live one
+        const Pose line = pulled_out(PULL_M);
+        Pose from = mul(g_part_w, g_from_on);
+        if (g_c.swap) from = blend(from, mul(line, inverse(beside)), m.case_out);   // the live one makes room for the case
+        const float out = PULL_M * (1.0f - m.in), stop = g_c.swap ? IN_HAND_SWAP_M : IN_HAND_M;
+        g_round_w = m.in > 0.0f ? pulled_out(out) : blend(from, line, m.on_line);
+        const Pose held = m.in > 0.0f && out < stop ? pulled_out(stop) : g_round_w;   // the hand stops behind the barrel, the round goes on
+        g_case_w = m.case_out < 1.0f ? pulled_out(PULL_M * m.case_out) : mul(held, beside);
+        g_round_ok = true;
+        g_case_ok = g_c.swap;
+        if (g_riding) { hand = mul(held, g_hand_rel); ask = true; }
+    } else if (g_c.held == Held::OUT) {
+        const Pose at = pulled_out(PULL_M * smooth(t / CASE_OUT_S));
+        (g_c.live_out ? g_round_w : g_case_w) = at;
+        (g_c.live_out ? g_round_ok : g_case_ok) = true;
+        if (g_riding) { hand = mul(at, g_hand_rel); hand.p = hand.p + rotate(at.q, scaled(g_snap, smooth(t / TAKE_S))); ask = true; }
+    }
+    if (ask) { g_hand_last = hand; g_return_t0 = now; }
+    else if (have && now - g_return_t0 < RETURN_S) { hand = blend(g_hand_last, hand, smooth((now - g_return_t0) / RETURN_S)); ask = true; }   // back to the controller
+    g_hand_w = hand;
+    if (g_fingers_ok && (g_c.held == Held::LIVE || g_c.held == Held::CASE)) {
+        const Pose at = mul(hand, now - g_t0 < TAKE_S ? blend(g_from_hand, grip, smooth((now - g_t0) / TAKE_S)) : grip);
+        (g_c.held == Held::LIVE ? g_round_w : g_case_w) = at;
+        (g_c.held == Held::LIVE ? g_round_ok : g_case_ok) = true;
+    }
+    if (ask && leftgrip::ik_left() != nullptr) jointwriter::ask_hand_target(jointwriter::Owner::Breech, leftgrip::ik_left(), hand.p, hand.q);
+
+    // the gun's own joint: the live one, wherever it is; our model: the spent one
+    if (g_round_ok) gunrounds::show_at(0, g_round_w, false);
+    else if (g_seating) gunrounds::show_at(0, chamber(0), false);
+    if (cases_in() > 0) {
+        if (g_k > 0.0f && our_case(chamber(0))) gunrounds::hide(0);
+        else gunrounds::show_spent(0);
+    } else if (emptied() > 0) gunrounds::hide(0);
+    if (g_case_ok) loose_case(g_case_w);
+    else if (g_fall_t0 >= 0.0f) {
+        const float f = now - g_fall_t0;
+        if (f >= FALL_S) g_fall_t0 = -1.0f;
+        else loose_case({g_fall.p + Vec3{0, -0.5f * FALL_G * f * f, 0}, qnorm(qmul(g_fall.q, axis_turn({1, 0, 0}, FALL_SPIN_DEG_S * f)))});
+    }
+}
+
+void drum_hands() {
     Pose stands{}, drawn{};
     g_fingers_ok = leftgrip::ik_target_left(stands.p, stands.q);
     if (!leftgrip::dock_target(drawn.p, drawn.q)) drawn = stands;   // a hand docked on the drum is drawn there, its rounds with it
     g_fingers_ok = g_fingers_ok && gunrounds::in_fingers(true, stands, drawn, g_fingers);
-    if (barrel() && g_end != nullptr && g_fingers_ok) {
-        g_well_d = length(g_fingers.p - g_well_c);
-        if (leftgrip::sphere_wanted("well")) pool::ball(pool::ball_slot(pool::WELL, g_well_d < g_well_r), g_well_c, g_well_r, pool::Colour::WELL);
-    }
-    // the chambers: what is loaded stays the game's; a spent grenade shows only its case; an empty chamber shows nothing
     const int cap = gunrounds::count(), empty = emptied();
-    if (barrel() && cases_in() > 0) gunrounds::show_spent(0);
-    for (int i = std::max(0, cap - empty); i < cap; ++i) gunrounds::hide(i);
+    for (int i = std::max(0, cap - empty); i < cap; ++i) gunrounds::hide(i);   // what is loaded stays the game's
+    if (g_rounds == 0 || !g_fingers_ok) return;
+    g_drawn = g_fingers;
+    g_drawn_ok = true;
+    gunrounds::show_at(std::max(0, cap - empty), g_drawn, false);
+}
+} // namespace
 
-    Pose hand{};
-    bool ride = false;
-    switch (g_hand) {
-    case Hand::EMPTY: break;
-    case Hand::ROUNDS:
-    case Hand::CASE:
-        if (!g_fingers_ok) break;
-        g_drawn = blend(g_from, g_fingers, now - g_t0 >= TAKE_S ? 1.0f : smooth((now - g_t0) / TAKE_S));
-        g_drawn_ok = true;
-        gunrounds::show_at(std::max(0, cap - empty), g_drawn, g_hand == Hand::CASE);
-        break;
-    case Hand::PULL:
-        g_drawn = pulled_out(g_pull);
-        g_drawn_ok = ride = true;
-        gunrounds::show_at(0, g_drawn, ammo::loaded() <= 0);
-        hand = mul(g_drawn, g_hand_rel);
-        hand.p = hand.p + rotate(g_drawn.q, scaled(g_snap, smooth((now - g_t0) / TAKE_S)));
-        break;
-    case Hand::IN: {
-        const float k = std::clamp((now - g_t0) / IN_S, 0.0f, 1.0f);
-        const float out = k < IN_TURN ? PULL_M : PULL_M * (1.0f - smooth((k - IN_TURN) / (1.0f - IN_TURN)));
-        g_drawn = k < IN_TURN ? blend(g_from, pulled_out(PULL_M), smooth(k / IN_TURN)) : pulled_out(out);
-        g_drawn_ok = true;
-        gunrounds::show_at(0, g_drawn, false);
-        ride = g_riding;
-        hand = mul(out < IN_HAND_M ? pulled_out(IN_HAND_M) : g_drawn, g_hand_rel);
-        break;
-    }
-    }
-    MO* ik = leftgrip::ik_left();
-    if (ik == nullptr) return;
-    if (ride) { g_hand_last = hand; g_return_t0 = now; }
-    else if (now - g_return_t0 < RETURN_S) {   // the hand eases back to the controller
-        Pose to{};
-        if (!leftgrip::ik_target_left(to.p, to.q)) return;
-        hand = blend(g_hand_last, to, smooth((now - g_return_t0) / RETURN_S));
-    } else return;
-    jointwriter::ask_hand_target(jointwriter::Owner::Breech, ik, hand.p, hand.q);
+void hands() {
+    g_drawn_ok = false;
+    g_well_d = -1.0f;
+    if (!mine() || !g_place_ok || (!ready::now().hands_are_players && !hand_busy())) return;
+    if (barrel()) barrel_hands(now_s());
+    else drum_hands();
 }
 
 bool well(Vec3& centre, float& radius_m) {
@@ -517,12 +552,13 @@ bool well(Vec3& centre, float& radius_m) {
     return true;
 }
 float well_dist() { return gateload::ours() ? gateload::well_dist() : mine() ? g_well_d : -1.0f; }
-bool round_in_hand() { return mine() && g_hand != Hand::EMPTY; }
+bool round_in_hand() { return mine() && (barrel() ? g_c.held != Held::EMPTY : g_rounds > 0); }
 bool in_pouch() { return mine() && g_in_pouch; }
 
 bool tube(fingermath::Tube& t) {
-    if (!round_in_hand() || !g_drawn_ok) return false;
-    const Vec3 a = g_drawn.p, b = g_drawn.p + rotate(g_drawn.q, Vec3{0, 0, barrel() ? GM_ROUND_LEN : HC_ROUND_LEN});
+    if (!round_in_hand() || !(barrel() ? g_round_ok || g_case_ok : g_drawn_ok)) return false;
+    const Pose at = !barrel() ? g_drawn : g_round_ok ? g_round_w : g_case_w;
+    const Vec3 a = at.p, b = at.p + rotate(at.q, Vec3{0, 0, barrel() ? GM_ROUND_LEN : HC_ROUND_LEN});
     t = {fingermath::V{a.x, a.y, a.z}, fingermath::V{b.x, b.y, b.z}, barrel() ? GM_ROUND_R : HC_ROUND_R, 0.0f, true};
     return true;
 }
@@ -530,12 +566,13 @@ bool tube(fingermath::Tube& t) {
 std::string state_json() {
     if (!ours()) return ",\"breech\":null";
     if (gateload::ours()) return gateload::state_json();
-    char t[420];
+    char t[480];
     std::snprintf(t, sizeof t,
-                  ",\"breech\":{\"kind\":\"%s\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"latch\":%s,\"hand\":\"%s\",\"rounds\":%d,\"pull\":%.3f,\"loaded\":%d,\"carried\":%d,\"emptied\":%d,"
+                  ",\"breech\":{\"kind\":\"%s\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"latch\":%s,\"hand\":\"%s\",\"rounds\":%d,\"case_out\":%s,\"our_case\":%s,\"loaded\":%d,\"carried\":%d,\"emptied\":%d,"
                   "\"cases\":%d,\"in_pouch\":%s,\"well_d\":%.3f,\"part_w\":[%.4f,%.4f,%.4f],\"rate\":%.0f}",
                   barrel() ? "barrel" : "drum", g_part.ok ? "true" : "false", (barrel() ? g_barrel.open : g_drum.open) ? "true" : "false", g_k, g_barrel.latch ? "true" : "false",
-                  HAND_NAME[(int)g_hand], g_rounds, g_pull, ammo::loaded(), ammo::carried(), emptied(), cases_in(), g_in_pouch ? "true" : "false", g_well_d, g_part_w.p.x, g_part_w.p.y, g_part_w.p.z, g_rate);
+                  barrel() ? HELD_NAME[(int)g_c.held] : g_rounds > 0 ? "rounds" : "empty", barrel() ? (g_round_ok ? 1 : 0) : g_rounds, g_case_ok ? "true" : "false",
+                  barrel() && poolshow::panel_ready(case_piece()) ? "true" : "false", ammo::loaded(), ammo::carried(), emptied(), cases_in(), g_in_pouch ? "true" : "false", g_well_d, g_part_w.p.x, g_part_w.p.y, g_part_w.p.z, g_rate);
     return t;
 }
 

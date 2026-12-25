@@ -18,11 +18,12 @@ Row g_row[COUNT] = {
     {"load_x_cm", 0.0f}, {"load_y_cm", 2.0f}, {"load_z_cm", -5.0f}, {"load_s", 0.15f},
     {"barrel_deg", 40.0f}, {"top_x_cm", 0.0f}, {"top_y_cm", 6.9f}, {"top_z_cm", 5.8f},
     {"latch_deg", 28.0f}, {"latch_s", 0.08f},
+    {"nudge_cm", 2.0f}, {"beside_x_cm", 0.0f}, {"beside_y_cm", 4.2f}, {"beside_z_cm", 0.0f},
     {"lid_deg", 80.0f}, {"lid_s", 0.12f},
     {"left_x_cm", 0.0f}, {"left_y_cm", -4.0f}, {"left_z_cm", 0.0f},
     {"cover_x_cm", 0.0f}, {"cover_y_cm", 0.0f}, {"cover_z_cm", -3.0f},
     {"hole_step", -1.0f},
-    {"turn_s", 0.08f},
+    {"turn_s", 0.15f}, {"hand_turn_deg", 25.0f},
 };
 float g_at = -10.0f;
 } // namespace
