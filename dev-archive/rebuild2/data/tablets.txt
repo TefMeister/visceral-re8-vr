@@ -1,16 +1,46 @@
-# tablets.txt -- the weapon tablets (RE8-246; native/src/tablets.h and poolshow.h say what each line is). Read again
+# tablets.txt -- the weapon cards (RE8-246; native/src/tablets.h and poolshow.h say what each line is). Read again
 # within a second of a change, so a model or a number can be tried in a running game.
-# A tablet: a sheet of old parchment of the game's own (46.7 x 60.6 cm, lying flat in its file: turned up by 90).
-# The backdrop: the Duke's own shop wall (the game's gui/prefab/guishopbg.pfb names it; 123 x 68 cm), pressed to a square.
-mesh environment/props/resource/sm9x/sm91_166_villagememo/sm91_166_villagememo_00.mesh
-mat environment/props/resource/sm9x/sm91_166_villagememo/sm91_166_villagememo_00.mdf2
-size 0.26 0.26 0.31
-turn 90 0 0
-backmesh environment/props/resource/sm8x/sm84_176_menu/sm84_176_menu_00.mesh
-backmat environment/props/resource/sm8x/sm84_176_menu/sm84_176_menu_00.mdf2
-backcentre 0.0013 0.0091 0
-backsize 0.37 0.68 0.3
+# 2026-12-25: our own cards (tools/art/card_pictures.py; Tefa: "the cards look awesome") on the game's flat square; the parchment and
+# the Duke's shop wall that stood here before are in git. A line "card<item> <name>" = that weapon's own card, any other = the empty one.
+mesh vfx/mesh/mesh_primitive/plane.mesh
+mat visceral/card_empty.mdf2
+size 0.12 0.16 1
+turn 0 0 0
+backmesh vfx/mesh/mesh_primitive/plane.mesh
+backmat visceral/card_sheet.mdf2
+backcentre 0 0 0
+backsize 0.36 0.476 1
 backturn 0 0 0
 gap 16
 flick 14 0.18
 show 0
+cardmesh vfx/mesh/mesh_primitive/plane.mesh
+card97158149 lemi
+card2735256250 m1911
+card1157345091 v61
+card3132227914 usmai
+card3875003266 stake
+card949611560 samurai
+card4186049118 f2
+card3003110346 wcx
+card2146816802 dragoon
+card241847407 syg12
+card738899953 w870
+card2838037082 m1897
+card2576167331 gm79
+card331140406 wolfsbane
+card634755339 handcannon
+card2292458104 knife
+card1042576120 pipebomb
+card3652020516 pipebomb
+card2385340303 pipebomb
+card3213662355 mine
+card4246276207 mine
+card1131327709 flash
+card1839283402 flash
+card1617108900 grenade
+card1535584369 grenade
+card1429493426 med
+card1213926402 med
+card941205456 injector
+card1656426112 injector

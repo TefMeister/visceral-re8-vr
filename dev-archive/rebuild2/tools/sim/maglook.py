@@ -16,8 +16,8 @@ def look(name):
     if OUT: gameshot.grab()[0].save(os.path.join(OUT, "%02d-%s.png" % (n[0], name.replace(" ", "-"))))
     return s, s.get("magrounds") or {}
 
-UP = [-0.06, 1.58, -0.30]      # in front of the eyes, a little left of the gun
-def hold_up(name): R.glide(UP, 0.5); look(name)
+ASIDE, UP = [-0.34, 1.20, -0.28], [-0.24, 1.58, -0.34]      # round the gun (straight up it slides into the grip), then before the eyes
+def hold_up(name): R.glide(ASIDE, 0.4); R.glide(UP, 0.5); look(name)
 
 def main():
     if OUT: os.makedirs(OUT, exist_ok=True)
@@ -35,7 +35,7 @@ def main():
     look("on the floor")
     R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(0.9)
     s, g = look("fresh from the pouch"); P.check(g.get("look") == 1 and g.get("shown"), "a fresh one in the hand: %s" % g)
-    hold_up("a fresh one held up"); P.into_well(m); s, g = look("seated"); P.check(s.get("mag") == 0 and g.get("shown"), "seated: magazine state %s, %s, rack due %s" % (s.get("mag"), g, (s.get("rack") or {}).get("due")))
+    hold_up("a fresh one held up"); R.glide(ASIDE, 0.4); R.glide([-0.10, 1.10, -0.20], 0.4); P.into_well(m); s, g = look("seated"); P.check(s.get("mag") == 0 and g.get("shown"), "seated: magazine state %s, %s, rack due %s" % (s.get("mag"), g, (s.get("rack") or {}).get("due")))
     R.pup("set", "lg=0"); time.sleep(0.5); R.pup("hold", "village"); time.sleep(0.5)
     words = P.log_since(n0, "magrounds:", "gunsounds: the", "dryclick:", "gunfoley:")
     for l in words[:40]: print("      log: " + l[:200])

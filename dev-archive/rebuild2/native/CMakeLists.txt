@@ -22,6 +22,7 @@ add_library(visceral_re8 SHARED
     src/poolmake.cpp
     src/poolshow.cpp
     src/tablets.cpp
+    src/cardnums.cpp
     src/armstretch.cpp
     src/bodyposer.cpp
     src/kick.cpp
@@ -121,6 +122,12 @@ endif()
 add_executable(gunsoundstest EXCLUDE_FROM_ALL tests/gunsoundstest.cpp)
 if(MSVC)
     target_compile_options(gunsoundstest PRIVATE /utf-8 /W4)
+endif()
+
+# the ammo line of a weapon card (RE8-246): the shipped src/cardnumsmath.h, read back off the card, no game
+add_executable(cardnumstest EXCLUDE_FROM_ALL tests/cardnumstest.cpp)
+if(MSVC)
+    target_compile_options(cardnumstest PRIVATE /utf-8 /W4)
 endif()
 
 # the SHIPPED rule of picking a weapon tablet (src/tabletmath.h), no game (2026-12-25, RE8-246)

@@ -36,8 +36,9 @@ struct Model {                 // one model of the game's files and its material
     unsigned version = 0;      // +1 whenever the paths change
 };
 // 0 the tablet's, 1 the backdrop's; then our own two (RE8-224), loose files of this mod: the GM 79's spent shells
-constexpr int OWN_FIRST = 2, CARD_MODEL_FIRST = 4;
-Model g_model[CARD_MODEL_FIRST + CARDS] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"}};
+constexpr int OWN_FIRST = 2, NUMBERS_MODEL = 4, CARD_MODEL_FIRST = 5;   // 4: the digits on the cards (cardnums.h)
+Model g_model[CARD_MODEL_FIRST + CARDS] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"},
+                                     {"visceral/cardnums.mesh", "visceral/cardnums.mdf2"}};
 unsigned g_version = 0;        // one counter for all: a stamp never means two things
 uint32_t g_card_of[CARDS] = {};   // T3: the weapon whose card stands at CARD_FIRST + i, 0 = still free
 int g_card_none = 0;           // log lines about a weapon with no card
@@ -54,6 +55,8 @@ struct Piece {
     Quat turn{0, 0, 0, 1};
     float tried_since = -1.0f, tried_at = -1000.0f, set_at = -1.0f;
     int remakes = 0, materials = 0;
+    PartSet parts;             // the mesh parts drawn, once parts() has set them (a fresh piece draws them all)
+    bool parts_set = false;
 };
 Piece g_piece[PIECES];
 
@@ -64,7 +67,7 @@ float g_file_at = -1000.0f, g_steady_since = -1.0f, g_step_at = -1000.0f, g_vali
 unsigned g_frame = 1, g_generation = ~0u;
 int g_logged = 0;
 
-int model_of(int piece) { return piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int model_of(int piece) { return piece >= NUMBERS_FIRST ? NUMBERS_MODEL : piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
 
 // a changed path: the old pieces are let go by their version, new ones are made on ask
 bool set_model(Model& m, const std::string& mesh, const std::string& mat) {
@@ -282,6 +285,17 @@ void panel(int index, const Vec3& at, const Quat& turn, const Vec3& scale) {
     p.wanted = true; p.wanted_frame = g_frame;
     p.asked_frame = g_frame;
     p.at = at; p.turn = turn; p.scale = scale;
+}
+
+// the way pool.cpp shows a magazine alone; not the material switch that made pieces vanish (step())
+void parts(int index, const PartSet& on) {
+    if (!panel_ready(index)) return;
+    Piece& p = g_piece[index];
+    if (p.parts_set && p.parts == on) return;
+    for (int i = 0; i < (int)on.size(); ++i)
+        if (!p.parts_set || p.parts[i] != on[i]) dyn_ptr(p.mesh, "setPartsEnable", {(void*)(uintptr_t)i, as_arg(on[i])});
+    p.parts = on;
+    p.parts_set = true;
 }
 
 void pose() {

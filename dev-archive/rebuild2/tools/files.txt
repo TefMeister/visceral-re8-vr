@@ -52,3 +52,56 @@ lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua
 lua/visceral_re8_test_shells.lua reframework/autorun/visceral_re8_test_shells.lua
 # 2026-12-22 (RE8-246): the weapon tablets: which model, its size and turn, the thumb flick
 data/tablets.txt reframework/data/visceral_re8/tablets.txt keep
+# 2026-12-25 (RE8-246): the weapon cards, our own pictures (tools/art/card_pictures.py, card_files.py), and the digits on them (number_model.py).
+# Loose files: they need LooseFileLoader_Enabled (settings.txt), and must be there BEFORE the game starts
+models/cards/card_lemi.tex.30 natives/stm/visceral/card_lemi.tex.30
+models/cards/card_lemi.mdf2.19 natives/stm/visceral/card_lemi.mdf2.19
+models/cards/card_m1911.tex.30 natives/stm/visceral/card_m1911.tex.30
+models/cards/card_m1911.mdf2.19 natives/stm/visceral/card_m1911.mdf2.19
+models/cards/card_v61.tex.30 natives/stm/visceral/card_v61.tex.30
+models/cards/card_v61.mdf2.19 natives/stm/visceral/card_v61.mdf2.19
+models/cards/card_usmai.tex.30 natives/stm/visceral/card_usmai.tex.30
+models/cards/card_usmai.mdf2.19 natives/stm/visceral/card_usmai.mdf2.19
+models/cards/card_stake.tex.30 natives/stm/visceral/card_stake.tex.30
+models/cards/card_stake.mdf2.19 natives/stm/visceral/card_stake.mdf2.19
+models/cards/card_samurai.tex.30 natives/stm/visceral/card_samurai.tex.30
+models/cards/card_samurai.mdf2.19 natives/stm/visceral/card_samurai.mdf2.19
+models/cards/card_f2.tex.30 natives/stm/visceral/card_f2.tex.30
+models/cards/card_f2.mdf2.19 natives/stm/visceral/card_f2.mdf2.19
+models/cards/card_wcx.tex.30 natives/stm/visceral/card_wcx.tex.30
+models/cards/card_wcx.mdf2.19 natives/stm/visceral/card_wcx.mdf2.19
+models/cards/card_dragoon.tex.30 natives/stm/visceral/card_dragoon.tex.30
+models/cards/card_dragoon.mdf2.19 natives/stm/visceral/card_dragoon.mdf2.19
+models/cards/card_syg12.tex.30 natives/stm/visceral/card_syg12.tex.30
+models/cards/card_syg12.mdf2.19 natives/stm/visceral/card_syg12.mdf2.19
+models/cards/card_w870.tex.30 natives/stm/visceral/card_w870.tex.30
+models/cards/card_w870.mdf2.19 natives/stm/visceral/card_w870.mdf2.19
+models/cards/card_m1897.tex.30 natives/stm/visceral/card_m1897.tex.30
+models/cards/card_m1897.mdf2.19 natives/stm/visceral/card_m1897.mdf2.19
+models/cards/card_gm79.tex.30 natives/stm/visceral/card_gm79.tex.30
+models/cards/card_gm79.mdf2.19 natives/stm/visceral/card_gm79.mdf2.19
+models/cards/card_wolfsbane.tex.30 natives/stm/visceral/card_wolfsbane.tex.30
+models/cards/card_wolfsbane.mdf2.19 natives/stm/visceral/card_wolfsbane.mdf2.19
+models/cards/card_handcannon.tex.30 natives/stm/visceral/card_handcannon.tex.30
+models/cards/card_handcannon.mdf2.19 natives/stm/visceral/card_handcannon.mdf2.19
+models/cards/card_knife.tex.30 natives/stm/visceral/card_knife.tex.30
+models/cards/card_knife.mdf2.19 natives/stm/visceral/card_knife.mdf2.19
+models/cards/card_empty.tex.30 natives/stm/visceral/card_empty.tex.30
+models/cards/card_empty.mdf2.19 natives/stm/visceral/card_empty.mdf2.19
+models/cards/card_sheet.tex.30 natives/stm/visceral/card_sheet.tex.30
+models/cards/card_sheet.mdf2.19 natives/stm/visceral/card_sheet.mdf2.19
+models/cards/card_pipebomb.tex.30 natives/stm/visceral/card_pipebomb.tex.30
+models/cards/card_pipebomb.mdf2.19 natives/stm/visceral/card_pipebomb.mdf2.19
+models/cards/card_mine.tex.30 natives/stm/visceral/card_mine.tex.30
+models/cards/card_mine.mdf2.19 natives/stm/visceral/card_mine.mdf2.19
+models/cards/card_flash.tex.30 natives/stm/visceral/card_flash.tex.30
+models/cards/card_flash.mdf2.19 natives/stm/visceral/card_flash.mdf2.19
+models/cards/card_grenade.tex.30 natives/stm/visceral/card_grenade.tex.30
+models/cards/card_grenade.mdf2.19 natives/stm/visceral/card_grenade.mdf2.19
+models/cards/card_med.tex.30 natives/stm/visceral/card_med.tex.30
+models/cards/card_med.mdf2.19 natives/stm/visceral/card_med.mdf2.19
+models/cards/card_injector.tex.30 natives/stm/visceral/card_injector.tex.30
+models/cards/card_injector.mdf2.19 natives/stm/visceral/card_injector.mdf2.19
+models/cards/cardnums.tex.30 natives/stm/visceral/cardnums.tex.30
+models/cards/cardnums.mdf2.19 natives/stm/visceral/cardnums.mdf2.19
+models/cards/cardnums.mesh.2101050001 natives/stm/visceral/cardnums.mesh.2101050001

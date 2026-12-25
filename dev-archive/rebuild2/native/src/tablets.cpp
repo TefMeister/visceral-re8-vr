@@ -5,6 +5,7 @@
 #include "bbutton.h"
 #include "boltright.h"
 #include "bridge.h"
+#include "cardnums.h"
 #include "gateload.h"
 #include "holsters.h"
 #include "leftgrip.h"
@@ -132,6 +133,11 @@ void frame() {
     }
     g_open = want && g_have_anchor;
     if (!want) g_have_anchor = false;
+    if (in_play) {                                 // the ammo on the cards, live (cardnums.h): made ahead, read while they are open
+        cardnums::Card on_card[4];
+        for (int s = 0; s < 4; ++s) on_card[s].item = g_weapon[s];
+        cardnums::frame(on_card, 4, g_open);
+    }
 }
 
 void pose() {
@@ -165,7 +171,9 @@ void pose() {
         const Vec3 p = at + scaled(wr, QUARTER[s][0] * dx) + scaled(wu, QUARTER[s][1] * dy) + scaled(wt, LIT_M * g_lift[s])
                      - rotate(turn, Vec3{centre[0] * sz.x, centre[1] * sz.y, centre[2] * sz.z});
         const int card = poolshow::card(g_weapon[s]);
-        poolshow::panel(card >= 0 && poolshow::panel_ready(card) ? card : poolshow::TABLET_FIRST + s, p, turn, sz);
+        const bool own_card = card >= 0 && poolshow::panel_ready(card);
+        poolshow::panel(own_card ? card : poolshow::TABLET_FIRST + s, p, turn, sz);
+        if (own_card) cardnums::show(s, p, turn, sz, wt);
         ++g_placed;
     }
     poolshow::panel(poolshow::BACKDROP, at + scaled(wt, -BACK_M) - rotate(back_turn, Vec3{back_centre[0] * back[0], back_centre[1] * back[1], back_centre[2] * back[2]}),
@@ -177,7 +185,7 @@ std::string state_json() {
     std::snprintf(t, sizeof t, ",\"tablets\":{\"open\":%s,\"opens\":%d,\"placed\":%d,\"at\":[%.3f,%.3f,%.3f],\"lit\":%d,\"taken\":%d,\"takes\":%d,\"weapons\":[%u,%u,%u,%u]}",
                   g_open ? "true" : "false", g_opens, g_placed, g_anchor.x, g_anchor.y, g_anchor.z, g_pick.lit, g_taken, g_takes, g_weapon[0], g_weapon[1],
                   g_weapon[2], g_weapon[3]);
-    return t;
+    return t + cardnums::state_json();
 }
 
 } // namespace vr8::tablets

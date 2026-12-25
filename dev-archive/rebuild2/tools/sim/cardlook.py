@@ -26,7 +26,7 @@ def ready(secs=20.0, cards=0):
     end = time.time() + secs
     while time.time() < end:
         s = evp.fresh_state(0.5)["poolshow"]["stage"]
-        if all(v == 3 for v in s[:5]) and sum(v == 3 for v in s[7:]) >= cards and not any(v in (1, 2) for v in s): break
+        if all(v == 3 for v in s[:5]) and sum(v == 3 for v in s[7:31]) >= cards and not any(v in (1, 2) for v in s): break
     return s
 
 
@@ -47,7 +47,7 @@ if __name__ == "__main__":
     try:
         if what == "cards":
             write(SQUARE, cards); s = ready(cards=sum(1 for w in evp.fresh_state()["tablets"].get("weapons", []) if w) or 2); print("stages:", s)
-            T.check(all(v == 3 for v in s[:5]), "the sheet and the four plain cards stand"); T.check(sum(v == 3 for v in s[7:]) >= 2, "%d weapon card(s) stand" % sum(v == 3 for v in s[7:]))
+            T.check(all(v == 3 for v in s[:5]), "the sheet and the four plain cards stand"); T.check(sum(v == 3 for v in s[7:31]) >= 2, "%d weapon card(s) and %d number piece(s) stand" % (sum(v == 3 for v in s[7:31]), sum(v == 3 for v in s[31:])))
             held(folder, "cards", [(6, 6), (6, -6), (-6, -6), (-6, 6)])
         elif what == "glow":
             for g in ("glow0", "glow5", "glow25"): write(dict(SQUARE, mat="visceral/t_lemi_%s.mdf2" % g), ""); ready(9.0); held(folder, g)
@@ -55,7 +55,7 @@ if __name__ == "__main__":
             write(dict(SQUARE, mat="visceral/t_plane_gamepic.mdf2"), ""); ready(9.0); held(folder, "why-the-games-picture-on-our-square")
             keep = dict(l.split(" ", 1) for l in old.decode("utf-8").replace("\r", "").split("\n") if l and l[0] != "#")
             write(dict(keep, mat="visceral/t_memo_ourpic.mdf2"), ""); ready(9.0); held(folder, "why-our-picture-on-the-games-parchment")
-        for l in T.log_since(n0, "poolshow:")[-14:]: print("      log: " + l[:170])
+        for l in T.log_since(n0, "poolshow:", "cardnums:")[-18:]: print("      log: " + l[:170])
     finally:
         R.pup("set", "b=0"); open(FILE, "wb").write(old); print("tablets.txt back:", open(FILE, "rb").read() == old)
     print("PASS (now look at the pictures)" if not T.bad else "FAIL: %d of the checks" % len(T.bad))

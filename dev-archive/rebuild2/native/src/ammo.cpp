@@ -46,22 +46,25 @@ MO* inventory() {
     return inv;
 }
 
-uint32_t bullet_item() {
+uint32_t bullet_of(MO* gun) {
     uint32_t id = 0;
-    if (!call(core(), "getBulletItemID", {}, &id, sizeof id) || id == 0) {
+    if (!call(gun, "getBulletItemID", {}, &id, sizeof id) || id == 0) {
         id = 0;
-        dyn_value(work(), "get_includeItemID", &id, sizeof id);
+        dyn_value(dyn_ptr(gun, "get_work"), "get_includeItemID", &id, sizeof id);
     }
     return id;
 }
+uint32_t bullet_item() { return bullet_of(core()); }
 } // namespace
 
-int loaded() {
+int loaded_in(MO* gun) {
     int n = -1;
-    MO* w = work();
+    MO* w = dyn_ptr(gun, "get_work");
     if (w != nullptr && dyn_value(w, "get_includeStackSize", &n, sizeof n)) return n;
     return -1;
 }
+int carried_for(MO* gun) { return carried_of(bullet_of(gun)); }
+int loaded() { return loaded_in(core()); }
 
 int capacity() {
     int n = -1;

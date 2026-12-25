@@ -176,6 +176,7 @@ bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr, void* out,
 }
 
 MO* active_inventory() { return inventory_of_game(); }
+MO* item_in_case(uint32_t id) { MO* inv = inventory_of_game(); return inv != nullptr && id != 0 ? item_core(inv, id) : nullptr; }
 const char* name_of_item(uint32_t id) { return name_of(id); }
 
 MO* as_item_core(MO* item) {

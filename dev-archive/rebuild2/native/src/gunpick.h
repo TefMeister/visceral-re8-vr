@@ -31,6 +31,7 @@ bool equip_item(MO* item, const char* who);
 // RE8-220: the gun in hand put away (the weapon change's removeWeaponWithNoAction). ONLY from a request the gate makes.
 bool put_away(const char* who);
 MO* active_inventory();
+MO* item_in_case(uint32_t id);  // 2026-12-25 (RE8-246): the item of that number as an app.ItemCore, nullptr = the case holds none (a read)
 const char* name_of_item(uint32_t id);   // "LEMI" ... for the 12 known guns, else "an item"      // app.InventoryManager -> get_activeInventory, nullptr when not in play
 // a method by full signature or bare name + parameter count, up the parents; false when missing or it threw
 bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr = nullptr, void* out = nullptr, size_t size = 0);

@@ -23,14 +23,17 @@
 #pragma once
 #include "base.h"
 
+#include <bitset>
 #include <string>
 
 namespace vr8::poolshow {
 
 constexpr int CARDS = 24;                                                    // different weapons with a card in one run (the game has 22)
+constexpr int NUMBERS = 8;                                                   // cards that show a number at once
 enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, PANELS = 5,               // the sheet behind, four tablets (T4 lights a tablet by moving it)
                    SHELL_EXPLOSIVE = PANELS, SHELL_FLASH,                    // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
-                   CARD_FIRST, PIECES = CARD_FIRST + CARDS };                // T3: a weapon's own card
+                   CARD_FIRST, NUMBERS_FIRST = CARD_FIRST + CARDS,           // T3: a weapon's own card; its ammo in digits (cardnums.h)
+                   PIECES = NUMBERS_FIRST + NUMBERS };
 
 void frame();                 // UpdateBehavior pre, after pool::frame(): the settings file, the making steps, show / hide
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
@@ -40,6 +43,9 @@ bool panel_ready(int index);
 bool panel_shown(int index);   // asked on the last frame too: it is drawn on this one
 // asked every frame the panel should show: its middle and turn in the world, its size as the model's own scale
 void panel(int index, const Vec3& at, const Quat& turn, const Vec3& scale);
+// 2026-12-25 (RE8-246, cardnums.cpp): which mesh parts of a piece are drawn, by the numbers written in its model; UpdateBehavior pre
+using PartSet = std::bitset<96>;
+void parts(int index, const PartSet& on);
 // one line of tablets.txt by its first word ("" when the file has none); numbers(key, out, n) reads up to n floats of it
 const std::string& setting(const char* key);
 int numbers(const char* key, float* out, int n);
