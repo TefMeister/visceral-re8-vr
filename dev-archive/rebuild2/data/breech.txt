@@ -1,0 +1,31 @@
+# breech.txt -- the guns that open to load (native/src/breechset.h). "name value", read again within 2 s while the game runs.
+# cm and degrees, in the gun's own axes: x to its left, y up, z toward the muzzle. A name left out keeps the built-in number.
+#
+# the Handcannon PZ's drum: how far it swings out to the left, its hinge under its middle, how long it takes (seconds)
+drum_deg 85
+drum_down_cm 3
+drum_s 0.12
+# the left hand while rounds go in, moved from its hold on the drum, and how long it takes to get there
+load_x_cm 0
+load_y_cm 2
+load_z_cm -5
+load_s 0.15
+# the GM 79's barrel: how far it breaks open; where a hand takes its top (from the barrel's joint); its latch
+barrel_deg 40
+top_x_cm 0
+top_y_cm 6.9
+top_z_cm 5.8
+latch_deg 28
+latch_s 0.08
+# the Wolfsbane: its loading cover; the left palm that carries it (from the drum's middle); the round at the cover (from the
+# cover's joint); which hole the rounds go through (the chamber nearest the cover, this many on); one turn of the drum (seconds)
+lid_deg 80
+lid_s 0.12
+left_x_cm 0
+left_y_cm -4
+left_z_cm 0
+cover_x_cm 0
+cover_y_cm 0
+cover_z_cm -3
+hole_step -1
+turn_s 0.08

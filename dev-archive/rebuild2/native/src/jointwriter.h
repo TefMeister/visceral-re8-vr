@@ -30,6 +30,7 @@ enum class Owner : int {
     DoorLeaf,            // doors.cpp: an open door's leaf, as far as the hands and the body have pushed it
     PartMove,            // partmove.cpp: a gun's moving part (slide, pump, bolt) as far as it is pulled (2026-12-14, RE8-140)
     BoltRight,           // boltright.cpp: the right hand on a bolt while the left hand carries the rifle (2026-12-22, RE8-223)
+    Breech,              // breech.cpp, gateload.cpp, gunrounds.cpp: a drum, a barrel, a cover, the rounds, the hand on them (2026-12-25, RE8-224)
     Reload,              // reload.cpp: the magazine's joints; the left hand while it seats a magazine (2026-12-02)
     LeftGrip,            // leftgrip.cpp: the left hand IK's target on a part of the gun (2026-12-01, RE8-105)
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)

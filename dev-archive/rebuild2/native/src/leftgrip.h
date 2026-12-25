@@ -31,6 +31,9 @@ bool dock_target(Vec3& p, Quat& q);
 // 2026-12-02 (reload.h):
 Part hand_in();           // the zone the real left hand is in right now, held or not (NONE = none)
 void take_now();          // dock on that zone at the next pose() as if LG had just been pressed (LG must be held)
+// 2026-12-25 (RE8-224, gateload.h): dock on that part at the next pose() wherever the hand is (LG must be held; a part held now is
+// let go for it): on its kept hold, or, with none yet, turned as the hand is and at `at` (the gun hand's frame; nullptr = as it came)
+void dock_on(Part part, const Vec3* at);
 void release(const char* why);   // let go now; a fresh LG press takes hold again
 void find_hand_iks();     // looks the two hand IKs up now (wall.h needs them with no gun in the hand)
 bool real_left_hand(Vec3& world);                    // the left controller in the game world

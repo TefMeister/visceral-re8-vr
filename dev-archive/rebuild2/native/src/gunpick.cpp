@@ -25,6 +25,7 @@ constexpr Known KNOWN[] = {
     {"LEMI", 97158149u},   {"M1911", 2735256250u},  {"V61", 1157345091u},    {"USM-AI", 3132227914u},
     {"STAKE", 3875003266u}, {"Samurai", 949611560u}, {"F2", 4186049118u},     {"WCX", 3003110346u},
     {"Dragoon", 2146816802u}, {"SYG-12", 241847407u}, {"W870", 738899953u},  {"M1897", 2838037082u},
+    {"GM 79", 2576167331u}, {"Wolfsbane", 331140406u}, {"Handcannon PZ", 634755339u},   // 2026-12-25 (RE8-224)
 };
 const char* name_of(uint32_t id) {
     for (const auto& k : KNOWN) if (k.item == id) return k.name;

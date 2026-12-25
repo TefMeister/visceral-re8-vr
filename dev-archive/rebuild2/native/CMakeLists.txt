@@ -31,6 +31,10 @@ add_library(visceral_re8 SHARED
     src/reloadhook.cpp
     src/rack.cpp
     src/boltright.cpp
+    src/breech.cpp
+    src/breechset.cpp
+    src/gateload.cpp
+    src/gunrounds.cpp
     src/eject.cpp
     src/floormag.cpp
     src/wall.cpp

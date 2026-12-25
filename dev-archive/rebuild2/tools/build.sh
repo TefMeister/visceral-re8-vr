@@ -26,8 +26,8 @@ if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FA
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
-rm -f "$DLL" "$BUILD"/Release/{mathtest,walltest,fingertest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --target visceral_re8 mathtest walltest fingertest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{mathtest,walltest,fingertest,breechtest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --target visceral_re8 mathtest walltest fingertest breechtest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -39,6 +39,8 @@ done
 "$BUILD/Release/walltest.exe" || { echo "WALL TEST FAILED"; exit 1; }
 # the finger shapes' sums (RE8-164): the shipped src/fingermath.h against cases worked out by hand (native/tests/fingertest.cpp)
 "$BUILD/Release/fingertest.exe" || { echo "FINGER TEST FAILED"; exit 1; }
+# the guns that open to load (RE8-224): the shipped src/breechmath.h, every rule played through (native/tests/breechtest.cpp)
+"$BUILD/Release/breechtest.exe" || { echo "BREECH TEST FAILED"; exit 1; }
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC
 if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/easetest.lua" | tail -1 || { echo "EASE TEST FAILED"; exit 1; }; else echo "ease test: skipped, no lua on this PC"; fi
 # who throws a bomb (RE8-262): the shipped lua/visceral_re8_throw.lua

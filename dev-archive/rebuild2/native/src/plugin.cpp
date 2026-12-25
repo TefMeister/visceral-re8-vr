@@ -49,6 +49,7 @@
 #include "base.h"
 #include "bodyturn.h"
 #include "boltright.h"
+#include "breech.h"
 #include "approach.h"
 #include "bridge.h"
 #include "fingerwall.h"
@@ -67,6 +68,8 @@
 #include "handpose.h"
 #include "gun.h"
 #include "gate.h"
+#include "gateload.h"
+#include "gunrounds.h"
 #include "jointwriter.h"
 #include "leanfix.h"
 #include "leftgrip.h"
@@ -129,6 +132,8 @@ void on_update() {
     eject::frame();                                // 2026-12-22 (RE8-223): a pump / bolt gun's spent case waits for the hand
     if (!switches::off("reload") && !switches::off("leftgrip")) rack::frame();   // 2026-12-22 (RE8-223): an empty gun needs a rack after its magazine
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::frame();   // 2026-12-19 (RE8-207): shells into a pump shotgun by hand
+    breech::frame();                               // 2026-12-25 (RE8-224): the guns that open to load; after rack (its word on firing stands for them)
+    gateload::frame();                             // ... the Wolfsbane, loaded by the right hand
 }
 
 void measure() {                                   // after the joints are written: the body as it is drawn
@@ -151,7 +156,9 @@ void on_prepare_rendering() {
     const bool boltright_on = !switches::off("boltright") && !switches::off("partmove") && !switches::off("leftgrip");
     if (!boltright_on) bridge::write(bridge::S_BLOCK_AIM, 0.0f);
     if (boltright_on) boltright::carry();              // 2026-12-22 (RE8-223): the rifle carried by the left hand, BEFORE everything that reads the gun
+    gateload::carry();                                 // 2026-12-25 (RE8-224): the Wolfsbane carried by the left hand, its cover and drum: after boltright's word on aiming
     if (!switches::off("partmove") && !switches::off("leftgrip")) partmove::pose();   // 2026-12-14 (RE8-140): the part's pull, before the hands read it
+    breech::pose();                                    // 2026-12-25 (RE8-224): the open drum / barrel, before the hands read it
     if (boltright_on) boltright::hand();               // ... and the right hand on the bolt as far as it is pulled now
     if (holsters::aim_back()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
@@ -163,6 +170,9 @@ void on_prepare_rendering() {
     if (!switches::off("solids")) solids::place();      // 2026-12-22 (RE8-219 F / RE8-238): the body's and the world's shapes, before the hands are pushed
     if (!switches::off("wall")) wall::pose();           // 2026-12-02 (RE8-104): a hand stops at the other hand and forearm
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::pose();   // 2026-12-19 (RE8-207): the shell in the hand / sliding in, before the pool places it
+    breech::hands();                                   // 2026-12-25 (RE8-224): a round or a case in the left hand ...
+    gateload::hands();                                 // ... or the right one
+    gunrounds::pose();                                 // ... and the gun's own rounds drawn there, after both have asked
     floormag::pose();                                  // 2026-12-22 (RE8-222): the magazines lying on the floor, before the pool places them
     if (!switches::off("pool")) { tablets::pose(); poolshow::pose(); }   // 2026-12-22 (RE8-246): the tablets where they stand
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be

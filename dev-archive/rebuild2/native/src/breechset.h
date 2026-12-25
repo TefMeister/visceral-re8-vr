@@ -1,0 +1,23 @@
+// breechset.h -- rebuild 2 (2026-12-25, RE8-224): the tuning numbers of the guns that open to load, by name. breech.txt in the
+// data folder ("name value" a line, # a note) is read again within 2 s of a change, so a look is tuned with the game running;
+// a name it does not have keeps the number here. breech.cpp and gateload.cpp read them.
+#pragma once
+
+namespace vr8::breechset {
+
+enum Set : int {
+    DRUM_DEG, DRUM_DOWN_CM, DRUM_S,            // the Handcannon's drum: how far it swings out, its hinge under its middle, the way there
+    LOAD_X_CM, LOAD_Y_CM, LOAD_Z_CM, LOAD_S,   // the left hand while rounds go into it, moved from its hold on the drum
+    BARREL_DEG, TOP_X_CM, TOP_Y_CM, TOP_Z_CM,  // the GM 79's barrel; where a hand takes it, from its joint
+    LATCH_DEG, LATCH_S,                        // its latch
+    LID_DEG, LID_S,                            // the Wolfsbane's loading cover
+    LEFT_X_CM, LEFT_Y_CM, LEFT_Z_CM,           // the left palm that carries it, from the drum's middle
+    COVER_X_CM, COVER_Y_CM, COVER_Z_CM,        // the right hand's round, from the cover's joint
+    HOLE_STEP,                                 // the hole the rounds go through: the chamber nearest the cover's joint, this many on
+    TURN_S,                                    // the drum's one-chamber turn
+    COUNT
+};
+float v(Set s);
+void frame();   // UpdateBehavior pre
+
+} // namespace vr8::breechset

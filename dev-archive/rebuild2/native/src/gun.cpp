@@ -126,6 +126,8 @@ void refresh() {
             if (g_now.slide == nullptr) g_now.slide = jointwriter::joint_by_name(g_now.transform, n);
     // a pump gun's pump (the W870's is "Slide", the M1897's "Reload_Slider"): its front grip zone's anchor until it has a kept hold
     if (g_now.slide == nullptr && g_now.kind != nullptr && g_now.kind->pump) g_now.slide = jointwriter::joint_by_name(g_now.transform, L"Reload_Slider");
+    // 2026-12-25 (RE8-224): a gun that opens to load: its drum, or its barrel (breech.h)
+    if (g_now.kind != nullptr && g_now.kind->breech != Breech::NONE) g_now.slide = jointwriter::joint_by_name(g_now.transform, g_now.kind->breech == Breech::BREAK ? L"Carrier" : L"Cylinder");
     g_now.magazine = jointwriter::joint_by_name(g_now.transform, L"Magazine");
     g_now.magazine2 = jointwriter::joint_by_name(g_now.transform, L"Magazine_second");
     g_now.custom_mag = custom;

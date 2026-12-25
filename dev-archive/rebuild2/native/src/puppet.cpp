@@ -4,6 +4,7 @@
 #include "solids.h"
 
 #include "boltright.h"
+#include "breech.h"
 #include "bridge.h"
 #include "gun.h"
 #include "json_mini.h"
@@ -419,6 +420,7 @@ void write_state() {
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
     out += floormag::state_json();   // 2026-12-22 (RE8-222): the magazine lying on the floor
     out += boltright::state_json();  // 2026-12-22 (RE8-223): the right hand on the bolt
+    out += breech::state_json();     // 2026-12-25 (RE8-224): the drum, the barrel, the cover, the rounds in the hand
     out += rack::state_json();       // 2026-12-22 (RE8-223): a rack due, the rounds kept for it
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     out += gunpick::state_json();    // 2026-12-17 (RE8-174): the known guns the case holds (looked at once a second)

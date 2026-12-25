@@ -24,6 +24,8 @@ data/zones.json reframework/data/visceral_re8/zones.json keep
 data/gunshapes.json reframework/data/visceral_re8/gunshapes.json keep
 # 2026-12-19 (RE8-207): shells by hand: the hold off the thumb tip, the port, the slide
 data/shells.txt reframework/data/visceral_re8/shells.txt keep
+# 2026-12-25 (RE8-224): the guns that open to load: how far a drum, a barrel, a cover swings, where the hands sit (breechset.h)
+data/breech.txt reframework/data/visceral_re8/breech.txt keep
 # 2026-12-02 (RE8-104, RE8-105): live tuning files, read again every 2 s in play; written over at each install (tuning that
 # should stay goes into the source copy). wall.txt: on, hand cm, forearm cm, palm cm, show. reload.txt: well cm (only when
 # zones.json names no well), pull-out cm, the pouch right / up / forward cm and its size cm.

@@ -3,6 +3,7 @@
 #include "holsters.h"
 
 #include "bridge.h"
+#include "gateload.h"
 #include "gate.h"
 #include "gun.h"
 #include "gunpick.h"
@@ -225,7 +226,8 @@ void frame() {
     // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
     const bool rg = bridge::flag(bridge::S_R_GRIP);
     // DC-005 (2026-12-25): not in a film and not behind one of the game's screens
-    const bool here = g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open;
+    // 2026-12-25 (RE8-224): nor while the right hand loads the Wolfsbane: its RG at the hip takes rounds
+    const bool here = g_in >= 0 && !bridge::flag(bridge::S_CUTSCENE) && !ready::now().screen_open && !gateload::active();
     if (!rg) g_aim_back = here;   // before the press: the script hands the grip over a frame before this part sees it
     if (rg && !g_rg_was && here) {
         const int s = g_in;

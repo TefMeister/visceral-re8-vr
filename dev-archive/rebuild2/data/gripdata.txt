@@ -24,3 +24,7 @@ hold ri3046_Inventory slide -0.02837 -0.11780 0.09385 -0.525292 -0.753814 -0.348
 # turned into this hold by the right hand target's place in the gun (note 2026-12-20b). Every bone 0-1 mm from the slide.
 # Was (2026-12-19, its knuckle bones 8-20 mm inside the slide): hold ri3046_Inventory slide-left -0.06302 -0.13146 0.12955 0.209183 0.590930 0.595420 0.502513
 hold ri3046_Inventory slide-left -0.05704 -0.09846 0.01652 0.521387 0.225671 0.816256 0.104662
+# ---- the guns that open to load (2026-12-25, RE8-224): the two-handed holds as b178 kept them (grip_spots.json); the front grip's
+# zone on the GM 79 sits on this hold. The drum and the barrel's top have none yet: the hand as it comes, kept at the first grab
+hold ri3008_Inventory grip 0.00905 -0.06547 -0.03152 0.01181 0.07271 -0.98902 0.12808
+hold ri3023_Inventory grip -0.3882 -0.03838 0.07278 -0.48494 -0.36454 0.77542 0.17513

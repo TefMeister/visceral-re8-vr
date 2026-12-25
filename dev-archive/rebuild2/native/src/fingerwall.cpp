@@ -6,6 +6,7 @@
 #include "fingersettings.h"
 #include "gunshapes.h"
 #include "gun.h"
+#include "breech.h"
 #include "shells.h"
 #include "trigger.h"
 #include "bbutton.h"
@@ -533,7 +534,7 @@ void after_flush() {
     }
     // RE8-207: a shell in the left hand is something its fingers close onto (and nothing the right hand meets)
     Tube shell{};
-    const bool have_shell = !switches::off("shells") && shells::tube(shell);
+    const bool have_shell = (!switches::off("shells") && shells::tube(shell)) || breech::tube(shell);   // RE8-224: a round of a gun that opens
     if (have_shell) shell.air = g_set[S::GUN_AIR_MM] * 0.001f;
     static Tube gl[gunshapes::MAX + 1];
     int gn = 0;

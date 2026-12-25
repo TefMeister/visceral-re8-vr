@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "approach.h"
+#include "breech.h"
 #include "bridge.h"
 #include "gun.h"
 #include "json_mini.h"
@@ -17,6 +18,7 @@
 #include "partmove.h"
 #include "puppet.h"
 #include "ready.h"
+#include "gateload.h"
 #include "reload.h"
 #include "shells.h"
 #include "switches.h"
@@ -153,7 +155,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     const int st = code % 10;
     const bool mag_in_hand = st == 2 || st == 6;   // in the hand / on its path, pushed by the hand
     const leftgrip::Part docked = leftgrip::docked();
-    if (!switches::off("shells") && shells::in_hand()) { spot = "shell in hand"; return {spot, "magazine in hand"}; }   // 2026-12-19 (RE8-207)
+    if ((!switches::off("shells") && shells::in_hand()) || breech::round_in_hand()) { spot = "shell in hand"; return {spot, "magazine in hand"}; }   // 2026-12-19 (RE8-207)
     if (old_in_palm) { spot = "old magazine in palm, the new one going in"; return {spot, "two magazines in hand", "magazine in hand"}; }
     if (docked == leftgrip::Part::MAG || docked == leftgrip::Part::MAG_HC) {
         if (spare) { spot = "spare in hand, docked on the magazine"; return {spot, "magazine"}; }
@@ -167,7 +169,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     const leftgrip::Part in = leftgrip::hand_in();
     if (in != leftgrip::Part::NONE) { spot = std::string("ready at ") + area_name(in); return {spot, "ready"}; }
     // 2026-12-16 (RE8-150): two more spots. A spot with no pose file changes nothing (the hand is let go, as before).
-    if (reload::in_pouch() || (!switches::off("shells") && shells::in_pouch())) { spot = "ready at pouch"; return {spot}; }   // the hand inside the ammo pouch's sphere, nothing held
+    if (reload::in_pouch() || breech::in_pouch() || (!switches::off("shells") && shells::in_pouch())) { spot = "ready at pouch"; return {spot}; }   // the hand inside the ammo pouch's sphere, nothing held
     spot = "free";                                                         // a gun out, the left hand away from it
     return {spot};
 }
@@ -444,10 +446,13 @@ void pose() {
     const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
     std::vector<std::string> rchain;
     std::string rspot;
-    if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
+    // 2026-12-25 (RE8-224): the right hand off the Wolfsbane's grip, loading it: never the grip's own pose
+    const bool loading = gateload::right_free();
+    if (loading) { rspot = gateload::rounds() > 0 ? "round in hand" : "loading"; rchain.push_back(rspot); }
+    else if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
     g_at[RIGHT] = rspot;
     if (puppet::show_spot(RIGHT, shown)) { rspot = shown; rchain = {shown}; }
-    run_hand(RIGHT, gun, rchain, rspot, gun, player.transform);
+    run_hand(RIGHT, gun, rchain, rspot, loading ? std::string() : gun, player.transform);
 }
 
 } // namespace vr8::handpose

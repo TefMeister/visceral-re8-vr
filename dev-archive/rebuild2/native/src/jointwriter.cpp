@@ -82,6 +82,7 @@ const char* owner_name(Owner owner) {
     case Owner::DoorLeaf: return "door-leaf";
     case Owner::PartMove: return "part-move";
     case Owner::BoltRight: return "bolt-right";
+    case Owner::Breech: return "breech";
     case Owner::Reload: return "reload";
     case Owner::LeftGrip: return "left-grip";
     case Owner::Puppet: return "puppet";

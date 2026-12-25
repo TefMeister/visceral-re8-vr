@@ -3,8 +3,10 @@
 #include "leftgrip.h"
 #include "boltright.h"
 
+#include "breech.h"
 #include "bridge.h"
 #include "fingerwall.h"
+#include "gateload.h"
 #include "gun.h"
 #include "json_mini.h"
 #include "jointwriter.h"
@@ -40,6 +42,7 @@ constexpr float STATE_EVERY_S = 0.25f;      // zones_state.json for the Grip Zon
 // the zones' own sizes when zones.json names none (b178 settings.h): the slide 14 cm, its left side 10 cm (pistols), the
 // magazine 12 cm, the two-handed grip 10 cm (long guns only, b178 zones.cpp builtin_on)
 constexpr float SLIDE_ZONE_M = 0.14f, SLIDE_LEFT_ZONE_M = 0.10f, MAG_ZONE_M = 0.12f, GRIP_ZONE_M = 0.10f;
+constexpr float DRUM_ZONE_M = 0.08f, BARREL_ZONE_M = 0.10f;   // 2026-12-25 (RE8-224): a revolver's drum, the top of the GM 79's barrel
 constexpr size_t ARRAY_DATA_AT = 0x20;      // a managed array's first element (the bridge reads its floats the same way)
 
 // 2026-12-18 (RE8-180, Tefa: "can the same stretched spheres logic apply to grip zones and other activation zones?"):
@@ -105,6 +108,9 @@ unsigned g_gun_generation = ~0u;
 bool g_lg_was = false;
 Part g_hand_in = Part::NONE;                // the zone the real hand is in now (reload.h asks)
 bool g_take_now = false;
+Part g_dock_on = Part::NONE;                // dock_on(): asked for the next pose()
+Vec3 g_dock_at{};
+bool g_dock_at_ok = false;
 bool g_spheres_file = false;                // spheres.txt is in the data folder
 std::string g_open_key;                     // the row open in the Grip Zones window (zones_open.json), "" = none
 float g_open_fresh_at = -1000.0f;           // when zones_open.json was last rewritten
@@ -129,7 +135,8 @@ float dist(Vec3 a, Vec3 b) { return length(a - b); }
 // the sphere colour of a zone by its part's group (pool.h, RE8-115): every slide, bolt and pump the same colour
 pool::Colour colour_of(Part p) {
     switch (p) {
-    case Part::SLIDE: case Part::SLIDE_LEFT: return pool::Colour::MOVING;
+    case Part::SLIDE: if (const auto* k = gun::now().kind; k != nullptr && k->breech == gun::Breech::CYLINDER) return pool::Colour::DRUM; return pool::Colour::MOVING;
+    case Part::SLIDE_LEFT: return pool::Colour::MOVING;
     case Part::MAG: case Part::MAG_HC: return pool::Colour::MAG;
     case Part::GRIP: return pool::Colour::FRONT_GRIP;
     default: return pool::Colour::MOVING;
@@ -224,10 +231,23 @@ int gun_number(const std::string& id) {   // "ri3046_Inventory" -> 3046
     return id.size() > 2 && id[0] == 'r' && id[1] == 'i' ? std::atoi(id.c_str() + 2) : 0;
 }
 
+// the layers of zones.json that count for this gun, the later over the earlier. 2026-12-25 (RE8-224): "default" is tuned for guns
+// with a slide and a magazine (a 14 cm slide, a 16 cm well): it does not count for the guns that open to load
+std::vector<const char*> layers(const gun::Kind& kind, const char* number) {
+    if (kind.breech != gun::Breech::NONE) return {number};
+    return {"default", number};
+}
+// where a round or a magazine goes in on the gun in hand, how big that zone is, the hand's distance from it (-1 = not known)
+bool well_now(Vec3& centre, float& r, float& d) {
+    if (breech::ours()) { d = breech::well_dist(); return breech::well(centre, r); }
+    d = reload::well_dist();
+    return reload::well(centre, r);
+}
+
 Zone zone_of(const gun::Kind& kind, Part p) {
     Zone z;
     switch (p) {
-    case Part::SLIDE: z.r = kind.rack ? SLIDE_ZONE_M : 0.0f; break;
+    case Part::SLIDE: z.r = kind.rack ? SLIDE_ZONE_M : !breech::ours() ? 0.0f : kind.breech == gun::Breech::BREAK ? BARREL_ZONE_M : DRUM_ZONE_M; break;
     case Part::SLIDE_LEFT: z.r = kind.shape == gun::Shape::PISTOL && kind.rack ? SLIDE_LEFT_ZONE_M : 0.0f; break;
     case Part::MAG:
     case Part::MAG_HC: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
@@ -242,7 +262,7 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     if (p == Part::MAG_HC) names.push_back(part_name(Part::MAG));
     names.push_back(part_name(p));
     for (const char* name : names)
-    for (const char* layer : {"default", (const char*)num}) {   // the gun's own over "default"
+    for (const char* layer : layers(kind, num)) {   // the gun's own over "default"
         const json::Value* zv = g_zone_file.get(layer);
         zv = zv != nullptr ? zv->get(name) : nullptr;
         if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
@@ -395,8 +415,9 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     // the arguments are evaluated right to left here, so each zone was measured around the PREVIOUS anchor (the
     // slide's around the world's origin, 99 m away: why the top of the slide never won; the magazine's around the slide).
     Vec3 slide_at{}, mag_at{};
-    const bool have_slide = joint_at(g.slide, slide_at);
+    bool have_slide = joint_at(g.slide, slide_at);
     if (have_slide) slide_at = slide_at + partmove::joint_lag(g.slide);   // 2026-12-14 (RE8-140): the slide as it will be drawn
+    if (breech::ours()) have_slide = breech::anchor(slide_at);   // 2026-12-25 (RE8-224): the drum / the barrel's top, as it will be drawn
     const bool have_mag = joint_at(g.magazine, mag_at);
     consider(Part::SLIDE, have_slide, slide_at);
     consider(Part::SLIDE_LEFT, have_slide, slide_at);
@@ -405,7 +426,12 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     auto h = g_holds.find(key(kind.id, Part::GRIP));
     // 2026-12-14 (RE8-140): a pump gun with no kept hold yet: the front grip zone sits on the pump's own joint (rebuild 2
     // has holds for the LEMI only; with no anchor the zone was never there, so the first hold could never be taken)
-    if (h != g_holds.end()) consider(Part::GRIP, true, rp + rotate(rq, h->second.p));
+    if (h != g_holds.end()) {
+        Vec3 at = rp + rotate(rq, h->second.p);
+        Quat turn{0, 0, 0, 1};
+        breech::carry_hand(Part::GRIP, at, turn);   // the GM 79's front grip swings with its barrel
+        consider(Part::GRIP, true, at);
+    }
     else if (kind.pump) consider(Part::GRIP, have_slide, slide_at);
     else {
         // 2026-12-22 (RE8-223, the right hand works the bolt needs LG on the front): a LONG gun with no kept hold yet had
@@ -413,7 +439,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         // muzzle; the first LG there keeps "the hand as it came" as that gun's hold, as on a pump gun.
         static unsigned gen = ~0u;
         static MO* muzzle = nullptr;
-        if (gen != g.generation) { gen = g.generation; muzzle = jointwriter::joint_by_name(g.transform, L"vfx_muzzle"); }
+        if (gen != g.generation) { gen = g.generation; muzzle = jointwriter::joint_by_name(g.transform, L"vfx_muzzle"); if (muzzle == nullptr) muzzle = jointwriter::joint_by_name(g.transform, L"vfx_muzzle1"); }
         Vec3 muzzle_at{};
         const bool have_front = kind.shape == gun::Shape::LONG && have_slide && joint_at(muzzle, muzzle_at);
         const Vec3 d = muzzle_at - slide_at;
@@ -440,11 +466,11 @@ void write_state(int gun, const std::vector<Seen>& seen) {
     }
     // the well (reload.h): where a magazine goes in; its row in the window, the hand's distance from its middle
     Vec3 well_c{}, hand{};
-    float well_r = 0.0f;
-    if (gun != 0 && reload::well(well_c, well_r)) {
+    float well_r = 0.0f, well_d = -1.0f;
+    if (gun != 0 && well_now(well_c, well_r, well_d)) {
         char buf[160];
         std::snprintf(buf, sizeof buf, "%s{\"key\":\"well\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
-                      well_r * 100.0f, reload::well_dist() >= 0.0f ? reload::well_dist() * 100.0f : real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
+                      well_r * 100.0f, well_d >= 0.0f ? well_d * 100.0f : real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
         zones += buf;
         only += std::string(only.empty() ? "" : ",") + "\"well\"";
     }
@@ -496,6 +522,7 @@ void pose() {
     Quat rq{}, lq{};
     if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
     boltright::gun_hand(rp, rq);   // 2026-12-22 (RE8-223): the rifle is carried by the left hand: the grip's frame is the carried gun's
+    gateload::gun_hand(rp, rq);    // 2026-12-25 (RE8-224): ... and the Wolfsbane while the right hand loads it
     puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
     const std::string gun = g.kind->id;
     Vec3 real{};
@@ -513,8 +540,8 @@ void pose() {
         for (const auto& z : seen)
             if (z.placed) g_zones_now.push_back({z.part == Part::SLIDE ? "part" : part_name(z.part), z.centre, z.zone.r, z.zone.fitted});
         Vec3 wc{};
-        float wr = 0.0f;
-        if (reload::well(wc, wr)) g_zones_now.push_back({"well", wc, wr, true});
+        float wr = 0.0f, wd = -1.0f;
+        if (well_now(wc, wr, wd)) g_zones_now.push_back({"well", wc, wr, true});
     }
     // THE SPHERES (Tefa 2026-12-01: "spheres please for Grip zone and holster zones"): each live zone of this gun as a
     // sphere riding the gun, from the pool (rule 4), while spheres_on()
@@ -531,20 +558,25 @@ void pose() {
         }
     }
     const bool take = g_take_now && lg;
+    const Part asked = g_dock_on;
     g_take_now = false;
+    g_dock_on = Part::NONE;
     if (!lg) { undock("LG let go"); return; }
-    if ((lg_pressed || take) && g_docked == Part::NONE) {
+    if (asked != Part::NONE && asked != g_docked) undock("it goes to another part");
+    // 2026-12-25 (RE8-224): a hand with a case or a round in it takes hold of nothing by its own press (rounds dock when breech.cpp says)
+    if (((lg_pressed && !breech::round_in_hand()) || take || asked != Part::NONE) && !breech::hand_busy() && g_docked == Part::NONE) {
         // 2026-12-01 (Tefa: "hand on the high capacity mag too"; then "i would rather just have Grip zones have the
         // different gun parts listed"): the high-capacity magazine is its own zone and hold, live only while fitted
-        const Part p = near_part;
+        const Part p = asked != Part::NONE ? asked : near_part;
         if (p != Part::NONE) {
             const std::string k = key(gun, p);
+            breech::carry_hand(p, lp, lq, true);   // an open drum or barrel: the hand as it would be with the gun shut, what a hold is kept as
             const char* how = "the kept hold";
             if (auto it = g_holds.find(k); it != g_holds.end()) {
                 g_rel = it->second;
             } else {   // no hold yet for this gun + part: the hand as it came, kept from now on
                 const Quat inv = conjugate(rq);
-                g_rel = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
+                g_rel = Hold{asked != Part::NONE && g_dock_at_ok ? g_dock_at : rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
                 learn(k, g_rel);
                 how = "NEW: the hand as it came, kept";
             }
@@ -567,6 +599,7 @@ void pose() {
         Quat dq{0, 0, 0, 1};
         if (partmove::hand_shift(g_docked, dp, dq)) { g_target_p = g_target_p + dp; g_target_q = qnorm(qmul(dq, g_target_q)); }
     }
+    breech::carry_hand(g_docked, g_target_p, g_target_q);   // 2026-12-25 (RE8-224): the hand rides the drum or the barrel as far as it is open
     g_target_ok = true;
     jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], g_target_p, g_target_q);
 }
@@ -581,6 +614,11 @@ bool dock_target(Vec3& p, Quat& q) {
 Part docked() { return g_docked; }
 Part hand_in() { return g_hand_in; }
 void take_now() { g_take_now = true; }
+void dock_on(Part part, const Vec3* at) {
+    g_dock_on = part;
+    g_dock_at_ok = at != nullptr;
+    if (at != nullptr) g_dock_at = *at;
+}
 void release(const char* why) { undock(why); }
 void find_hand_iks() { find_iks(ready::now()); }
 bool real_left_hand(Vec3& world) { return real_left(world); }
@@ -597,7 +635,7 @@ bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
     char num[16];
     std::snprintf(num, sizeof num, "%d", gun_number(g.kind->id));
     bool any = false;
-    for (const char* layer : {"default", (const char*)num}) {
+    for (const char* layer : layers(*g.kind, num)) {
         const json::Value* zv = g_zone_file.get(layer);
         zv = zv != nullptr ? zv->get(key) : nullptr;
         if (zv == nullptr || zv->kind != json::Value::OBJ) continue;
