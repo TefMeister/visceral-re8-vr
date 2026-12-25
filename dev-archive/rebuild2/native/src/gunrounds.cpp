@@ -219,7 +219,7 @@ bool in_palm(bool left, const Pose& stands, const Pose& drawn, int a, int m, Pos
     Vec3 at[3];
     for (int i = 0; i < 3; ++i) if (joint[s][i] == nullptr || !world_position().value(joint[s][i], &at[i], sizeof at[i])) return false;
     const auto cm = [](breechset::Set r) { return breechset::v(r) * 0.01f; };
-    if (!breechmath::palm_row(left, at[0], at[1], at[2], {cm(breechset::PALM_ALONG_CM), cm(breechset::PALM_ACROSS_CM), cm(breechset::PALM_OUT_CM), cm(breechset::PALM_STEP_CM)}, a, m, out)) return false;
+    if (!breechmath::palm_row(left, at[0], at[1], at[2], {cm(breechset::PALM_ALONG_CM), cm(breechset::PALM_ACROSS_CM), cm(breechset::PALM_OUT_CM) + (left ? cm(breechset::PALM_LEFT_CM) : 0.0f), cm(breechset::PALM_STEP_CM), breechset::v(breechset::PALM_MESS)}, a, m, out)) return false;
     out.p = out.p + armstretch::shift(left, at[0]);
     out = mul(drawn, mul(inverse(stands), out));
     return finite(out);

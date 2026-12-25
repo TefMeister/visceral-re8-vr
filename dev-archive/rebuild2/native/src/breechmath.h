@@ -313,7 +313,15 @@ inline int hand_rounds(const Free* free, int n, int rounds, int* out) {
     return m;
 }
 constexpr float PALM_ALONG = 0.60f;      // the row's middle, from the wrist (0) to the knuckles (1)
-struct PalmSet { float along, across, out, step; };   // metres: the row moved along the fingers, toward the little finger, out of the palm; one to the next
+// metres: the row moved along the fingers, toward the little finger, out of the palm; one to the next. mess: 0 = a neat row, 1 = MESS
+struct PalmSet { float along, across, out, step, mess = 0.0f; };
+// 2026-12-25 (Tefa: "the bullets must sit somewhat messily inside the palm, not in a perfect parallel placement"): each round its own
+// small turn and slide, the same every time (nothing flickers), counted from the little finger's end: the next one is taken from the
+// other end, so the ones that stay keep theirs. Neighbours in the row cross by 15 degrees at most (more would push them through each
+// other); the third and the sixth lie ON the others.
+struct Mess { float twist, tilt, along, across, out; };   // degrees on the palm, degrees of the nose out of it; metres
+constexpr Mess MESS[] = {{-8, 3, -0.003f, 0, 0}, {6, -2, 0.004f, 0, 0.001f}, {24, 5, 0.002f, -0.002f, 0.008f},
+                         {-6, 4, -0.005f, 0, 0}, {9, -3, 0.003f, 0, 0.001f}, {-22, 6, 0, 0.002f, 0.009f}};
 // the a-th of m rounds lying in the palm, nose toward the fingers; from the wrist and the index and little fingers' knuckles, so
 // that no axis of the hand's joint is assumed
 inline bool palm_row(bool left, const Vec3& wrist, const Vec3& index, const Vec3& little, const PalmSet& s, int a, int m, Pose& out) {
@@ -328,9 +336,14 @@ inline bool palm_row(bool left, const Vec3& wrist, const Vec3& index, const Vec3
     side = side - scaled(along, dot(side, along));
     Vec3 up = left ? cross(little - wrist, index - wrist) : cross(index - wrist, little - wrist);   // out of the palm: the hands mirror each other
     if (!unit(side) || !unit(up)) return false;
-    const float across = ((float)a - (float)(m - 1) * 0.5f) * s.step + s.across;
-    out.p = base + scaled(along, s.along) + scaled(side, across) + scaled(up, s.out);
+    const Mess& own = MESS[(m - 1 - a >= 0 ? m - 1 - a : 0) % (int)(sizeof MESS / sizeof *MESS)];
+    const float across = ((float)a - (float)(m - 1) * 0.5f) * s.step + s.across + own.across * s.mess;
+    out.p = base + scaled(along, s.along + own.along * s.mess) + scaled(side, across) + scaled(up, s.out + own.out * s.mess);
     out.q = 1.0f + along.z < 1e-5f ? Quat{1, 0, 0, 0} : posemath::qnorm({-along.y, along.x, 0.0f, 1.0f + along.z});   // +z (the nose) onto the fingers' line
+    if (s.mess != 0.0f) {   // the nose out of the palm first, then the turn on it
+        const Vec3 lift = cross(along, up);   // turning about it takes the nose toward `up`
+        out.q = posemath::qnorm(posemath::qmul(posemath::axis_turn(up, own.twist * s.mess), posemath::qmul(posemath::axis_turn(lift, own.tilt * s.mess), out.q)));
+    }
     return posemath::finite(out);
 }
 

@@ -61,7 +61,10 @@ local function weapon_go()
     local go
     pcall(function() go = v.weapon:get_field("<owner>k__BackingField") end)
     if not go then pcall(function() go = v.weapon:call("get_GameObject") end) end
-    return go
+    -- 2026-12-25: a thrown bomb's object is gone some frames before re8vr.weapon is: asking it for its name fills the log with errors
+    local there = true
+    if go then pcall(function() there = go:call("get_Valid") end) end
+    return there ~= false and go or nil
 end
 -- "ri3046_Inventory" -> 3046, the number zones.json keys the gun by
 local function gun_number(go)

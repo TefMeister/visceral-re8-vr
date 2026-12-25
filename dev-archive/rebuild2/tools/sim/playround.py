@@ -269,8 +269,8 @@ def bombhip():
         R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold + 0.5); ok, w = stays(it, 3.0); check(ok, "RG %.2f s again: drawn and it stays: %s" % (hold, w))
         right(HOLD_R); ok, w = stays(it, 1.0); check(ok, "... and with the hand back in front: %s" % w)
     R.pup("tap", "rg", "0.40"); time.sleep(0.4); ok, w = stays(it, 3.0); check(ok, "RG in front, let go: NOT thrown (RE8-262): %s" % w)
-    n0 = log_len(); R.pup("tap", "rt", "1.20"); ok, w = stays(it, 1.0); check(ok, "RT held in front: it stays in the hand while the trigger is down: %s" % w)
-    time.sleep(0.2); ok, w = stays(it, 3.0); check(not ok, "RT let go: thrown (%s)" % w)
+    n0 = log_len(); R.pup("set", "rt=1"); ok, w = stays(it, 1.2); check(ok, "RT held in front: it stays in the hand while the trigger is down: %s" % w)   # not "tap": that comes back after the release
+    R.pup("set", "rt=0"); ok, w = stays(it, 3.0); check(not ok, "RT let go: thrown (%s)" % w)
     gun(97158149, 0.6); s = evp.fresh_state(0.2); check(s.get("gun") == 3046 and s.get("mag") == 0, "the LEMI at once after it: '%s', magazine state %s" % (s.get("gunname"), s.get("mag")))
     rest = log_since(n0, "resting"); check(not rest, "no look-up rests after the throw %s" % rest[:2])
 

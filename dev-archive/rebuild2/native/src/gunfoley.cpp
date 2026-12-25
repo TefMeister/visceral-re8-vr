@@ -16,6 +16,7 @@ namespace vr8::gunfoley {
 namespace {
 constexpr unsigned UPPER_BODY = 1;         // the player's motion layer the weapon sounds follow
 constexpr int MAX_LINES = 60;
+constexpr float LOOK_EVERY_S = 1.0f;
 
 // ---- shared with the hook (rule 8: plain numbers only) -----------------------------------------------------------
 std::atomic<void*> g_players{nullptr};     // the player's own WwiseWeaponMotionSequence; nullptr = nothing is touched
@@ -26,6 +27,7 @@ std::atomic<unsigned> g_skipped{0}, g_shot_passed{0};
 bool g_hook_tried = false;
 unsigned g_player_generation = ~0u, g_told = 0;
 MO* g_motion = nullptr;
+float g_look_at = 0.0f;                    // when the player's parts are asked for again
 int g_lines = 0;
 
 int pre(int argc, void** argv, REFrameworkTypeDefinitionHandle*, unsigned long long) {
@@ -64,10 +66,17 @@ void frame() {
     const auto& player = ready::now();
     if (player.generation != g_player_generation) {
         g_player_generation = player.generation;
+        g_motion = nullptr;
+        g_players.store(nullptr, std::memory_order_relaxed);
+        g_look_at = 0.0f;
+    }
+    // the player object is there before its parts are [measured 2026-12-25: both missing at first, both there in play]: asked again until found
+    if (player.player != nullptr && (g_motion == nullptr || g_players.load(std::memory_order_relaxed) == nullptr) && now_s() >= g_look_at) {
+        g_look_at = now_s() + LOOK_EVERY_S;
         g_motion = component(player.player, "via.motion.Motion");
         g_players.store((void*)component(player.player, "app.WwiseWeaponMotionSequence"), std::memory_order_relaxed);
-        if (player.player != nullptr && g_lines++ < MAX_LINES)
-            LOGI("%s gunfoley: a new player: its motion %s, its weapon sounds %s", TAG, g_motion != nullptr ? "found" : "NOT FOUND", g_players.load() != nullptr ? "found" : "NOT FOUND: nothing goes quiet");
+        if (g_motion != nullptr && g_players.load(std::memory_order_relaxed) != nullptr && g_lines++ < MAX_LINES)
+            LOGI("%s gunfoley: the player's motion and weapon sounds are found", TAG);
     }
     const gun::Now& g = gun::now();
     const bool gun_out = g.transform != nullptr && g.kind != nullptr;

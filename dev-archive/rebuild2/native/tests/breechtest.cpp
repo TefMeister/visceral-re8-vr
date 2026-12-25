@@ -264,6 +264,25 @@ void palm() {
     check(palm_row(false, wrist, idx, lit, set, 0, 4, r) && palm_row(false, wrist, idx, lit, set, 1, 4, next) && near(length(next.p - r.p), 0.013f), "palm: a round's width apart");
     check(palm_row(false, wrist, idx, lit, set, 3, 4, next) && near(r.p.x + next.p.x, 0.0f) && next.p.x < r.p.x, "palm: the row is centred, from the index to the little finger");
     check(!palm_row(false, wrist, wrist, wrist, set, 0, 1, r), "palm: no hand, no rounds");
+    // a handful, not a ruler (Tefa 2026-12-25)
+    PalmSet loose = set; loose.mess = 1.0f;
+    const auto nose = [](const Pose& p) { return rotate(p.q, Vec3{0, 0, 1}); };
+    const auto apart = [&](const Pose& p, const Pose& q) { const Vec3 u = nose(p), w2 = nose(q); return std::acos(std::fmin(1.0f, u.x * w2.x + u.y * w2.y + u.z * w2.z)) * 57.29578f; };
+    bool crooked = true, near_row = true, out_ok = true;
+    for (int a = 0; a < 5; ++a) {
+        Pose neat{}, mine{}, other{};
+        palm_row(false, wrist, idx, lit, set, a, 5, neat); palm_row(false, wrist, idx, lit, loose, a, 5, mine);
+        if (a < 4) { palm_row(false, wrist, idx, lit, loose, a + 1, 5, other); crooked = crooked && apart(mine, other) > 5.0f; }
+        near_row = near_row && length(mine.p - neat.p) < 0.011f && apart(mine, neat) < 27.0f;
+        out_ok = out_ok && mine.p.y <= neat.p.y + 0.0001f;   // never deeper into the hand than the neat row
+    }
+    check(crooked, "palm: no two neighbours lie parallel");
+    check(near_row && out_ok, "palm: ... all still in the palm, none sunk into it");
+    Pose of5{}, of4{};
+    palm_row(false, wrist, idx, lit, loose, 4, 5, of5); palm_row(false, wrist, idx, lit, loose, 3, 4, of4);
+    check(apart(of5, of4) < 0.1f && near(of5.p.z, of4.p.z), "palm: one taken: the others keep the way they lie");
+    palm_row(true, wrist, lit, idx, loose, 2, 5, l); palm_row(false, wrist, idx, lit, loose, 2, 5, r);
+    check(nose(l).y < 0.0f && nose(r).y < 0.0f, "palm: a tilted nose points out of the palm in both hands");
 }
 
 int main() {
