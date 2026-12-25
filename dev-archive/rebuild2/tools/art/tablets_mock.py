@@ -45,7 +45,7 @@ def art(path, box):
 
 def main(out, files, lit):
     page = paper((W, H), SHEET, 1, 5.0); d = ImageDraw.Draw(page); frame(d, (18, 18, W - 18, H - 18), GOLD, 2)
-    d.text((W / 2, 78), "What will it be, stranger?", font=font("georgiai.ttf", 50), fill=INK, anchor="mm")
+    d.text((W / 2, 78), "What will it be, Ethan?", font=font("georgiai.ttf", 50), fill=INK, anchor="mm")
     for i, f in enumerate(files):
         col, row = AT[i]; x, y = (W - 2 * CW - GAP) // 2 + col * (CW + GAP), 140 + row * (CH + GAP); on = i == lit; g = 14 if on else 0
         size = (CW + 2 * g, CH + 2 * g); card = paper(size, LIT if on else CARD, 10 + i); cd = ImageDraw.Draw(card); frame(cd, (4, 4, size[0] - 5, size[1] - 5), GOLD, 2 if on else 1)
