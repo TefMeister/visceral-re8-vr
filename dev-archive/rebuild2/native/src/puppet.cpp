@@ -20,6 +20,7 @@
 #include "poolshow.h"
 #include "tablets.h"
 #include "leftgrip.h"
+#include "nodock.h"
 #include "magtune.h"
 #include "paths.h"
 #include "ready.h"
@@ -586,6 +587,12 @@ void frame() {
                 const auto got = ammo::add_rounds(kind, n);
                 LOGI("%s puppet: rounds: %d of kind %u asked for: %s; carried %d -> %d", TAG, n, kind, got == ammo::Added::OK ? "given" : got == ammo::Added::REFUSED ? "the case REFUSED them" : "NOT MADE", before, ammo::carried());
             });
+        }
+        // 2026-12-25 (F-592), for the robot tests only: "reloadarm:0" = the left arm during a shotgun's own reload as before the cure
+        else if (g_said.cmd.rfind("reloadarm:", 0) == 0) {
+            const bool follow = g_said.cmd != "reloadarm:0";
+            nodock::follow_reload(follow);
+            LOGI("%s puppet: during the game's own reload the left hand %s", TAG, follow ? "follows the reload motion" : "is left as before the cure (test only)");
         }
         else if (!g_on) LOGI("%s puppet: the app asked \"%s\" but puppet is not on: nothing done", TAG, g_said.cmd.c_str());
         else if (g_said.cmd == "take") reload::puppet_take();

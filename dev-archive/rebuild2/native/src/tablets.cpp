@@ -21,6 +21,7 @@ namespace vr8::tablets {
 
 namespace {
 constexpr float DEG = 3.14159265f / 180.0f;
+constexpr float SLOTS_EVERY_S = 1.0f;      // T3: the slots looked at this often while closed, so their cards are made ahead of the hold
 using tabletmath::QUARTER;
 
 bool g_open = false, g_have_anchor = false;
@@ -31,6 +32,7 @@ tabletmath::Pick g_pick;
 Vec3 g_hand0{};                            // the right controller when the hold began (room space)
 uint32_t g_weapon[4] = {};                 // the weapon in each quick slot as the hold began, 0 = none
 float g_lift[4] = {}, g_pose_at = -1.0f;   // 0..1: how far each tablet has come towards the player
+float g_slots_at = -1000.0f;
 int g_taken = -1, g_takes = 0;             // the last one taken (for the state file)
 
 Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
@@ -99,7 +101,11 @@ void frame() {
     if (switches::off("tablets")) { g_open = false; return; }
     const auto& player = ready::now();
     const bool in_play = player.hands_are_players && bridge::live();
-    if (in_play) poolshow::want_panels(0, poolshow::PANELS);      // made ahead of the first hold
+    if (in_play) {      // made ahead of the first hold
+        poolshow::want_panels(0, poolshow::PANELS);
+        if (!g_open && now_s() - g_slots_at >= SLOTS_EVERY_S) { g_slots_at = now_s(); for (int s = 0; s < 4; ++s) g_weapon[s] = holsters::slot_weapon(s); }
+        for (const uint32_t w : g_weapon) if (const int c = poolshow::card(w); c >= 0) poolshow::want_panels(c, 1);
+    }
     const bool showing = test_show();
     // not while a hand is off the gun for its reload: the gun hangs on the other hand then
     const bool busy = gateload::active() || boltright::active();
@@ -158,7 +164,8 @@ void pose() {
         const Vec3 sz{size[0] * k, size[1] * k, size[2] * k};
         const Vec3 p = at + scaled(wr, QUARTER[s][0] * dx) + scaled(wu, QUARTER[s][1] * dy) + scaled(wt, LIT_M * g_lift[s])
                      - rotate(turn, Vec3{centre[0] * sz.x, centre[1] * sz.y, centre[2] * sz.z});
-        poolshow::panel(poolshow::TABLET_FIRST + s, p, turn, sz);
+        const int card = poolshow::card(g_weapon[s]);
+        poolshow::panel(card >= 0 && poolshow::panel_ready(card) ? card : poolshow::TABLET_FIRST + s, p, turn, sz);
         ++g_placed;
     }
     poolshow::panel(poolshow::BACKDROP, at + scaled(wt, -BACK_M) - rotate(back_turn, Vec3{back_centre[0] * back[0], back_centre[1] * back[1], back_centre[2] * back[2]}),

@@ -4,6 +4,7 @@
 #include "solids.h"
 #include "switches.h"
 
+#include "armstretch.h"
 #include "base.h"
 #include "bridge.h"
 #include "gun.h"
@@ -38,6 +39,8 @@ constexpr int RECORD_MAX = 200000;         // lines per run
 constexpr float MIN_PUSH_M = 0.0005f;      // less than half a millimetre is not asked for
 constexpr float MAX_PUSH_M = 0.20f;        // more than this is a reading gone wrong: not asked for
 constexpr float REPORT_EVERY_S = 30.0f;
+constexpr float SAME_PLACE_M = 0.001f;     // F-592: the target within this of what was asked = our ask was the one written
+constexpr float MISS_M = 0.005f;           // ... and a hand further than this from it fell short
 constexpr int ARM_BALLS = 3;               // spheres along a forearm in the test mode (plus the hand's)
 
 const wchar_t* const HAND_NAMES[2] = {L"L_Hand", L"R_Hand"};
@@ -58,6 +61,9 @@ bool g_have = false, g_pushing = false;
 wallmath::Arm g_arms[2]{};
 wallmath::Out g_out{};
 Vec3 g_expect[2]{};
+Vec3 g_asked[2]{};                 // F-592: where this file asked each hand's IK target to be
+bool g_ask[2]{};                   // ... and whether it asked at all this picture
+int g_taken[2]{}, g_missed[2]{}, g_asks[2]{};   // since the last report: asks another part's ask won over / that fell short / all
 const char* g_stand_down = "";
 
 FILE* g_file = nullptr;
@@ -139,6 +145,7 @@ void draw(const wallmath::Arm arms[2], const Vec3 push[2]) {
 void pose() {
     g_have = false;
     g_pushing = false;
+    g_ask[0] = g_ask[1] = false;
     const auto& player = ready::now();
     const float now = now_s();
     read_file(now);
@@ -156,6 +163,13 @@ void pose() {
     for (int i = 0; i < 2; ++i)
         if (g_hand[i] == nullptr || g_elbow[i] == nullptr || !joint_position().value(g_hand[i], &wrist[i], sizeof(Vec3)) ||
             !joint_position().value(g_elbow[i], &elbow[i], sizeof(Vec3)) || !finite(wrist[i]) || !finite(elbow[i])) return;
+    // F-592: the joints are read BEFORE the rubber arm is written (armstretch.cpp runs after this file), so past the arm's reach
+    // the wall judged a hand up to 32 cm short of the one drawn. Both ends of the forearm go where the stretch will draw them
+    for (int i = 0; i < 2; ++i) {
+        const Vec3 hand_out = armstretch::shift(i == 0, wrist[i]), elbow_out = armstretch::shift(i == 0, elbow[i]);
+        wrist[i] = wrist[i] + hand_out;
+        elbow[i] = elbow[i] + elbow_out;
+    }
     for (int i = 0; i < 2; ++i) g_arms[i] = {v(elbow[i]), v(wrist[i]), g_speed[i]};
     const bool gun_out = gun::now().transform != nullptr;
     const wallmath::Sizes sizes{g_hand_m, g_arm_m, g_palm_m, !gun_out};
@@ -164,10 +178,15 @@ void pose() {
 
     // when it stands down (it still measures)
     g_stand_down = "";
+    leftgrip::find_hand_iks();
+    Vec3 unused{};
+    const bool held[2] = {jointwriter::asked_hand_target(leftgrip::ik_left(), unused), jointwriter::asked_hand_target(leftgrip::ik_right(), unused)};
     if (!g_on) g_stand_down = "off";
     else if (bridge::flag(bridge::S_LEFT_ASLEEP) || bridge::flag(bridge::S_RIGHT_ASLEEP)) g_stand_down = "asleep";
     else if (leftgrip::docked() != leftgrip::Part::NONE) g_stand_down = "docked";
     else if (!reload::mag_seated()) g_stand_down = "magazine";
+    else if (held[0] || held[1]) g_stand_down = "held";      // F-592: a part above this one has placed a hand: our ask would be refused
+    else if (gun::game_reloads()) g_stand_down = "reload";   // F-592: the left hand is on the game's reload motion, not on its controller
     else if (puppet::on()) g_stand_down = "puppet";   // 2026-12-05: the app places the left hand (puppet.h)
     Vec3 push[2] = {v(g_out.push[0]), v(g_out.push[1])};
     if (g_stand_down[0] != 0) push[0] = push[1] = Vec3{0, 0, 0};
@@ -175,7 +194,7 @@ void pose() {
     // wall on or off; not while a controller sleeps, the hand is docked on the gun, or the app places it
     if (!switches::off("solids") && !bridge::flag(bridge::S_LEFT_ASLEEP) && !bridge::flag(bridge::S_RIGHT_ASLEEP) && !puppet::on())
         for (int i = 0; i < 2; ++i) {
-            if (i == 0 && leftgrip::docked() != leftgrip::Part::NONE) { solids::push_out(fingermath::V{0, -1000, 0}, 0.0f); continue; }
+            if (held[i] || (i == 0 && leftgrip::docked() != leftgrip::Part::NONE)) { solids::push_out(fingermath::V{0, -1000, 0}, 0.0f); continue; }
             const wallmath::V hm = wallmath::hand_middle(g_arms[i], g_palm_m);
             const fingermath::V out = solids::push_out(fingermath::V{hm.x + push[i].x, hm.y + push[i].y, hm.z + push[i].z}, solids::HAND_R_M);
             push[i] = push[i] + Vec3{out.x, out.y, out.z};
@@ -184,7 +203,6 @@ void pose() {
         g_expect[i] = wrist[i] + push[i];
         const float amount = length(push[i]);
         if (amount < MIN_PUSH_M || amount > MAX_PUSH_M) { g_expect[i] = wrist[i]; push[i] = Vec3{0, 0, 0}; continue; }
-        leftgrip::find_hand_iks();
         MO* ik = i == 0 ? leftgrip::ik_left() : leftgrip::ik_right();
         MO* target = field_obj(ik, "Target");
         Vec3 tp{};
@@ -194,6 +212,8 @@ void pose() {
             continue;
         }
         jointwriter::ask_hand_target(jointwriter::Owner::Wall, ik, tp + push[i], tq);
+        g_asked[i] = tp + push[i];
+        g_ask[i] = true;
         g_pushing = true;
     }
     if (g_show) draw(g_arms, push);
@@ -210,6 +230,17 @@ void after_flush() {
         if (joint_position().value(g_hand[i], &drawn, sizeof drawn) && finite(drawn)) ride[i] = length(drawn - g_expect[i]);
     }
     ++g_frames;
+    // F-592: did the push arrive? Asked of the IK target itself: elsewhere = another part's ask was the one written (its right);
+    // there, and the hand not on it = the arm fell short
+    for (int i = 0; i < 2; ++i) {
+        if (!g_ask[i]) continue;
+        ++g_asks[i];
+        MO* target = field_obj(i == 0 ? leftgrip::ik_left() : leftgrip::ik_right(), "Target");
+        Vec3 at{}, drawn{};
+        if (target == nullptr || !tf_position().value(target, &at, sizeof at) || !joint_position().value(g_hand[i], &drawn, sizeof drawn)) continue;
+        if (length(at - g_asked[i]) > SAME_PLACE_M) ++g_taken[i];
+        else if (length(drawn - at) > MISS_M) ++g_missed[i];
+    }
     if (g_pushing) {
         ++g_touch_frames;
         g_ride_max = std::max(g_ride_max, std::max(ride[0], ride[1]));
@@ -232,6 +263,10 @@ void after_flush() {
         if (g_touch_frames != 0)
             LOGI("%s wall: in the last %.0f s the hands were held apart in %d of %d pictures; the biggest push %.1f cm; the drawn wrist was at most %.2f cm from where the sums put it", TAG,
                  now - g_report_at, g_touch_frames, g_frames, g_push_max * 100.0f, g_ride_max * 100.0f);
+        if (g_asks[0] + g_asks[1] != 0)
+            LOGI("%s wall: did the pushes arrive: left %d asked, %d placed by another part, %d fell short; right %d, %d, %d", TAG,
+                 g_asks[0], g_taken[0], g_missed[0], g_asks[1], g_taken[1], g_missed[1]);
+        for (int i = 0; i < 2; ++i) g_asks[i] = g_taken[i] = g_missed[i] = 0;
         g_report_at = now;
         g_touch_frames = g_frames = 0;
         g_ride_max = g_push_max = 0.0f;

@@ -22,7 +22,9 @@
 // comes LIT_M towards the player and grows, with a tick; B let go takes that quick slot's weapon by the holsters' own route
 // (holsters::take: the weapon in hand is put away instead), nothing lit = nothing taken. An empty slot's tablet is smaller and
 // cannot be lit. They do not open behind one of the game's screens nor while a hand is off the gun for its reload.
-// Switch "tablets" in off.txt. [T1, T2 verified-live 2026-12-25, simulator, robot; note 2026-12-24c. T4 compile-verified 2026-12-25]
+// STEP T3 (2026-12-25): each weapon's own card (poolshow.h, the lines "cardmesh" and "card<number>" of tablets.txt); a weapon without
+// one shows the plain tablet, as before.
+// Switch "tablets" in off.txt. [T1, T2 verified-live 2026-12-25, simulator, robot; note 2026-12-24c. T3, T4 compile-verified 2026-12-25]
 #pragma once
 #include <string>
 

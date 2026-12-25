@@ -18,5 +18,8 @@ namespace vr8::nodock {
 void install();      // first game frame (the type database must be up), main thread
 void frame();        // UpdateBehavior pre: on whenever a gun is in hand and the hands are the player's
 bool on();
+// F-592 / RE8-268: while the game's own reload plays the dock is left to praydog (the left hand follows the reload motion on the
+// gun). The robot tests can put the old way back in a running game (puppet.cpp, "reloadarm:0"), to see the fault and the cure in one run
+void follow_reload(bool on);
 
 } // namespace vr8::nodock

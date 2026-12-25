@@ -36,8 +36,11 @@ struct Model {                 // one model of the game's files and its material
     unsigned version = 0;      // +1 whenever the paths change
 };
 // 0 the tablet's, 1 the backdrop's; then our own two (RE8-224), loose files of this mod: the GM 79's spent shells
-Model g_model[4] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"}};
-unsigned g_version = 0;        // one counter for both: a stamp never means two things
+constexpr int OWN_FIRST = 2, CARD_MODEL_FIRST = 4;
+Model g_model[CARD_MODEL_FIRST + CARDS] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"}};
+unsigned g_version = 0;        // one counter for all: a stamp never means two things
+uint32_t g_card_of[CARDS] = {};   // T3: the weapon whose card stands at CARD_FIRST + i, 0 = still free
+int g_card_none = 0;           // log lines about a weapon with no card
 
 struct Piece {
     MO* go = nullptr;
@@ -61,7 +64,22 @@ float g_file_at = -1000.0f, g_steady_since = -1.0f, g_step_at = -1000.0f, g_vali
 unsigned g_frame = 1, g_generation = ~0u;
 int g_logged = 0;
 
-int model_of(int piece) { return piece >= PANELS ? 2 + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int model_of(int piece) { return piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+
+// a changed path: the old pieces are let go by their version, new ones are made on ask
+bool set_model(Model& m, const std::string& mesh, const std::string& mat) {
+    if (mesh == m.mesh && mat == m.mat) return false;
+    m.mesh = mesh; m.mat = mat;
+    m.res = m.mat_res = nullptr;   // a resource once asked for is kept by the game; our hold stays (never released, as pool.cpp's)
+    m.asked_at = -1.0f;
+    m.version = ++g_version;
+    return true;
+}
+// a weapon's card as tablets.txt has it now ("" = none)
+std::string card_material(uint32_t weapon) {
+    const std::string& name = setting(("card" + std::to_string(weapon)).c_str());
+    return name.empty() || setting("cardmesh").empty() ? "" : "visceral/card_" + name + ".mdf2";
+}
 int first_piece() { return switches::off("tablets") ? (int)PANELS : 0; }   // the switch is the tablets' own
 
 void read_file(float now) {
@@ -88,12 +106,13 @@ void read_file(float now) {
     const char* keys[2][2] = {{"mesh", "mat"}, {"backmesh", "backmat"}};
     for (int m = 0; m < 2; ++m) {
         const std::string mesh = setting(keys[m][0]), mat = setting(keys[m][1]) == "none" ? "" : setting(keys[m][1]);
-        if (mesh == g_model[m].mesh && mat == g_model[m].mat) continue;
-        g_model[m].mesh = mesh; g_model[m].mat = mat;
-        g_model[m].res = g_model[m].mat_res = nullptr;   // a resource once asked for is kept by the game; our hold stays (never released, as pool.cpp's)
-        g_model[m].asked_at = -1.0f;
-        g_model[m].version = ++g_version;
-        LOGI("%s poolshow: tablets.txt: the %s model is now '%s', material '%s'", TAG, m == 0 ? "tablet's" : "backdrop's", mesh.c_str(), mat.empty() ? "none" : mat.c_str());
+        if (set_model(g_model[m], mesh, mat)) LOGI("%s poolshow: tablets.txt: the %s model is now '%s', material '%s'", TAG, m == 0 ? "tablet's" : "backdrop's", mesh.c_str(), mat.empty() ? "none" : mat.c_str());
+    }
+    for (int i = 0; i < CARDS; ++i) {
+        if (g_card_of[i] == 0) continue;
+        const std::string mat = card_material(g_card_of[i]);
+        if (mat.empty()) g_card_of[i] = 0;   // its line is gone: the place is free again, the piece goes by its version
+        set_model(g_model[CARD_MODEL_FIRST + i], mat.empty() ? "" : setting("cardmesh"), mat);
     }
 }
 
@@ -146,7 +165,7 @@ void step(int i, float now) {
             dyn_value(p.mesh, "get_MaterialNum", &p.materials, sizeof p.materials);
             // NO per-material switching: a first try of b308 switched single materials off here (via.render.Mesh.setMaterialsEnable) and a
             // piece with ANY material off drew nothing at all; on again did not bring it back [verified-live 2026-12-22, simulator, n=8 pieces]
-            if (i >= PANELS && gun::now().object != nullptr)   // a round lies in the hand beside the gun: drawn as the gun is
+            if (i >= PANELS && i < CARD_FIRST && gun::now().object != nullptr)   // a round lies in the hand beside the gun: drawn as the gun is
                 if (MO* like = component(gun::now().object, "via.render.Mesh")) { copy_settings(like, p.mesh); switch_on(p.go, p.mesh); }   // (in pool.cpp's order)
             p.stage = Stage::READY;
             p.shown = false;
@@ -232,6 +251,26 @@ void frame() {
 void want_panels(int first, int count) {
     for (int i = first; i < first + count && i < PIECES; ++i)
         if (i >= 0) { g_piece[i].wanted = true; g_piece[i].wanted_frame = g_frame; }
+}
+
+int card(uint32_t weapon) {
+    if (weapon == 0) return -1;
+    int at = -1;
+    for (int i = 0; i < CARDS; ++i) {
+        if (g_card_of[i] == weapon) return CARD_FIRST + i;
+        if (g_card_of[i] == 0 && at < 0) at = i;
+    }
+    const std::string mat = card_material(weapon);
+    if (mat.empty() || at < 0) {
+        static uint32_t told = 0;
+        if (told != weapon && g_card_none++ < 20 && !setting("cardmesh").empty()) LOGI("%s poolshow: weapon %u has no card (%s)", TAG, weapon, at < 0 ? "no place left" : "no card line in tablets.txt");
+        told = weapon;
+        return -1;
+    }
+    g_card_of[at] = weapon;
+    set_model(g_model[CARD_MODEL_FIRST + at], setting("cardmesh"), mat);
+    LOGI("%s poolshow: weapon %u gets card %d, %s", TAG, weapon, at, mat.c_str());
+    return CARD_FIRST + at;
 }
 
 bool panel_ready(int index) { return index >= 0 && index < PIECES && g_piece[index].stage == Stage::READY; }

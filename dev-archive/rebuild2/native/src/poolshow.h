@@ -10,6 +10,12 @@
 // model can be tried in a running game:
 //     mesh <path of a .mesh>          the tablet's model          mat <path of an .mdf2>  (or none: the model's bare look)
 //     backmesh <path> / backmat <path>    the backdrop's (falls back to the tablet's)
+// STEP T3 (2026-12-25): A CARD PER WEAPON. Two more kinds of line give each weapon its own card, a flat square with our own picture
+// (the game's vfx/mesh/mesh_primitive/plane.mesh and visceral/card_<name>.mdf2 + .tex; tools/art says how they are made):
+//     cardmesh <path of a .mesh>      the cards' model (no line: no cards, the tablet's model for every weapon, as T2)
+//     card<item number> <name>        that weapon's card, for example  card97158149 lemi
+// A card is made the first time its weapon is in a quick slot and kept (no picture is ever swapped on a piece); the tablet's own
+// model then stands for an empty slot.
 // The two spent shells are our own models (b178's, from the game's case: dev-archive/native/tools/blender/build_gm79_spent_shell.py),
 // loose files under natives/stm/visceral: they need REFramework's loose-file loader on (tools/settings.txt).
 // A changed path lets the old pieces go (hidden, left to the scene) and makes new ones: a test-run convenience.
@@ -21,12 +27,15 @@
 
 namespace vr8::poolshow {
 
-enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, LIT_FIRST = 5, PANELS = 9,   // four tablets, four lit frames
-                   SHELL_EXPLOSIVE = PANELS, SHELL_FLASH, PIECES };             // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
+constexpr int CARDS = 24;                                                    // different weapons with a card in one run (the game has 22)
+enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, PANELS = 5,               // the sheet behind, four tablets (T4 lights a tablet by moving it)
+                   SHELL_EXPLOSIVE = PANELS, SHELL_FLASH,                    // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
+                   CARD_FIRST, PIECES = CARD_FIRST + CARDS };                // T3: a weapon's own card
 
 void frame();                 // UpdateBehavior pre, after pool::frame(): the settings file, the making steps, show / hide
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places
 void want_panels(int first, int count);   // asked every frame they may be needed soon: made ahead of the first show
+int card(uint32_t weapon);     // the piece that is this weapon's card, -1 = it has none (tablets.txt names none)
 bool panel_ready(int index);
 bool panel_shown(int index);   // asked on the last frame too: it is drawn on this one
 // asked every frame the panel should show: its middle and turn in the world, its size as the model's own scale

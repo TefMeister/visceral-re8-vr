@@ -20,6 +20,7 @@ std::atomic<uint32_t> g_hash{0};          // the left hand IK's HashJoint2, read
 std::atomic<uint64_t> g_faked{0};
 uintptr_t g_ref_lo = 0, g_ref_hi = 0;     // REFramework's own module (dinput8.dll): only its asks are answered
 bool g_was_on = false;
+bool g_follow_reload = true;              // F-592: false only by the robot tests
 bool g_hooked = false;
 thread_local bool t_fake = false;
 
@@ -63,7 +64,9 @@ void frame() {
         if (void* p = field_data(ik, "<HashJoint2>k__BackingField"); p != nullptr) hash = *(uint32_t*)p;
     }
     g_hash.store(hash, std::memory_order_relaxed);
-    const bool on = g_hooked && hash != 0 && gun::now().transform != nullptr && ready::now().hands_are_players;
+    // F-592: not while the game's own reload plays (a shotgun's, on a tap of B): the loader then puts the left hand where the
+    // reload motion has it against the gun, and with joint 0 answered that place is the feet: the arm pointed there for 3.2 s
+    const bool on = g_hooked && hash != 0 && gun::now().transform != nullptr && ready::now().hands_are_players && !(g_follow_reload && gun::game_reloads());
     g_on.store(on, std::memory_order_relaxed);
     if (on != g_was_on) {
         g_was_on = on;
@@ -73,5 +76,6 @@ void frame() {
 }
 
 bool on() { return g_on.load(std::memory_order_relaxed); }
+void follow_reload(bool on) { g_follow_reload = on; }
 
 } // namespace vr8::nodock

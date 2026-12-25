@@ -141,6 +141,21 @@ void refresh() {
 
 const Now& now() { return g_now; }
 
+bool game_reloads() {
+    const auto& player = ready::now();
+    if (player.player == nullptr) return false;
+    static MO* updater = nullptr;
+    static unsigned generation = ~0u;
+    if (generation != player.generation || !is_managed(updater)) {
+        generation = player.generation;
+        updater = nullptr;
+        for (const char* type : {"app.PlayerUpdater", "app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001", "app.PlayerUpdaterPl2001FPS"})
+            if (updater == nullptr) updater = component(player.player, type);
+    }
+    bool on = false;
+    return updater != nullptr && dyn_value(dyn_ptr(updater, "get_playerstatus"), "get_isReload", &on, sizeof on) && on;
+}
+
 bool is(const char* kind_id) { return g_now.kind != nullptr && std::strcmp(g_now.kind->id, kind_id) == 0; }
 
 } // namespace vr8::gun

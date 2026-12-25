@@ -49,5 +49,8 @@ inline const wchar_t* const SHELL_JOINTS[] = {L"Bullet", L"ShotgunCartridge_FK_0
 void refresh();          // UpdateBehavior pre, after ready::refresh()
 const Now& now();
 bool is(const char* kind_id);   // the gun in hand is this one ("ri3046_Inventory")
+// F-592: the game's OWN reload is playing: the loader's own test (RE8VR.cpp: the player updater's status, get_isReload). While it
+// is, the loader puts the left hand on the reload motion instead of on its controller
+bool game_reloads();
 
 } // namespace vr8::gun
