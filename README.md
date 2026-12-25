@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands (2026-12-23)
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-24):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest: a held shell or magazine stays in the hand however far the arm reaches, and dropped magazines lie on the floor for every gun; before that the right hand works the bolt-action rifle's bolt while the left hand carries the rifle (build 303), and a pump or bolt gun throws its spent case when the action is worked (build 296). All checked with the robot's hands, the reload tests on the real headset too; not worn yet.
+**Newest (2026-12-25):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 310): no round is lost or mixed up any more, whatever is dropped, swapped, put away or loaded in the middle of a reload; a bomb drawn from the hip stays in the hand, and the holsters stand still while a menu is open. Before that a held shell or magazine stays in the hand however far the arm reaches, and the right hand works the bolt-action rifle's bolt. All checked with the robot's hands on the pretend headset; not worn yet.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
