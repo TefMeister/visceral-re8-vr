@@ -212,7 +212,12 @@ local function update_muzzle_data()
                 weapon_gameobject = re8vr.weapon:get_field("<owner>k__BackingField")
             end
 
-            if weapon_gameobject ~= nil then
+            -- VISCERAL 2026-12-25: a bomb just thrown is still "the weapon" for a frame while its object is already gone; asking that one for
+            -- its place throws inside the game (an error line per throw)
+            local there = true
+            if is_re8 and weapon_gameobject ~= nil then pcall(function() there = weapon_gameobject:call("get_Valid") end) end
+
+            if weapon_gameobject ~= nil and there then
                 local transform = gameobject_get_transform(weapon_gameobject)
 
                 if transform ~= nil then

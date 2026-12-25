@@ -508,3 +508,50 @@ Full write-up: `modding-notes/2026-11-29c-the-slide-start-two-jumps-the-hold-and
   hand adds `armstretch::shift(left, hand)`; without it the thing trails 23 to 25 cm at 0.93 m of reach
   `[verified-live 2026-12-23, simulator, M1911 and M1897]`. Ethan's own arm reaches 0.549 m `[measured]`.
 - `off.txt` is read once at the start: a switch cannot be tried in a running game `[verified-live 2026-12-23, n=1]`.
+
+## Own pictures, numbers, item numbers, the heal and map buttons (2026-12-25, b311 to b316; note 2026-12-25c; drained from inbox/ the same day)
+
+**A picture of our own on a card: works** `[verified-live 2026-12-25, simulator, n=30 cards]` (in RE2 it never did, F-330).
+- Files: picture `.tex.30`, material `.mdf2.19`, model `.mesh.2101050001`, in `natives/stm/visceral/`; code and tablets.txt say `visceral/<name>.mdf2`.
+  REFramework's loose file loader must be on. Maker: `tools/art/card_pictures.py`, then `card_files.py`.
+- The picture's flag byte at 0x1C, bit 0 = "a big twin lies under streaming/": ours must have it OFF `[measured, 16,661 of the game's pictures, no exception]`.
+  The smaller sizes stop at 8 x 8. Sides a power of two: the 3 : 4 card is squeezed into 1024 x 1024 and the `size` line gives the shape back.
+- The flat square is the game's own `vfx/mesh/mesh_primitive/plane.mesh` (1 x 1 m, faces +z, one-sided, material name `lambert1`).
+- **Readable in the dark:** `MasterMaterial/Master/Env_Emissive.mmtr` with the same picture in the colour slot and the glow slot (the game's ghost plate does
+  the same at 25). Glow 0 / 5 / 25 seen; it has no see-through and no "show only this part" setting `[measured]`, so numbers stand on a flat patch of the
+  card's own colour and **digits and card must have the same glow**.
+- Many parts in OUR model work: `cardnums.mesh` is one square with 93 parts (ten digits in six places), a number = `setPartsEnable`; the part's number is the
+  group number written in the file, not its order `[verified-live 2026-12-25, simulator]`. One made piece stands in one place only: a thing shown on two cards
+  needs two pieces.
+
+**Item numbers** = murmur3-32 of the UTF-16LE name `riNNNN`, seed 0xFFFFFFFF `[verified-numerically, n=17]`; a sound's number the same way from its name (40 of 40).
+Pipe bomb 1042576120 (ri3044), mine 3213662355 (ri3051), flashbang 1131327709 (ri3058), hand grenade 1617108900 (ri3118), med drink 1429493426 (ri1020),
+Chris's med 941205456 (ri1022). In the hand a mine's object is `ri3051_Inventory` `[verified-live 2026-12-25, n=2]`. How many are carried:
+`app.Inventory.getTotalStackSize(number, false, false)` on `app.InventoryManager.get_activeInventory` `[verified-live 2026-12-25, bombs, mines, meds]`; each twin
+(Mercenaries, Rose) counts under its own number. **The SA-110 is never the player's**: "HWS only", no item, no number `[measured]`.
+
+**Drinking:** the game's own quick-heal button (pad `RTrigTop`) pressed for the player: one drink less, the gun stays in the hand
+`[verified-live 2026-12-25, simulator, n=3]`. Asked before it: `get_isMaxHealth`, `get_isQuickUseItemCommandAcceptable`. Not `requestUseItem`: a refused request
+wipes a weapon change that is waiting `[inferred-static]`. **Map / journal:** pad `CLeft`; it opens nothing in a save that owns no map (`app.MapManager.hasMapIDs`
+empty) `[measured 2026-12-25, church save, 0.1 s and 1.2 s]`. `addMap` with the units' name numbers crashed the game within seconds `[n=1]`.
+
+**Screens:** any screen up = `app.GUIManager.exclusiveArrayLastIndex` > 0; the Duke's shop = `get_isEnableShopEventFlow`; the shop's wall `GUIShopBg` is a model, so a
+hook on drawn screens never sees it `[verified-live 2026-12-25, n=1]`.
+
+**The magazine's look:** the game rewrites the rounds parts of the gun every frame (`WeaponGunCore.execSwitchVanishEmptyPartsDisp`, called from `lateUpdate`) while
+`IsEnableVanishEmptyPartsDisp` is true `[inferred-static + kept logs]`; `magrounds.cpp` holds that flag false while the look is ours, no hook. The rounds part is 50
+on LEMI, M1911 and F2, 2 on the Samurai Edge, none on the others `[measured]`.
+
+**Sounds:** the gun in hand's own `app.WwiseContainerApp` knows every sound its reload plays; ask it afresh each time `[measured, 44 of 44; M1897, F2 and LEMI again live]`.
+On pump and bolt guns everything in the after-shot motion (24xx) is the action's own sound, never the shot, so `gunfoley` keeps that motion quiet by one hook.
+Loudness without recording: `tools/sim/gameloud.ps1` (Windows' own level meter for the game).
+
+**The left hand and the walls:** a shotgun's own reload used to send the left arm to the feet, 1.3 to 1.6 m off: `nodock.cpp` answers praydog's question for the left
+wrist with the root while a gun is held, and during a reload praydog takes that answer as the TARGET. Cured in b311 (0.04 m, worst 0.16) `[verified-live 2026-12-25, n=1]`.
+Past the arm's reach `wall.cpp` still judges the UNSTRETCHED arm, up to 32 cm short of the drawn one `[measured 2026-12-25]`: not cured, small.
+
+**The crash at the close was our own closing script** (F-661, F-500): on the pretend headset the process's "main window" is the preview; closing that ends the VR session
+in a running game, REFramework (`VR::on_view_get_size`) gives the game a picture of 0 x 0, and re8.exe+0x4BCD803 reads a null object: 118 of 118 such closes since
+2026-12-05, none of the 84 others `[measured]`. The game's own window (class `via`) must be asked. A picture of 0 x 0 = that crash, whoever causes it.
+
+**Half-written files:** `zones.json` was read empty twice while something was writing it (2026-12-01, 12-11) `[measured, n=2]`: write beside it and rename.
