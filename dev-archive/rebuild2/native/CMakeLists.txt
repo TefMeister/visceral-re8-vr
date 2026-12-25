@@ -95,6 +95,14 @@ if(MSVC)
     target_compile_options(fingertest PRIVATE /utf-8 /W4)
 endif()
 
+# the SHIPPED rules of the guns that open to load (src/breechmath.h), played through with no game (2026-12-25, RE8-224)
+add_executable(breechtest EXCLUDE_FROM_ALL tests/breechtest.cpp src/base.cpp)
+target_include_directories(breechtest PRIVATE include src)
+target_compile_definitions(breechtest PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+if(MSVC)
+    target_compile_options(breechtest PRIVATE /utf-8 /wd4267 /wd4189)
+endif()
+
 # the lean fix's SHIPPED sums (src/leanmath.h) run over the recorded lean lines of a kept log, no game
 add_executable(leanreplay EXCLUDE_FROM_ALL tests/leanreplay.cpp)
 target_include_directories(leanreplay PRIVATE src)
