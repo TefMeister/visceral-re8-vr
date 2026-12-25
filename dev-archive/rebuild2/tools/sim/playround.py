@@ -101,7 +101,7 @@ def holsters():
         s, words = grip_at(spot); have = s.get("gunname") if s.get("gun", 0) > 0 else ""
         text = "%s, RG at the %s: in hand '%s' | %s" % (say, name, have, " / ".join(w[:150] for w in words if "asked of" not in w)[:330])
         if want == "?":      # Village fills a free quick slot with the next gun it is given (seen 2026-12-25: the M1911), so: a gun there comes out, none there = nothing changes
-            there = next((w.split("(")[1].split(";")[0] for w in words if "quick slot" in w and "holds gun" in w), "")
+            there = next((w.split("(")[1].split(";")[0] for w in words if "quick slot" in w and "asked the weapon change" in w), "")
             want = there or "M1897"; text = ("a gun is there: " if there else "an empty spot changes nothing: ") + text
         if want is None: print("      " + text)
         else: check((want == "" and not have) or (want != "" and want.lower() in (have or "").lower()), text)

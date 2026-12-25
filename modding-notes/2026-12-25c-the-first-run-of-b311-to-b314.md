@@ -88,7 +88,7 @@ second (`second_items.txt`: right shoulder mine, right hip pipe bomb, left shoul
 - How any of it feels or sounds: nobody has worn it. n=1 for nearly every line above.
 - The rounds seen in the top of a magazine that is not empty: the pictures show its back.
 - The Duke's real shop with a bomb in the hand (section 4 used a stand-in).
-- Why the game's own map button does nothing when we press it (section 9): the journal no longer needs it.
+- Why the game's own map button does nothing when we press it (section 9): the journal no longer needs it. How the glide to the F2's bolt feels.
 
 ## 9. b317: the journal opens, every card has its drawing (22:16)
 
@@ -99,6 +99,16 @@ second (`second_items.txt`: right shoulder mine, right hip pipe bomb, left shoul
 | errors left by the throw (`get_Transform`) | the log of that run | none from the throw: the log's only such line (22:15:43) is from loading the save, before play, and b311 and b316 have the same one; b314 had 59 `[measured]` |
 | the drawings | `cardlook.py`, by eye | knife, LEMI, mine and pipe bomb stand on the ring with their counts |
 
+| the short suite, fresh start | `reloadsuite.sh ... short` | 14 of 15 at once; `holsters` failed on the CHECK: the game itself had put a given M1911 into the free left hip and it came out, as it should; the check looked for old log words. Cured, PASS: 15 of 15 |
+| the hip's second weapon, the eight cards again | `seconds.py hip`, `eightpick.py` | 10 of 10; all eight taken; 56.6 frames a second shut, 55.8 open |
+| does a neighbour's spot take the hand (RE8-223) | `neighbour.py spots` (new) | F2, WCX, Dragoon, SYG-12: at the middle of rack, magazine and front grip and 2 cm round it, 60 of 60 get the spot meant, by the mod's own distances. The W870 and M1897 have one spot only |
+| does the hand jump at the F2's bolt (RE8-223) | `neighbour.py bolt` (new), every frame | the right hand goes 16 cm to the bolt and back in steps of 2.3 cm a frame at most (18 ms a frame): a quick glide, no jump; the left hand never moves without its controller |
+| the close | `close-game.sh` | `closed: clean`, exit code 0, twice more |
+
+- **A trap for the next hand test:** the mod measures from the middle of the drawn palm, about 5.7 cm beside the controller on the robot, and a script that reads the joints in
+  UpdateMotion reads the game's pose, not the drawn one. `neighbour.py` takes the mod's own distances (`zones_state.json`).
+- The Handcannon PZ makes no sound when its drum opens or shuts: none is known for it (from this evening's logs, RE8-226).
+- Saved as build number b311 of the library (feature RE8-270), title "b317".
 - **My first explanation was wrong:** the button does not fail because the save owns no map. The reader read the button's code: it never asks that. It asks a story switch,
   and that switch is ON in this save `[measured]`. So the screen is opened the way the game's own scripts open it (`native/src/journal.cpp`), and the button is only the
   fallback. The story's switch is obeyed: off = a short buzz, nothing opens.
