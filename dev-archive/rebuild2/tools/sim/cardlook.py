@@ -33,9 +33,15 @@ def ready(secs=20.0, cards=0):
 def shot(folder, name): gameshot.grab()[0].save(os.path.join(folder, name + ".png")); print("      picture:", name, flush=True)
 
 
+AT = [0.02, 1.52, -0.42]      # the cards in the middle of the picture (at the usual hold they hang half out of it)
+RING = [(0, 8), (6, 6), (8, 0), (6, -6), (0, -8), (-6, -6), (-8, 0), (-6, 6)]      # once round from the top, as a clock goes (RE8-270: eight cards)
+
+
 def held(folder, name, ways=()):
-    R.pup("set", "b=1"); time.sleep(0.8); shot(folder, name)
-    for i, (a, u) in enumerate(ways): T.right([T.HOLD_R[0] + a / 100, T.HOLD_R[1] + u / 100, T.HOLD_R[2]], 0.3); shot(folder, "%s-lit-%d" % (name, i))
+    T.right(AT); R.pup("set", "b=1"); time.sleep(0.8); shot(folder, name)
+    for i, (a, u) in enumerate(ways):
+        T.right([AT[0] + a / 100, AT[1] + u / 100, AT[2]], 0.3); lit = evp.fresh_state(0.3)["tablets"]; shot(folder, "%s-lit-%d" % (name, i)); print("      the hand %+d / %+d cm: %s" % (a, u, {k: lit[k] for k in lit if k in ("lit", "pick", "over", "card")}))
+    T.right(AT)
     T.right(T.HOLD_R); R.pup("set", "b=0"); time.sleep(0.6)
 
 
@@ -48,7 +54,7 @@ if __name__ == "__main__":
         if what == "cards":
             write(SQUARE, cards); s = ready(cards=sum(1 for w in evp.fresh_state()["tablets"].get("weapons", []) if w) or 2); print("stages:", s)
             T.check(all(v == 3 for v in s[:5]), "the sheet and the four plain cards stand"); T.check(sum(v == 3 for v in s[7:31]) >= 2, "%d weapon card(s) and %d number piece(s) stand" % (sum(v == 3 for v in s[7:31]), sum(v == 3 for v in s[31:])))
-            held(folder, "cards", [(6, 6), (6, -6), (-6, -6), (-6, 6)])
+            held(folder, "cards", RING)
         elif what == "glow":
             for g in ("glow0", "glow5", "glow25"): write(dict(SQUARE, mat="visceral/t_lemi_%s.mdf2" % g), ""); ready(9.0); held(folder, g)
         else:

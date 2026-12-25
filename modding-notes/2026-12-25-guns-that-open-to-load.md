@@ -94,4 +94,7 @@ palm, fanning, the thumb's lift over the hammer; the gun sounds (rebuild 2 has n
 
 ## The SA-110
 
+**Closed 2026-12-25: it is never the player's.** The game's files know it only as the squad's "SA110 Sniper Rifle (HWS only)", with no item and no
+number (reader, `engine-research/inbox/2026-12-25-reader-*sa110*`), so there is nothing to give, hold or make zones for. What stood here before:
+
 Only a name in our notes: no gun number anywhere. It needs one look with the game running: hold it, read the log's `gun:` line.

@@ -1,7 +1,7 @@
 # 2026-12-25c: the first run of b311 to b314 on the simulator
 
 `/lm`, Opus, pretend headset, save `church-lemi`, 20:17 onward. What `2026-12-25b` and `2026-12-25-guns-that-open-to-load` built, seen running.
-Builds: b311 `(20:17)`, b312 `388159aa18f8` (20:38), b313 `9d5f03d893fb` (20:56), b314 `ee4ad06dba13` (21:05).
+Builds: b311 `(20:17)`, b312 `388159aa18f8` (20:38), b313 `9d5f03d893fb` (20:56), b314 `ee4ad06dba13` (21:05), b315 `8f8717255f58` (21:29), b316 `6e02f42c920e` (21:38).
 
 ## 1. What was seen working
 
@@ -36,9 +36,13 @@ now asks once a second until both are found (b313: found 55 s after the start).
 
 ## 4. A trigger let go in the Duke's shop
 
-`bombshop.py` opens the shop's own wall (`GUIShopBg`) by script where the robot stands: with the rule as built the bomb is THROWN behind the shop's screen.
-`re8_vr.lua` knows the shop by that wall already (`last_shop_open_time`), the throw rule now asks it too. The wall has to be made in one frame and
-shown in a later one: both in one go threw inside the game.
+`bombshop.py` opens the shop's own wall (`GUIShopBg`) by script where the robot stands: with the rule as built the bomb is THROWN behind the shop's screen
+(a real fault). **The first cure did not work:** `re8_vr.lua`'s `last_shop_open_time` never sees the wall when a script opens it (it is a model, not a drawn
+screen), and the passes of that run were false: the robot stood in the New Game film (section 7), where nothing can be thrown at all.
+**The cure that works (b315): the game's own flag** `app.GUIManager.get_isEnableShopEventFlow`, together with "any screen is up"
+(`exclusiveArrayLastIndex` > 0): `visceral_re8_throw.lua` `screen_open()`, and the same flag in `ready.cpp`. `bombshop.py` passes every line
+`[verified-live 2026-12-25, n=1, simulator; the shop is a stand-in opened by script, the Duke's real shop has not been tried]`.
+The wall has to be made in one frame and shown in a later one (0.6 s): both in one go threw inside the game.
 
 ## 5. Small things worth knowing
 
@@ -49,9 +53,39 @@ shown in a later one: both in one go threw inside the game.
 - **The game vanished at 20:34:26 and it was not our build:** Steam's `logs/gameprocess_log.txt` has exit code 143, Git Bash's stop signal; a time limit
   in another window ran out in that very second (F-660). -1073741819 there = a crash; most closes of Village end with it (F-661), 0 = clean.
 
-## 6. NOT established
+## 6. A second weapon per holster, the back spots, eight cards (RE8-270, b315 `8f8717255f58`, b316 `6e02f42c920e`)
+
+Tefa's wish: *"is there a way to add knife, land mine, pipe bomb, as alternitive to the 3 main hlosters, all except left hip - drawn with the long hold of
+RG? i think health drink has to stay in it's own holster at the right back holster, left back holster for the journal"* and *"we need 8 cards in total with
+long B press - 4 for guns and 4 for bomb, mine, knife and med drink"*. RG let go or pulled away = the main weapon; RG kept 0.35 s with the hand still = the
+second (`second_items.txt`: right shoulder mine, right hip pipe bomb, left shoulder knife). With a spot's own weapon in the hand, RG there puts it away.
+
+| What | Test | Result (simulator, 2026-12-25, n=1 each) |
+| --- | --- | --- |
+| right hip: pipe bomb | `seconds.py hip` | 10 of 10 on b315: tap, hold, RG kept 2 s (no aim, no throw), put away by a tap and by a hold, a quick pull |
+| right shoulder: mine | `seconds.py shoulder` | 10 of 10 on b316; in the hand its object is `ri3051_Inventory` |
+| left shoulder: knife | `seconds.py knife` | 10 of 10 on b316, but the save's own quick slot holds the knife too, so tap and hold are the same thing there |
+| right back: med drink | `seconds.py back` | drunk, 3 then 2, the LEMI still in the hand; the game let it at full health |
+| left back: journal | `seconds.py back` | **opens nothing**: the game's button is pressed, but this save owns 0 maps (`app.MapManager.hasMapIDs`), 19 files. The reader looks for a way in without a map |
+| the eight cards | `cardlook.py`, `eightpick.py` | a ring round the hand; each lights where it stands and is taken: LEMI, M1897, mine, knife, bomb, mine, knife, med (5 then 4) |
+
+- **A slow pull was a fault of b315:** the spots are about 28 cm wide, so a hand pulled out slowly was still inside at 0.35 s and got the second weapon. b316: 10 cm
+  from where the hand closed is a pull, whatever the spot (`PULL_M`); seen at 0.23 s and 11 cm.
+- In this save two quick slots hold the mine and the knife, so both stand twice in the ring. With four guns in the slots nothing is double.
+- The cards of the mine, the bomb and the med drink have their name and count but no drawing yet.
+- **`addMap` with the maps' name numbers crashes the game** within seconds (21:35, my own test call for the journal, 133 of them); not our build.
+
+## 7. The robot started a NEW GAME (21:21), and the crash at the close
+
+- My start script pushed the stick blind in the main menu and went one line too far. Seen by Tefa: *"you started a new game"*. Closed by its own quit; every save is
+  unchanged by hash. `mainmenu.py` now asks the game which screen is up and which line is lit before every step (`app.GUIMainMenu` `<lastIndex>`: 0 New Game,
+  1 Load Game, 2 Continue) and opens Load Game by the game's own `onLoadGame()`; it is part of `robot_boot_slot.sh`. Three starts since, all right.
+- F-661 / F-500: the crash at every close came from our own closing script, which closed the pretend headset's preview instead of the game
+  (`engine-research/inbox/2026-12-25-reader-re8-271-*`). `close-game.ps1` asks the game's own window now and says how the game ended.
+
+## 8. NOT established
 
 - How any of it feels or sounds: nobody has worn it. n=1 for nearly every line above.
 - The rounds seen in the top of a magazine that is not empty: the pictures show its back.
-- The SA-110: still only a name (the reader looks for it in the game's files).
+- The Duke's real shop with a bomb in the hand (section 4 used a stand-in). Which page the journal spot opens (section 6).
 - `reloadsuite.sh short` has not been run on these builds.
