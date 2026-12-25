@@ -8,7 +8,7 @@
     python playround.py spheres           RE8-219 / RE8-238: a sphere on the body and one in the world: made, found, and the left hand stops there
     python playround.py menus [folder]    DC-005: a menu open, RG at the right hip: no weapon change
     python playround.py bomb <item>       DC-006: a throwable in hand, RG at the knife's spot: the knife comes at once
-    python playround.py bombhip <item>    RE8-260 / RE8-261: a throwable put away and drawn at the left hip by RG never goes off; the gun after a throw
+    python playround.py bombhip <item>    RE8-260 / 261 / 262: a throwable put away and drawn at the left hip by RG; RG never throws, RT held and let go does
     python playround.py menubutton [n]    RE8-256: the menu button n times (12), each opens the pause menu
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi) and evp.py run; the app closed.
 Every settings file it changes is put back byte for byte (it says so).
@@ -232,7 +232,7 @@ def stays(want, secs):
 
 def bombhip():
     """RE8-260: a throwable (its item number as the second word) put away and drawn by RG at the left hip never goes off; thrown from the
-    front it does, and a gun drawn right after has its parts (RE8-261)"""
+    front by RG it does not either, by RT held and let go it does (RE8-262), and a gun drawn right after has its parts (RE8-261)"""
     item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
     for hold in (0.15, 0.8):
         right(lh); R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold); ok, w = stays("", 2.0)
@@ -241,7 +241,9 @@ def bombhip():
         check(not name(), "RG %.2f s at the left hip: put away (in hand '%s')" % (hold, name()))
         R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold + 0.5); ok, w = stays(it, 3.0); check(ok, "RG %.2f s again: drawn and it stays: %s" % (hold, w))
         right(HOLD_R); ok, w = stays(it, 1.0); check(ok, "... and with the hand back in front: %s" % w)
-    n0 = log_len(); R.pup("tap", "rg", "0.40"); time.sleep(0.4); ok, w = stays(it, 3.0); check(not ok, "RG in front, let go: thrown, as the game has it (%s)" % w)
+    R.pup("tap", "rg", "0.40"); time.sleep(0.4); ok, w = stays(it, 3.0); check(ok, "RG in front, let go: NOT thrown (RE8-262): %s" % w)
+    n0 = log_len(); R.pup("tap", "rt", "1.20"); ok, w = stays(it, 1.0); check(ok, "RT held in front: it stays in the hand while the trigger is down: %s" % w)
+    time.sleep(0.2); ok, w = stays(it, 3.0); check(not ok, "RT let go: thrown (%s)" % w)
     gun(97158149, 0.6); s = evp.fresh_state(0.2); check(s.get("gun") == 3046 and s.get("mag") == 0, "the LEMI at once after it: '%s', magazine state %s" % (s.get("gunname"), s.get("mag")))
     rest = log_since(n0, "resting"); check(not rest, "no look-up rests after the throw %s" % rest[:2])
 

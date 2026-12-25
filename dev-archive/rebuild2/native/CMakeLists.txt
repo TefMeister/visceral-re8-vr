@@ -69,7 +69,7 @@ target_link_libraries(visceral_re8 PRIVATE psapi)   # the game bridge's "modules
 set_target_properties(visceral_re8 PROPERTIES OUTPUT_NAME "visceral_re8" PREFIX "")
 target_compile_definitions(visceral_re8 PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)
-    target_compile_options(visceral_re8 PRIVATE /W4 /utf-8 /wd4267 /wd4189)   # two warnings inside praydog's API.hpp
+    target_compile_options(visceral_re8 PRIVATE /W4 /utf-8 /wd4267 /wd4189 /MP8)   # eight files at a time; two warnings inside praydog's API.hpp
     target_link_options(visceral_re8 PRIVATE "/Brepro")                        # same source, same hash
 endif()
 

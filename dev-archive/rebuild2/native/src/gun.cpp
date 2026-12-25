@@ -75,16 +75,15 @@ MO* find_gun_object(MO* player_go) {
     }
     MO* weapon = dyn_ptr(dyn_ptr(updater, "get_playerGun"), "get_equipWeaponObject");
     if (weapon == nullptr) return nullptr;
-    MO* core = type_name(weapon) == "app.WeaponGunCore" ? weapon : nullptr;
-    if (core == nullptr) core = component(dyn_ptr(weapon, "get_GameObject"), "app.WeaponGunCore");
-    g_core = core;
-    MO* go = core != nullptr ? field_obj(core, "<owner>k__BackingField") : nullptr;
-    if (go == nullptr) go = field_obj(weapon, "<owner>k__BackingField");
+    // 2026-12-25 (F-607): the owner field first. Every weapon core has it (guns, knives, bombs); get_GameObject is asked only
+    // without one: a bomb has no such method, and the call was logged as "not found" once a run
+    MO* go = field_obj(weapon, "<owner>k__BackingField");
     if (go == nullptr) go = dyn_ptr(weapon, "get_GameObject");
     // 2026-12-25 (RE8-261): a thrown bomb stays "the weapon in hand" for about 10 frames after its object is gone. Asking it for
     // its place and name threw, and two throws rest those calls for EVERYONE for 5 s: a gun drawn right after had no parts
     bool valid = true;
     if (go != nullptr && dyn_value(go, "get_Valid", &valid, sizeof valid) && !valid) { g_core = nullptr; return nullptr; }
+    g_core = type_name(weapon) == "app.WeaponGunCore" ? weapon : component(go, "app.WeaponGunCore");
     return go;
 }
 

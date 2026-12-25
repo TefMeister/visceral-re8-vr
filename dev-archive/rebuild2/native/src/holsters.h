@@ -20,6 +20,8 @@
 // M1897 and the knife away and out again, 7 presses in a row]. Any weapon of a slot comes out, the knife too.
 // A BOMB BY GRIP (2026-12-25, RE8-260): RG is also the game's AIM (re8_vr.lua: LT), and in Village a throwable is wound up by
 // aim and thrown when aim is let go: a pipe bomb drawn or put away by RG went off at Ethan's feet [measured, simulator, 4 of 4].
+// 2026-12-25 (RE8-262, Tefa: "RG takes it out, RT held and released mid throw throws it"): with a throwable in hand RG is never aim
+// nor throw any more (re8_vr.lua, lua/visceral_re8_throw.lua); what follows still holds for the press that draws one or puts it away.
 // So RG is not handed over as aim (aim_back() -> the bridge's S_BLOCK_AIM) while the open hand is in a spot, and through a press
 // made there when a throwable is drawn or in hand, until RG is let go. A throwable's own spot takes it back like a gun's.
 // The quick-slot cross as the four holster points is quickcross.cpp.

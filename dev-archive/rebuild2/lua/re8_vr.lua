@@ -366,8 +366,16 @@ local function update_pad_device(device)
     local left_joystick = vrmod:get_left_joystick()
 
     local is_minimap_active = vrmod:is_action_active(action_minimap, right_joystick) or vrmod:is_action_active(action_minimap, left_joystick)
+    -- VISCERAL 2026-12-25 (RE8-262, lua/visceral_re8_throw.lua): a bomb or a mine in the hand: the right trigger held is the
+    -- game's aim (the arm wound up), let go it is the throw; the right grip is neither, and the game never sees the trigger
+    local visceral_throw = rawget(_G, "__visceral_throw")
+    local visceral_bomb = visceral_throw ~= nil and visceral_throw.address_of(re8vr.weapon) or nil
+    local visceral_wound = visceral_throw ~= nil and visceral_throw.step(visceral_bomb, vrmod:is_action_active(action_trigger, right_joystick),
+        is_inventory_open or is_map_open or re8vr.is_in_cutscene or not re8vr.can_use_hands, os.clock())
+    if is_inventory_open then visceral_bomb = nil end   -- in the case the buttons are the case's
+
     -- VISCERAL 2026-12-22 (RE8-223, native/src/rack.h): no shot while the plugin says a pump is due
-    if vrmod:is_action_active(action_trigger, right_joystick) and (is_inventory_open or rawget(_G, "__visceral_block_fire") ~= true) then
+    if visceral_bomb == nil and vrmod:is_action_active(action_trigger, right_joystick) and (is_inventory_open or rawget(_G, "__visceral_block_fire") ~= true) then
         device:call("set_AnalogR", 1.0)
         cur_button = cur_button | via.hid.GamePadButton.RTrigBottom
 
@@ -378,7 +386,7 @@ local function update_pad_device(device)
 
     -- gripping right joystick causes "left trigger" to be pressed (aiming)
     -- VISCERAL 2026-12-22 (RE8-223, native/src/boltright.h): not while the plugin says the right grip works the bolt
-    if vrmod:is_action_active(action_grip, right_joystick) and rawget(_G, "__visceral_block_aim") ~= true then
+    if visceral_wound or (visceral_bomb == nil and vrmod:is_action_active(action_grip, right_joystick) and rawget(_G, "__visceral_block_aim") ~= true) then
         cur_button = cur_button | via.hid.GamePadButton.LTrigBottom
         device:call("set_AnalogL", 1.0)
     end
@@ -715,11 +723,9 @@ elseif is_re8 then
     sdk.hook(sdk.find_type_definition("app.WeaponGunCore"):get_method("shoot"), on_pre_shoot, on_post_shoot)
 end
 
-local throwable_was_right_grip_down = false
 local throw_ray = ValueType.new(sdk.find_type_definition("via.Ray"))
 local inside_throw = false
 local threw_bomb = false
-local last_throwable_update = os.clock()
 
 local function on_pre_throwable_late_update(args)
     if not vrmod:is_hmd_active() or not vrmod:is_using_controllers() then return end
@@ -727,25 +733,11 @@ local function on_pre_throwable_late_update(args)
     local weapon = sdk.to_managed_object(args[2])
     if weapon ~= re8vr.weapon then return end
 
-    if os.clock() - last_throwable_update > 1.0 then
-        throwable_was_right_grip_down = false
-    end
+    -- VISCERAL 2026-12-25 (RE8-262, Tefa: "RG takes it out, RT held and released mid throw throws it"): the right trigger's
+    -- letting go is the throw (lua/visceral_re8_throw.lua says when), the right grip never is
+    local visceral_throw = rawget(_G, "__visceral_throw")
 
-    last_throwable_update = os.clock()
-
-    -- VISCERAL 2026-12-25 (RE8-260, native/src/holsters.h): a squeeze that began in a holster (the bomb drawn or put away) is no
-    -- throw: letting go of it dropped the bomb, live, at the player's feet. The next squeeze throws as ever
-    if rawget(_G, "__visceral_block_aim") == true then
-        throwable_was_right_grip_down = false
-        return
-    end
-
-    local action_grip = vrmod:get_action_grip()
-    local right_joystick = vrmod:get_right_joystick()
-    --local left_joystick = vrmod:get_left_joystick()
-    local is_grip_down = vrmod:is_action_active(action_grip, right_joystick)
-
-    if not is_grip_down and throwable_was_right_grip_down then
+    if visceral_throw ~= nil and visceral_throw.take(visceral_throw.address_of(weapon), os.clock()) then
         local vel_norm = Vector3f.new(0.0, 1.0, 0.0):normalized()
         local from = re8vr.last_right_hand_position
 
@@ -774,8 +766,6 @@ local function on_pre_throwable_late_update(args)
 
         threw_bomb = false
     end
-
-    throwable_was_right_grip_down = is_grip_down
 end
 
 local function on_post_throwable_late_update(retval)
