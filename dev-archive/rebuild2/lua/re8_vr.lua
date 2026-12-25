@@ -371,7 +371,8 @@ local function update_pad_device(device)
     local visceral_throw = rawget(_G, "__visceral_throw")
     local visceral_bomb = visceral_throw ~= nil and visceral_throw.address_of(re8vr.weapon) or nil
     local visceral_wound = visceral_throw ~= nil and visceral_throw.step(visceral_bomb, vrmod:is_action_active(action_trigger, right_joystick),
-        is_inventory_open or is_map_open or re8vr.is_in_cutscene or not re8vr.can_use_hands, os.clock())
+        is_inventory_open or is_map_open or re8vr.is_in_cutscene or not re8vr.can_use_hands
+        or os.clock() - last_shop_open_time < 0.3, os.clock())   -- (the Duke's shop: a trigger let go behind it throws nothing)
     if is_inventory_open then visceral_bomb = nil end   -- in the case the buttons are the case's
 
     -- VISCERAL 2026-12-22 (RE8-223, native/src/rack.h): no shot while the plugin says a pump is due

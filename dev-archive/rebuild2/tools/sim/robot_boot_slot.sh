@@ -5,7 +5,6 @@
 # must not be running already (it starts a second copy otherwise: seen 2026-12-05).
 S="$(cd "$(dirname "$0")" && pwd)"; G="/c/Steam/steamapps/common/Resident Evil Village BIOHAZARD VILLAGE"; SLOT="${1:-1}"
 nap() { python -c "import time; time.sleep($1)"; }
-flick() { python "$S/puppet.py" set lstick=0,$1 >/dev/null; nap 0.03; python "$S/puppet.py" set lstick=0,0 >/dev/null; nap 2; }
 if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is already running"; exit 2; fi
 # 2026-12-11: one stick step too many in the main menu (New Game sits two above Continue, Load Game one) started a New
 # Game, whose autosave wrote over the Auto Save slot. So the whole save folder is copied away before every start.
@@ -15,6 +14,7 @@ if [ -n "$SAVES" ]; then KEEP="/d/claude video game stuff/save-backups/village-r
 # Load Game slot 1 and loads slot 1, so the run starts where the name says whatever Tefa did with the slots since.
 # The save folder's hashes are kept beside it (savelib.py same <file> afterwards says what the run changed).
 case "$SLOT" in [a-z]*) if [ "$SLOT" != "you" ]; then python "$S/savelib.py" put "$SLOT" 1 || exit 5; SLOT=1; fi;; esac
+python "$S/probe.py" in >/dev/null 2>&1   # mainmenu.py asks the game through it (out again at the session's end: probe.py out)
 python "$S/savelib.py" hashes --json > "$S/__pycache__/saves_before.json" 2>/dev/null
 python "$HOME/github-backups/_lanes-next-wt/plugins/lanes/tools/vrbench/vrbench.py" start "$(cygpath -w "$G/re8.exe")" | tail -1
 # 2026-12-16: VR Bench's start was refused (another session's game lock) and the game started anyway: the robot's hands
@@ -39,12 +39,10 @@ if [ "$SLOT" = "you" ]; then
   echo "No gun in hand after 10 minutes"; exit 3
 fi
 nap 28
-python "$S/puppet.py" tap a >/dev/null; nap 5            # title -> main menu (Continue is lit)
-flick 1                                                  # up: Load Game
-python "$S/puppet.py" tap a >/dev/null; nap 4            # the list, Auto Save lit
-i=0; while [ $i -lt "$SLOT" ]; do flick -1; i=$((i+1)); done
-python "$S/puppet.py" tap a >/dev/null; nap 3            # "Load selected saved data?" Yes is lit
-python "$S/puppet.py" tap a >/dev/null; nap 38           # load
+# 2026-12-25: every step in the menus looks first (mainmenu.py asks the game which line is lit): the blind stick steps that stood
+# here began a NEW GAME twice (2026-12-22, 2026-12-25).
+python -B "$S/mainmenu.py" "$SLOT" || { echo "NOT in play: the menus stopped, see the line above"; exit 3; }
+nap 32
 python "$S/puppet.py" tap a >/dev/null; nap 8            # chapter card
 grep -a "visceral-re8\] gun:" "$G/re2_framework_log.txt" | tail -1 | cut -c58-200
 grep -aq "visceral-re8\] gun:" "$G/re2_framework_log.txt" && echo "in play, a gun in hand" || echo "NOT in play with a gun (look at the simulator's window)"
