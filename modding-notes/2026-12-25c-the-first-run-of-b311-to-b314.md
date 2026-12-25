@@ -66,7 +66,7 @@ second (`second_items.txt`: right shoulder mine, right hip pipe bomb, left shoul
 | right shoulder: mine | `seconds.py shoulder` | 10 of 10 on b316; in the hand its object is `ri3051_Inventory` |
 | left shoulder: knife | `seconds.py knife` | 10 of 10 on b316, but the save's own quick slot holds the knife too, so tap and hold are the same thing there |
 | right back: med drink | `seconds.py back` | drunk, 3 then 2, the LEMI still in the hand; the game let it at full health |
-| left back: journal | `seconds.py back` | **opens nothing**: the game's button is pressed, but this save owns 0 maps (`app.MapManager.hasMapIDs`), 19 files. The reader looks for a way in without a map |
+| left back: journal | `seconds.py back` | **opens nothing** on b316: the game's button is pressed; why: section 9 (b317) |
 | the eight cards | `cardlook.py`, `eightpick.py` | a ring round the hand; each lights where it stands and is taken: LEMI, M1897, mine, knife, bomb, mine, knife, med (5 then 4) |
 
 - **A slow pull was a fault of b315:** the spots are about 28 cm wide, so a hand pulled out slowly was still inside at 0.35 s and got the second weapon. b316: 10 cm

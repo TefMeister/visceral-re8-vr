@@ -25,6 +25,7 @@ add_library(visceral_re8 SHARED
     src/things.cpp
     src/backspots.cpp
     src/heal.cpp
+    src/journal.cpp
     src/padpress.cpp
     src/cardnums.cpp
     src/armstretch.cpp
@@ -138,6 +139,12 @@ endif()
 add_executable(holstertest EXCLUDE_FROM_ALL tests/holstertest.cpp)
 if(MSVC)
     target_compile_options(holstertest PRIVATE /utf-8 /W4)
+endif()
+
+# when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game
+add_executable(journaltest EXCLUDE_FROM_ALL tests/journaltest.cpp)
+if(MSVC)
+    target_compile_options(journaltest PRIVATE /utf-8 /W4)
 endif()
 
 # the SHIPPED rule of picking a weapon tablet (src/tabletmath.h), no game (2026-12-25, RE8-246)

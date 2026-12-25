@@ -64,6 +64,10 @@ def health(set_to=None):
     return probe.run('local p = sdk.get_managed_singleton("app.PropsManager"):get_field("<Player>k__BackingField"); local c = p:call("getComponent(System.Type)", sdk.typeof("app.PlayerStatus")) or p:call("getComponent(System.Type)", sdk.typeof("app.PlayerHealth")); if c == nil then return "H none" end return "H " .. c:get_type_definition():get_full_name()').split("H ")[-1].strip()
 
 
+PAUSED = 'return "P " .. string.format("%d", sdk.find_type_definition("app.PauseProxy"):get_field("PauseRequestBits"):get_data(nil))'
+def screen(): return probe.run('return "UP " .. tostring(sdk.get_managed_singleton("app.GUIManager"):call("isShowingGUIGroup", 0x2fcffe1c))').split("UP ")[-1].strip()
+
+
 def back(folder):
     v = [float(x) for x in open(os.path.join(evp.DATA, "backspots.txt")).read().split()[:8]] if os.path.exists(os.path.join(evp.DATA, "backspots.txt")) else [22, -62, -30, 15, -22, -62, -30, 15]
     at = [[v[4 * i] / 100, 1.7 + v[4 * i + 1] / 100, -v[4 * i + 2] / 100] for i in range(2)]
@@ -71,13 +75,13 @@ def back(folder):
     if folder: os.makedirs(folder, exist_ok=True)
     T.gun(97158149, 1.5); a = count(MED); n0 = T.log_len(); T.right(at[0], 0.8); print("      the hand is in:", evp.fresh_state()["holsters"]); R.pup("set", "rg=1"); time.sleep(0.2); R.pup("set", "rg=0"); T.right(T.HOLD_R); time.sleep(6.0)
     print("      right back: meds %s then %s, in hand '%s' | %s" % (a, count(MED), T.name(), words(n0)))
-    for hand, key in (("right", "rg"), ("left", "lg")):
-        n0 = T.log_len(); R.pup("glide", hand, "%.3f,%.3f,%.3f" % tuple(at[1]), "0.8"); time.sleep(1.3); R.pup("set", key + "=1"); time.sleep(0.2); R.pup("set", key + "=0"); time.sleep(1.6)
-        if folder: gameshot.grab()[0].save(os.path.join(folder, "left-back-by-the-%s.png" % hand))
-        up = probe.run('return "UP " .. tostring(sdk.get_managed_singleton("app.GUIManager"):get_field("exclusiveArrayLastIndex"))').split("UP ")[-1].strip()
-        T.check(up not in ("0", ""), "the left back spot by the %s hand: a screen is up (%s) | %s" % (hand, up, words(n0)))
-        R.pup("hold", "village"); R.pup("tap", "b", "0.12"); time.sleep(1.5)
-        up = probe.run('return "UP " .. tostring(sdk.get_managed_singleton("app.GUIManager"):get_field("exclusiveArrayLastIndex"))').split("UP ")[-1].strip(); T.check(up == "0", "B: the screen is gone (%s), in hand '%s'" % (up, T.name()))
+    for hand, key in (("right", "rg"), ("left", "lg")):      # the screen: a map first, then its Files page by itself (journal.cpp); X (the left controller's) shuts it
+        n0 = T.log_len(); R.pup("glide", hand, "%.3f,%.3f,%.3f" % tuple(at[1]), "0.8"); time.sleep(1.3); R.pup("set", key + "=1"); time.sleep(0.2); R.pup("set", key + "=0")
+        for i in range(8 if folder else 1): time.sleep(0.4); folder and gameshot.grab()[0].save(os.path.join(folder, "by-the-%s-%d.png" % (hand, i)))
+        time.sleep(2.0); up = screen(); say = " / ".join(l[:170] for l in T.log_since(n0, "journal:", "backspots:"))
+        T.check(up == "true", "the left back spot by the %s hand: the journal is up (%s) | %s" % (hand, up, say)); T.check("Files page is up" in say, "... on its Files page")
+        R.pup("hold", "village"); R.pup("tap", "x", "0.12"); time.sleep(2.0); up = screen(); paused = probe.run(PAUSED).split("P ")[-1].strip()
+        T.check(up == "false" and paused == "0", "X: it is gone (%s), the game runs on (pause bits %s), in hand '%s'" % (up, paused, T.name()))
 
 
 if __name__ == "__main__":

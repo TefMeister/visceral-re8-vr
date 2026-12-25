@@ -24,6 +24,7 @@ enum class Kind : int {
     GunSound,         // gunsounds.cpp: a handling sound of the gun in hand started or cut (RE8-226)
     GunPick,          // gunpick.cpp: a gun given to the case if missing, the weapon change asked for it (RE8-174)
     Button,           // heal.cpp, backspots.cpp: one of the game's own buttons pressed for the player (padpress.h, RE8-270)
+    Screen,           // journal.cpp: the map / journal opened and turned to its files the way the game's own scripts do it (RE8-270)
     Count,
 };
 

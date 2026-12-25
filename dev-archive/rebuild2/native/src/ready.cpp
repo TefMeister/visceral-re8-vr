@@ -2,6 +2,7 @@
 #include "ready.h"
 
 #include "bridge.h"
+#include "journal.h"
 #include "switches.h"
 
 namespace vr8::ready {
@@ -32,7 +33,7 @@ void refresh() {
         auto* gui = API::get()->get_managed_singleton("app.GUIManager");
         const void* n = field_data(gui, "exclusiveArrayLastIndex");
         const void* shop = field_data(gui, "<isEnableShopEventFlow>k__BackingField");   // the Duke's shop, from its enter to its leave
-        s.screen_open = (n != nullptr && *(const int32_t*)n > 0) || (shop != nullptr && *(const bool*)shop);
+        s.screen_open = (n != nullptr && *(const int32_t*)n > 0) || (shop != nullptr && *(const bool*)shop) || journal::screen_up();   // (the map / journal is not in the count)
     }
     if (s.screen_open != g_now.screen_open) {
         static int told = 0;

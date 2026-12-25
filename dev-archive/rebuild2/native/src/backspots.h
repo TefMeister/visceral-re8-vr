@@ -2,7 +2,7 @@
 //
 // Tefa, 2026-12-25: "health drink has to stay in it's own holster at the right back holster, left back holster for the journal".
 //     right_back   the RIGHT hand, RG pressed there: the med drink is drunk (heal.h)
-//     left_back    EITHER hand, its own grip pressed there: the game's map / journal screen (padpress.h). Which hand it should be is open.
+//     left_back    EITHER hand, its own grip pressed there: the journal, on its Files page (journal.h). Which hand it should be is open.
 // Places from the head by the rule of every body spot (holsters::body_spot), numbers in backspots.txt: right / up / forward / size in cm, the
 // right back first, in holsters.txt's style but a file of its own. The first numbers: the height and depth of the old build's drink spot
 // (b013, Tefa 2026-10-31: worn, works: 12 right, 62 down, 30 behind) and the 22 cm to the side Silent Hill 2 came to once there were TWO spots

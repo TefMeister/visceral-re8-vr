@@ -449,7 +449,9 @@ Full write-up: `modding-notes/2026-11-27a-what-starts-the-running-stop-read-off-
   database's literal table); static fields hang off one block (pointer at 0x14c4ffd88); a managed object's fields
   sit 0x10 after the offsets `tdb-read.py` prints; a table of 11,042 method slots (file offset 0x8684ce0: slot
   address, method number) names every delegate a function builds `[inferred-static 2026-11-27]`.
-- DEAD END: code addresses from the type database on disk. Every method's function field is empty in the file
+- ~~DEAD END: code addresses from the type database on disk~~ `[disproved 2026-12-25]`: the exe carries a row per type with a table of its methods, in the database's order;
+  `tools/method-address.py` (`name <regex>` or `at <address>`, 3 s) finds 709,552 of 880,234 `[measured]`; "not found" proves nothing. The old entry:
+  code addresses from the type database on disk. Every method's function field is empty in the file
   (880,234 of 880,234); only virtual methods can be found (the type's virtual table). Lambdas cannot be named
   statically; hook them by name in the running game instead `[measured 2026-11-27]`.
 
@@ -532,8 +534,13 @@ Chris's med 941205456 (ri1022). In the hand a mine's object is `ri3051_Inventory
 
 **Drinking:** the game's own quick-heal button (pad `RTrigTop`) pressed for the player: one drink less, the gun stays in the hand
 `[verified-live 2026-12-25, simulator, n=3]`. Asked before it: `get_isMaxHealth`, `get_isQuickUseItemCommandAcceptable`. Not `requestUseItem`: a refused request
-wipes a weapon change that is waiting `[inferred-static]`. **Map / journal:** pad `CLeft`; it opens nothing in a save that owns no map (`app.MapManager.hasMapIDs`
-empty) `[measured 2026-12-25, church save, 0.1 s and 1.2 s]`. `addMap` with the units' name numbers crashed the game within seconds `[n=1]`.
+wipes a weapon change that is waiting `[inferred-static]`. **Map / journal:** pad `CLeft`; in the church save it opens
+nothing `[measured 2026-12-25, 0.1 s and 1.2 s]`. NOT because that save owns no map (that was my wrong guess): the button never asks for one. It asks the story's own switch
+`IsPermitSubMenu` (2089514165, `app.ContentVariablesManager.getBoolValue`), pauses, flows and the shop `[inferred-static]`. The game's scripts open the same screen without
+that switch: `GUIManager.createGUI(SubMenu 0x2fcffe1c, false)`, `GlobalService.requestPause(InGamePartialNoMenu, true)`, the driver's `order.show(false)`; it opens on the map, the
+Files page is index 0 (`journal.cpp`). Is it up: `isShowingGUIGroup(0x2fcffe1c)`; `exclusiveArrayLastIndex` may stay 0 with it. `MapManager.addMap` wants a `Unit.MapID` (village
+3506038854, castle 1366904657 and 890293461, factory 2807262678 and 1603767588), never the resource name's hash `[measured in the data files]`; after 133 wrong ones the game
+crashed within seconds on a background thread `[n=1; that they caused it is a hypothesis]`.
 
 **Screens:** any screen up = `app.GUIManager.exclusiveArrayLastIndex` > 0; the Duke's shop = `get_isEnableShopEventFlow`; the shop's wall `GUIShopBg` is a model, so a
 hook on drawn screens never sees it `[verified-live 2026-12-25, n=1]`.
