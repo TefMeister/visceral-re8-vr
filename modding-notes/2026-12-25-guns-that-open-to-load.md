@@ -1,7 +1,7 @@
 # 2026-12-25: the Handcannon, the GM 79 and the Wolfsbane loaded by hand in rebuild 2 (RE8-224), and the bomb rule (RE8-262)
 
 `/pd`, Opus, no game started, nothing installed (the game folder still has b310). Everything here is `[compile-verified 2026-12-25]`; the rules
-themselves are `[verified-numerically]` (`native/tests/breechtest.cpp`, 45 checks). Nobody has seen any of it in the game.
+themselves are `[verified-numerically]` (`native/tests/breechtest.cpp`, 66 checks). Nobody has seen any of it in the game.
 
 ## Where it lives
 
@@ -21,11 +21,37 @@ Switch in off.txt: `breech` (it also needs `reload`, `leftgrip` and `partmove` o
 - **Handcannon PZ:** LG on the drum, LT held, the hand 5 cm out to the left: open. Muzzle up 30 degrees: the spent cases fall. LG at the
   pouch: as many rounds as empty chambers. Back to the drum with LG held: the hand docks; each LT puts one in. LT with none left shuts it, or a
   flick of the gun hand right or up with the left hand off it.
-- **GM 79:** right B: the latch. A flick down, or LG + LT on the barrel's top or its front grip and the hand down: open. LG at the chamber end
-  + LT, 10 cm back: the case is out (a live grenade the same way: back to the carried ones). LG at the pouch, the grenade to the chamber end: in.
-  The hand or a flick up shuts it; the latch shuts itself.
+- **GM 79:** right B: the latch. LG on the barrel's top or its front grip + LT and 2 cm down: all the way open; 2 cm up: shut, the latch with it
+  (a flick of the gun hand down or up does the same). A grenade from the pouch brought to the chamber end: the animation has it from there, LG
+  or not. A spent case still in the barrel comes out first and stays in the hand until LG is let go. LG there with an empty hand: the case comes
+  out into the hand. LG + LT: a live one comes out (LT too, because the hand is at that spot after every load).
 - **Wolfsbane:** right B: the cover, one case out. LG anywhere: the left hand has the gun. RG at the pouch, RG held to the cover: docked. RT one
-  in, LT turns the drum (a case out) before the next. After the last one the cover shuts and the gun is handed back.
+  in, and the left hand turns the drum by itself (a case out); an RT that comes too early goes in right after. After the last one the cover
+  shuts and the gun is handed back.
+
+## Tefa's rules of the evening (2026-12-25), and what they changed
+
+*"LG grabs it and LT plus even a little bit of motion controller movement in the direction - down when opening, up when closing, closes it fully,
+and also closes the guard"*; *"does having a live grenade in hand and bringing it to the barrel automatically swap out the spent one, put the live
+one in the barrel and leave the spent one in hand until let go of LG? b178 had it, where hand docks on the reload zone ... we are not doing that
+anymore, now, once bringing the ammo to the activation zone - the animation takes over and shows the reloads regardless of LG being held or not
+after the reload animation has started for shotgun and gm79, wolfsbane needs bullets inserted one at a time but left hand moves the barrel
+automatically"*.
+
+| Asked | The first build (18:2x) | Now |
+| --- | --- | --- |
+| two grips at the front, top and bottom | yes | the same |
+| a little movement is enough | no: the hand's whole 12.6 cm | 2 cm (`nudge_cm`), one move per LT press |
+| the latch shuts with the barrel | yes | the same |
+| the spent grenade shows, must come out | yes, by LG + LT and a 10 cm pull | by the swap, or LG with an empty hand |
+| the swap with a live one in the hand | no: the pouch gave nothing while a case was in | yes |
+| the reload runs on without LG | shotgun yes, GM 79 no | both |
+| the Wolfsbane's drum turns by itself | no: LT | yes |
+
+**The swap needs two grenades drawn at once, the gun has one joint set** (`Ammo01` to `Ammo04`): the live one is drawn with it, the spent one with
+b178's own model (`models/gm79/`, from `dev-archive/native/tools/blender/build_gm79_spent_shell.py`; gold or blue band by the grenade fired). They
+are loose files: `tools/settings.txt` now switches REFramework's `LooseFileLoader_Enabled` on (it was off in rebuild 2, on in b178). If the model does
+not load, the live one is still drawn right and the spent one is missing during a swap; the state file's `our_case` says which.
 
 ## The zones (all rows the EVP app already shapes)
 
@@ -42,6 +68,9 @@ end (7 cm) / the Wolfsbane's cover (10 cm). The `default` rows of zones.json do 
 4. The Handcannon's swing-out (85 degrees, hinge 3 cm under the drum) was never drawn anywhere: a first guess, `drum_deg` / `drum_down_cm`.
 5. Whether a round joint written in the world lands right when its drum was written in the same frame.
 
+6. Our spent shell: does it load (`poolshow: panel 9 is ready`), does it sit where the game's case sat, is it lit like the gun?
+7. The swap's look: `beside_y_cm` (the case above the live one in the palm) is a guess from b178's 3.5 cm.
+
 ## Found by reading my own first draft, cured before it ever ran
 
 - A round in the fingers was placed by the hand as it stood when read, not as it is drawn: up to 10 cm off with the hand docked.
@@ -51,7 +80,7 @@ end (7 cm) / the Wolfsbane's cover (10 cm). The `default` rows of zones.json do 
 
 ## Not ported yet (the old build had them)
 
-A live grenade in the hand while the case is still in the barrel; the two kinds of grenade and the coloured rounds; the Wolfsbane's hammer by the
+The choice between the two kinds of grenade and the bands on the live ones; the Wolfsbane's hammer by the
 palm, fanning, the thumb's lift over the hammer, the spare rounds lying in the palm; the gun sounds (rebuild 2 has no player for them yet).
 
 ## The SA-110
