@@ -6,6 +6,7 @@
 #include "bridge.h"
 #include "gate.h"
 #include "gun.h"
+#include "gunsounds.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
 #include "paths.h"
@@ -174,6 +175,7 @@ void frame() {
             if (g_pending > 0) --g_pending;
             if (n > 0) ++g_in;
             bridge::pulse(0, 0.6f); bridge::pulse(1, 0.35f);   // RE8-221
+            if (n > 0) gunsounds::say(gunsounds::Moment::ROUND_IN);   // RE8-226
             LOGI("%s shells: the shell is in: %s (loaded %d, carried %d)", TAG, n > 0 ? "one round added" : "NO round went in", ammo::loaded(), ammo::carried());
         });
     }

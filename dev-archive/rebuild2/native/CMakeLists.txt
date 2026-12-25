@@ -35,7 +35,11 @@ add_library(visceral_re8 SHARED
     src/breechset.cpp
     src/gateload.cpp
     src/gunrounds.cpp
+    src/magrounds.cpp
     src/eject.cpp
+    src/gunsounds.cpp
+    src/gunfoley.cpp
+    src/dryclick.cpp
     src/floormag.cpp
     src/wall.cpp
     src/puppet.cpp
@@ -105,6 +109,18 @@ target_include_directories(breechtest PRIVATE include src)
 target_compile_definitions(breechtest PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)
     target_compile_options(breechtest PRIVATE /utf-8 /wd4267 /wd4189)
+endif()
+
+# the magazine's look (RE8-225): the shipped src/magroundsmath.h against the game's own rule, no game
+add_executable(magroundstest EXCLUDE_FROM_ALL tests/magroundstest.cpp)
+if(MSVC)
+    target_compile_options(magroundstest PRIVATE /utf-8 /W4)
+endif()
+
+# the handling sounds (RE8-226): the shipped src/gunsoundsmath.h, no game
+add_executable(gunsoundstest EXCLUDE_FROM_ALL tests/gunsoundstest.cpp)
+if(MSVC)
+    target_compile_options(gunsoundstest PRIVATE /utf-8 /W4)
 endif()
 
 # the SHIPPED rule of picking a weapon tablet (src/tabletmath.h), no game (2026-12-25, RE8-246)

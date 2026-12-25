@@ -10,6 +10,7 @@
 #include "gateload.h"
 #include "gun.h"
 #include "gunrounds.h"
+#include "gunsounds.h"
 #include "jointwriter.h"
 #include "pool.h"
 #include "poolshow.h"
@@ -165,11 +166,13 @@ void load_one() {
     g_asked = true;
     gate::ask(gate::Kind::Reload, []() {
         g_asked = g_seating = false;
+        const int empty = emptied();   // before: with the round in, one chamber fewer counts as free already (2026-12-25: the fifth never went in)
         const int n = ammo::load_from_carried(1);
         ammo::tell_display();
-        if (n > 0) { set_emptied(emptied() - 1); if (g_rounds > 0) --g_rounds; }
+        if (n > 0) { set_emptied(empty - 1); if (g_rounds > 0) --g_rounds; }
         bridge::pulse(0, 0.6f);
         bridge::pulse(1, 0.35f);
+        if (n > 0) gunsounds::say(gunsounds::Moment::ROUND_IN);   // RE8-226
         say("%s (loaded %d of %d, carried %d, %d left in the hand)", n > 0 ? "a round is in" : "NO round went in", ammo::loaded(), ammo::capacity(), ammo::carried(), g_rounds);
     });
 }
@@ -230,9 +233,9 @@ void drum_frame(bool lg, bool lt, float now) {
     switch (g_drum.step(in)) {
     case DrumSays::TAKEN: say("LT on the drum: drag it %.0f cm out to the left", DRUM_DRAG_M * 100.0f); break;
     case DrumSays::SLIPPED: say("LT let go before the drum was out: it stays shut"); break;
-    case DrumSays::OPENED: bridge::pulse(0, 0.8f); bridge::pulse(1, 0.5f); say("the drum is OPEN (loaded %d, %d spent case(s), %d empty)", ammo::loaded(), cases_in(), emptied()); break;
+    case DrumSays::OPENED: gunsounds::say(gunsounds::Moment::OPENS); bridge::pulse(0, 0.8f); bridge::pulse(1, 0.5f); say("the drum is OPEN (loaded %d, %d spent case(s), %d empty)", ammo::loaded(), cases_in(), emptied()); break;
     case DrumSays::LOAD: load_one(); break;
-    case DrumSays::SHUT: bridge::pulse(0, 0.8f); bridge::pulse(1, 0.5f); say("LT with no round in the hand: the drum is SHUT (loaded %d)", ammo::loaded()); break;
+    case DrumSays::SHUT: gunsounds::say(gunsounds::Moment::SHUTS); bridge::pulse(0, 0.8f); bridge::pulse(1, 0.5f); say("LT with no round in the hand: the drum is SHUT (loaded %d)", ammo::loaded()); break;
     case DrumSays::NOTHING: break;
     }
     if (!g_drum.open) return;
@@ -246,6 +249,7 @@ void drum_frame(bool lg, bool lt, float now) {
             if (const int way = g_flick.step({dot(rp, {-f.z, 0, f.x}), rp.y, dot(rp, f)}, now)) {
                 g_drum.shut();
                 bridge::pulse(1, 0.8f);
+                gunsounds::say(gunsounds::Moment::SHUTS);
                 say("a flick %s: the drum is SHUT (loaded %d)", way == 1 ? "to the right" : "up", ammo::loaded());
             }
         }
@@ -255,6 +259,7 @@ void drum_frame(bool lg, bool lt, float now) {
         for (int i = from; i < from + n; ++i) gunrounds::drop(i, chamber(i), rotate(g_part_w.q, {0, 0, -CASE_PUSH_MS}));
         set_emptied(free_now());
         bridge::pulse(1, 0.4f);
+        gunsounds::say(gunsounds::Moment::CASE_OUT);
         say("muzzle up: %d spent case(s) fall out", n);
     }
     // rounds in the hand brought to the drum with LG still held: the hand docks as if LG had just been pressed
@@ -297,6 +302,7 @@ void chamber_frame(bool lg, bool lt, float now) {
     }
     if (s & GOES_IN) say("the grenade is at the chamber (%.1f cm): %s", g_well_d * 100.0f, s & SWAPS ? "the spent case comes out, it goes in" : "it goes in");
     if (s & (SWAPS | CASE_OUT)) set_emptied(emptied() + 1);
+    if (s & (SWAPS | CASE_OUT)) gunsounds::say(gunsounds::Moment::CASE_OUT);
     if (s & CASE_OUT) say("LG at the chamber: the spent case comes out into the hand");
     if (s & LIVE_OUT) { say("LG + LT at the chamber: the live round comes out"); take_live_out(); }
     if (s & SEATED) { g_seating = true; load_one(); }
@@ -335,8 +341,8 @@ void barrel_frame(bool lg, bool lt, bool b, float now, float dt) {
     if (s & NUDGED) say("a nudge %s: the barrel goes the rest by itself", g_barrel.move == Barrel::Move::SHUTTING ? "up" : "down");
     if (s & (FELL | LET_GO)) say(s & FELL ? "a flick down: the barrel falls open" : "the barrel let go part way: it falls open");
     if (s & SWUNG) say("a flick up: the barrel swings shut");
-    if (s & OPENED) { bridge::pulse(0, 0.6f); bridge::pulse(1, 0.8f); say("the barrel is OPEN (loaded %d, %d case in it)", ammo::loaded(), cases_in()); }
-    if (s & SHUT) { bridge::pulse(1, 0.8f); say("the barrel is SHUT (loaded %d)", ammo::loaded()); }
+    if (s & OPENED) { gunsounds::say(gunsounds::Moment::OPENS); bridge::pulse(0, 0.6f); bridge::pulse(1, 0.8f); say("the barrel is OPEN (loaded %d, %d case in it)", ammo::loaded(), cases_in()); }
+    if (s & SHUT) { gunsounds::say(gunsounds::Moment::SHUTS); bridge::pulse(1, 0.8f); say("the barrel is SHUT (loaded %d)", ammo::loaded()); }
 
     chamber_frame(lg, lt, now);
 }
@@ -570,13 +576,13 @@ bool tube(fingermath::Tube& t) {
 std::string state_json() {
     if (!ours()) return ",\"breech\":null";
     if (gateload::ours()) return gateload::state_json();
-    char t[520];
+    char t[600];
     std::snprintf(t, sizeof t,
                   ",\"breech\":{\"kind\":\"%s\",\"found\":%s,\"open\":%s,\"k\":%.3f,\"latch\":%s,\"hand\":\"%s\",\"rounds\":%d,\"in_palm\":%d,\"case_out\":%s,\"our_case\":%s,\"loaded\":%d,\"carried\":%d,\"emptied\":%d,"
-                  "\"cases\":%d,\"in_pouch\":%s,\"well_d\":%.3f,\"part_w\":[%.4f,%.4f,%.4f],\"rate\":%.0f}",
+                  "\"cases\":%d,\"in_pouch\":%s,\"well_d\":%.3f,\"part_w\":[%.4f,%.4f,%.4f],\"rate\":%.0f,\"fingers_w\":[%.4f,%.4f,%.4f]}",
                   barrel() ? "barrel" : "drum", g_part.ok ? "true" : "false", (barrel() ? g_barrel.open : g_drum.open) ? "true" : "false", g_k, g_barrel.latch ? "true" : "false",
                   barrel() ? HELD_NAME[(int)g_c.held] : g_rounds > 0 ? "rounds" : "empty", barrel() ? (g_round_ok ? 1 : 0) : g_rounds, g_palm, g_case_ok ? "true" : "false",
-                  barrel() && poolshow::panel_ready(case_piece()) ? "true" : "false", ammo::loaded(), ammo::carried(), emptied(), cases_in(), g_in_pouch ? "true" : "false", g_well_d, g_part_w.p.x, g_part_w.p.y, g_part_w.p.z, g_rate);
+                  barrel() && poolshow::panel_ready(case_piece()) ? "true" : "false", ammo::loaded(), ammo::carried(), emptied(), cases_in(), g_in_pouch ? "true" : "false", g_well_d, g_part_w.p.x, g_part_w.p.y, g_part_w.p.z, g_rate, g_fingers.p.x, g_fingers.p.y, g_fingers.p.z);
     return t;
 }
 

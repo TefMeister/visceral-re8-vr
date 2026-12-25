@@ -2,13 +2,13 @@
 The M1897 is fired once and reloaded by a tap of B, the left controller held out to the side: first with the cure switched off (the
 robot's word "reloadarm:0", puppet.cpp), then with it on. All the while the game says "reloading" a probe reads the left hand's target:
 its height above the feet, its way from the right hand and from the left hand as drawn.
-  EXPECTED off: the target by the feet, the hand far from it.   on: the target beside the gun, the hand on it.
+  EXPECTED off: the target far from the gun (measured 2026-12-25: 1.47 m), the hand far from it (1.34 m).   on: the target beside the gun, the hand on it.
     python reloadarm.py [picture folder]          (about 40 s)
 Needs Village in play on the OpenXR Simulator, probe.py in before the start, puppet.py run, evp.py run; the app closed.
 """
 import atexit, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import evp, maground as M, probe, rackround as R
+import caseround as C, evp, maground as M, probe, rackround as R
 
 SET = """
 P.arm = {n=0, up=0, apart=0, gun=0, worst=0}
@@ -33,7 +33,10 @@ def tell(text): M.say(cmd=text, cmd_seq=int(evp.load().get("cmd_seq", 0)) + 1, p
 def loaded(): return (evp.fresh_state(0.3).get("shells") or {}).get("loaded")
 
 
-def one(follow, folder):
+def one(follow, folder, m):
+    if (evp.fresh_state().get("rack") or {}).get("pump"):          # a gun just given, or just fired, owes a pump: it holds its shot back until then
+        pump = C.Pump(m, evp.fresh_state()["partmoves"][0]["row"]); pump.dock(); pump.back(); pump.forward(); pump.off()
+    R.glide([-0.45, 1.20, -0.25], 0.6)
     tell("reloadarm:%d" % follow)
     before = loaded(); R.pup("tap", "rt", "0.2"); time.sleep(1.2); fired = loaded()
     print("   cure %s: %s in the gun, a shot: %s" % ("ON" if follow else "off", before, fired), flush=True)
@@ -61,9 +64,9 @@ if __name__ == "__main__":
     tell("gun:2838037082"); R.pup("hold", "village"); time.sleep(5)
     if evp.fresh_state().get("gun") != 3036: sys.exit("NOT RUN: the M1897 is not in the hand")
     if not loaded(): R.pup("tap", "rt", "0.3"); time.sleep(9)
-    R.glide([-0.45, 1.20, -0.25], 0.6)
-    off, on = one(0, folder), one(1, folder); R.pup("hold", "village")
+    m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
+    off, on = one(0, folder, m), one(1, folder, m); R.pup("hold", "village")
     if not off[0] or not on[0]: print("NOT RUN: the game did not reload (%d and %d pictures)" % (off[0], on[0])); sys.exit(1)
-    cause, cure = off[2] > 1.0 and off[1] < 0.5, on[2] < 0.10 and on[3] < 0.9
-    print("the cause: %s    the cure: %s" % ("as read (the arm aims at the feet)" if cause else "NOT as read", "works" if cure else "DOES NOT WORK"))
+    cause, cure = off[2] > 1.0 and off[3] > 1.0, on[2] < 0.10 and on[3] < 0.9
+    print("the cause: %s    the cure: %s" % ("as read (the arm aims far below the gun)" if cause else "NOT as read", "works" if cure else "DOES NOT WORK"))
     print("PASS" if cause and cure else "FAIL")

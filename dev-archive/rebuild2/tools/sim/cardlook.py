@@ -21,12 +21,12 @@ def write(lines, cards):
     t = os.path.getmtime(FILE) + 1; os.utime(FILE, (t, t))
 
 
-def ready(secs=14.0):
+def ready(secs=20.0, cards=0):
     """waits until every piece asked for stands (stage 3); the pieces' stages as the mod says them"""
     end = time.time() + secs
     while time.time() < end:
         s = evp.fresh_state(0.5)["poolshow"]["stage"]
-        if all(v == 3 for v in s[:5]) and any(v == 3 for v in s[7:]) and not any(v in (1, 2) for v in s): break
+        if all(v == 3 for v in s[:5]) and sum(v == 3 for v in s[7:]) >= cards and not any(v in (1, 2) for v in s): break
     return s
 
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     T.gun(97158149); n0 = T.log_len()
     try:
         if what == "cards":
-            write(SQUARE, cards); s = ready(); print("stages:", s)
+            write(SQUARE, cards); s = ready(cards=sum(1 for w in evp.fresh_state()["tablets"].get("weapons", []) if w) or 2); print("stages:", s)
             T.check(all(v == 3 for v in s[:5]), "the sheet and the four plain cards stand"); T.check(sum(v == 3 for v in s[7:]) >= 2, "%d weapon card(s) stand" % sum(v == 3 for v in s[7:]))
             held(folder, "cards", [(6, 6), (6, -6), (-6, -6), (-6, 6)])
         elif what == "glow":

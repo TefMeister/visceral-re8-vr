@@ -41,6 +41,7 @@ namespace vr8::reload {
 void frame();          // UpdateBehavior pre, after the request gate: the buttons, the pouch, the steps
 void pose();           // PrepareRendering post, before jointwriter::flush(): the magazine, the spare, the hand
 bool mag_seated();     // the magazine of the gun in hand sits in the gun (also true for a gun this file leaves alone)
+int rounds_out();      // 2026-12-25 (RE8-225, magrounds.h): the rounds in the magazine that is OUT (the hand, the air, its way in); -1 = it is in, or none
 bool well(Vec3& centre_world, float& radius_m);   // where a magazine goes in, for the Grip Zones window and its sphere
 // while a magazine is in the left hand: how far IT is from the well's middle, metres (what the well goes by; the hand
 // itself is a hand's width away from the magazine it holds); -1 = no magazine in the hand

@@ -26,6 +26,8 @@ data/gunshapes.json reframework/data/visceral_re8/gunshapes.json keep
 data/shells.txt reframework/data/visceral_re8/shells.txt keep
 # 2026-12-25 (RE8-224): the guns that open to load: how far a drum, a barrel, a cover swings, where the hands sit (breechset.h)
 data/breech.txt reframework/data/visceral_re8/breech.txt keep
+# 2026-12-25 (RE8-226): the empty click (dryclick.h), our own sound (tools/art/dry_click.py)
+data/sfx/dry_click.wav reframework/data/visceral_re8/sfx/dry_click.wav
 # ... the GM 79's spent shell: our own model (made from the game's case) and its two colours, needed when a live grenade and the
 # spent one show at once. Loose files: they need LooseFileLoader_Enabled (settings.txt)
 models/gm79/gm79_spent_shell.mesh.2101050001 natives/stm/visceral/gm79_spent_shell.mesh.2101050001

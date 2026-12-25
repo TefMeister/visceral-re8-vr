@@ -30,7 +30,11 @@
 //   pool         THE OBJECT POOL: the only code that makes an object; made once, then only moved (2026-12-02)   rule 4
 //   ammo         the rounds of the gun in hand, Village's own model (2026-12-02)
 //   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
+//   magrounds    the magazine out of the gun looks as full as its own rounds (2026-12-25, RE8-225)
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
+//   gunsounds    each gun's own handling sounds: slide, pump, bolt, magazine, rounds (2026-12-25, RE8-226)
+//   gunfoley     ... the game's own ones after a pump or bolt gun's shot go quiet                          rule 8
+//   dryclick     ... the empty click
 //   puppet       the left hand on a move's pose while the desktop app says so; the fly switch (2026-12-05, RE8-107)
 //   fireclip     FIRE on the app's timeline: the next shot's clips held on the slider's frame (2026-12-09, RE8-110)
 //   handpose     a hand at a spot on the gun takes Hand Poser's pose for it, eased (2026-12-09, RE8-107 2e)
@@ -69,10 +73,14 @@
 #include "gun.h"
 #include "gate.h"
 #include "gateload.h"
+#include "dryclick.h"
+#include "gunfoley.h"
 #include "gunrounds.h"
+#include "gunsounds.h"
 #include "jointwriter.h"
 #include "leanfix.h"
 #include "leftgrip.h"
+#include "magrounds.h"
 #include "nodock.h"
 #include "partmove.h"
 #include "armstretch.h"
@@ -131,9 +139,13 @@ void on_update() {
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::frame();
     eject::frame();                                // 2026-12-22 (RE8-223): a pump / bolt gun's spent case waits for the hand
     if (!switches::off("reload") && !switches::off("leftgrip")) rack::frame();   // 2026-12-22 (RE8-223): an empty gun needs a rack after its magazine
+    magrounds::frame();                            // 2026-12-25 (RE8-225): the magazine's look follows its rounds; after reload and rack: their word is this frame's
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::frame();   // 2026-12-19 (RE8-207): shells into a pump shotgun by hand
     breech::frame();                               // 2026-12-25 (RE8-224): the guns that open to load; after rack (its word on firing stands for them)
     gateload::frame();                             // ... the Wolfsbane, loaded by the right hand
+    gunsounds::frame();                            // 2026-12-25 (RE8-226): the handling sounds; after every part that moves something on the gun
+    gunfoley::frame();                             // ... the game's own ones quiet where the hand makes them now
+    dryclick::frame();                             // ... the empty click; last: it reads this frame's word on firing
 }
 
 void measure() {                                   // after the joints are written: the body as it is drawn

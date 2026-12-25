@@ -21,6 +21,7 @@ enum class Kind : int {
     DoorSolid,        // doors.cpp: an open leaf's solid parts off, and on again when the game shuts it
     DoorSound,        // doors.cpp: the hinge creak while a hand or the body moves a leaf we draw
     Reload,           // reload.cpp: the gun's rounds set, the game's own reload() top-up, the ammo counter told (2026-12-02)
+    GunSound,         // gunsounds.cpp: a handling sound of the gun in hand started or cut (RE8-226)
     GunPick,          // gunpick.cpp: a gun given to the case if missing, the weapon change asked for it (RE8-174)
     Count,
 };

@@ -26,8 +26,8 @@ if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FA
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
-rm -f "$DLL" "$BUILD"/Release/{mathtest,walltest,fingertest,breechtest,tablettest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --target visceral_re8 mathtest walltest fingertest breechtest tablettest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{mathtest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --target visceral_re8 mathtest gunsoundstest magroundstest walltest fingertest breechtest tablettest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -41,6 +41,10 @@ done
 "$BUILD/Release/fingertest.exe" || { echo "FINGER TEST FAILED"; exit 1; }
 # the guns that open to load (RE8-224): the shipped src/breechmath.h, every rule played through (native/tests/breechtest.cpp)
 "$BUILD/Release/breechtest.exe" || { echo "BREECH TEST FAILED"; exit 1; }
+# the magazine's look (RE8-225): the shipped src/magroundsmath.h against the game's own rule, no game
+"$BUILD/Release/magroundstest.exe" || { echo "magroundstest FAILED"; exit 1; }
+# the handling sounds (RE8-226): the shipped src/gunsoundsmath.h, no game
+"$BUILD/Release/gunsoundstest.exe" || { echo "gunsoundstest FAILED"; exit 1; }
 # picking a weapon tablet (RE8-246): the shipped src/tabletmath.h (native/tests/tablettest.cpp)
 "$BUILD/Release/tablettest.exe" || { echo "TABLET TEST FAILED"; exit 1; }
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC

@@ -10,6 +10,7 @@
 #include "gate.h"
 #include "gun.h"
 #include "gunrounds.h"
+#include "gunsounds.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
 #include "pool.h"
@@ -137,6 +138,7 @@ void case_out(float delay) {   // the chamber at the hole gives up its case, if 
 
 void turn_drum() {   // one chamber on; what is there gives up its case
     ++g_turns;
+    gunsounds::say(gunsounds::Moment::DRUM_TURN);   // RE8-226
     bridge::pulse(0, 0.4f);
     case_out(v(breechset::TURN_S) + CASE_AFTER_TURN_S);
 }
@@ -162,6 +164,7 @@ void open_cover() {
     for (int k = 0; k < g_n; ++k) g_ch[at_hole(k)] = k < cases ? Ch::SPENT : k < cases + empty ? Ch::EMPTY : Ch::LIVE;
     bbutton::flick();
     bridge::pulse(1, 0.5f);
+    gunsounds::say(gunsounds::Moment::OPENS);
     say("right B: the cover is OPEN (loaded %d of %d, %d spent case(s)): LG anywhere takes the gun in the left hand", ammo::loaded(), ammo::capacity(), cases);
     case_out(CASE_AT_OPEN_S);
 }
@@ -171,6 +174,7 @@ void shut_cover(const char* why) {
     g_in_i = -1;
     bbutton::flick();
     bridge::pulse(1, 0.5f);
+    gunsounds::say(gunsounds::Moment::SHUTS);
     say("%s: the cover is SHUT (loaded %d)", why, ammo::loaded());
 }
 
@@ -237,9 +241,11 @@ void load_one() {
     g_in_from = g_fingers;
     if (g_n > 0) g_ch[i] = Ch::LIVE;
     gate::ask(gate::Kind::Reload, []() {
+        const int empty = breech::emptied();   // before the round goes in (breech.cpp load_one)
         const int n = ammo::load_from_carried(1);
         ammo::tell_display();
-        if (n > 0) breech::set_emptied(breech::emptied() - 1);
+        if (n > 0) breech::set_emptied(empty - 1);
+        if (n > 0) gunsounds::say(gunsounds::Moment::ROUND_IN);
         say("RT: %s (loaded %d, carried %d, %d left in the hand)", n > 0 ? "a round is in" : "NO round went in", ammo::loaded(), ammo::carried(), g_gate.rounds);
     });
 }
@@ -467,6 +473,7 @@ void hands() {
     Pose s{};
     if (g_case_t >= 0.0f && now >= g_case_t) {
         g_case_t = -1.0f;
+        gunsounds::say(gunsounds::Moment::CASE_OUT);
         if (gunrounds::seat(hole, s)) gunrounds::drop(hole, mul(g_cyl_w, s), scaled(back, CASE_PUSH_MS));
     }
     for (int i = 0; i < g_n; ++i) {

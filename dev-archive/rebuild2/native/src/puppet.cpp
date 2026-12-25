@@ -21,6 +21,7 @@
 #include "tablets.h"
 #include "leftgrip.h"
 #include "nodock.h"
+#include "magrounds.h"
 #include "magtune.h"
 #include "paths.h"
 #include "ready.h"
@@ -422,6 +423,7 @@ void write_state() {
     out += approach::state_json();   // 2026-12-16 (RE8-153): how deep the free left hand is in a zone, the move it is on
     out += magtune::state_json();    // 2026-12-16 (RE8-151 / RE8-152): the magazine-in-hand and spare shifts in use
     out += floormag::state_json();   // 2026-12-22 (RE8-222): the magazine lying on the floor
+    out += magrounds::state_json();  // 2026-12-25 (RE8-225): the magazine's rounds: whose look it is, shown or not
     out += boltright::state_json();  // 2026-12-22 (RE8-223): the right hand on the bolt
     out += breech::state_json();     // 2026-12-25 (RE8-224): the drum, the barrel, the cover, the rounds in the hand
     out += rack::state_json();       // 2026-12-22 (RE8-223): a rack due, the rounds kept for it

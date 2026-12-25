@@ -28,22 +28,24 @@ def check(name, ok, seen):
     results.append((name, bool(ok))); print("%s  %-46s %s" % ("PASS" if ok else "FAIL", name, seen))
     if OUT:
         try:
-            import gameshot; img, _ = gameshot.grab(); img.save(os.path.join(OUT, "%02d-%s.png" % (len(results), name.replace(" ", "-")[:40])))
+            import gameshot; img, _ = gameshot.grab(); img.save(os.path.join(OUT, "%02d-%s.png" % (len(results), name.replace(" ", "-").replace(":", "").replace(",", "")[:40])))
         except Exception as e: print("      no picture:", e)
     return ok
 def short(b): return {k: b.get(k) for k in ("open", "k", "phase", "latch", "hand", "rounds", "in_palm", "docked", "loaded", "carried", "emptied", "cases", "chambers") if k in b}
 def tell(text): M.say(cmd=text, cmd_seq=int(evp.load().get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
 def right_glide(room, s=0.8): R.pup("glide", "right", "%.4f,%.4f,%.4f" % tuple(room), str(s)); time.sleep(s + 0.5)
 
-def onto(m, row, side="lhand_w", glide=R.glide, near=0.5, tries=10):
-    """that hand steered into the middle of a zone; the room place it ended at"""
+def onto(m, row, side="lhand_w", glide=R.glide, near=0.5, tries=10, at=None):
+    """that hand steered into the middle of a zone; the room place it ended at. at(state) = the point that has to get there (the fingers
+    at a chamber: the mod goes by them, 14 cm past the palm), else the hand itself"""
+    at = at or (lambda s: s[side][:3])
     zr, s = R.zone_room(m, row)
     if zr is None: return None
     hand = list(zr); glide(hand)
     for _ in range(tries):
         s = evp.fresh_state(); z = next((z for z in s["zones"] if z["id"] == row), None)
-        if z is None or evp.dist(s[side][:3], z["w"]) < z["r"] * near: break
-        a, b = evp.to_room(m, s[side][:3]), evp.to_room(m, z["w"])
+        if z is None or evp.dist(at(s), z["w"]) < z["r"] * near: break
+        a, b = evp.to_room(m, at(s)), evp.to_room(m, z["w"])
         hand = [hand[k] + 1.2 * (b[k] - a[k]) for k in range(3)]; glide(hand, 0.4)
     return hand
 
@@ -120,7 +122,7 @@ def gm79(m):
     b = pouch_rounds(); check("a live one from the pouch, the case still in", b.get("hand") == "live" and b.get("cases") == 1, short(b))
     began = bring(m); b = br(); check("at the chamber: the swap by itself", b.get("loaded") == 1 and b.get("hand") == "case" and b.get("cases") == 0, "%s then %s" % (began, short(b)))
     R.pup("set", "lg=0"); time.sleep(0.5); b = br(); check("LG let go: the spent one is thrown away", b.get("hand") == "empty", short(b))
-    onto(m, "well", near=0.35); R.pup("set", "lg=1"); time.sleep(0.5); b = br(); check("LG alone leaves the live one in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))
+    onto(m, "well", near=0.35, at=lambda s: br(s)["fingers_w"]); R.pup("set", "lg=1"); time.sleep(0.5); b = br(); check("LG alone leaves the live one in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))
     R.pup("set", "lt=1"); time.sleep(0.8); R.pup("set", "lt=0"); b = br(); check("LG + LT: the live one is out", b.get("loaded") == 0 and b.get("hand") == "live", short(b))
     R.glide([-0.25, 1.25, -0.20], 0.6); time.sleep(0.3)
     bring(m, let_go=True); b = br(); check("LG let go half way: it still goes in", b.get("loaded") == 1 and b.get("hand") == "empty", short(b))

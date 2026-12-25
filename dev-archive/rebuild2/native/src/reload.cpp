@@ -441,8 +441,9 @@ namespace {
 Vec3 off_of(const Pose& gun_pose, const Pose& seat, const Pose& m) { return rotate(conjugate(gun_pose.q), m.p - seat.p); }
 Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p + rotate(gun_pose.q, puppet::track_point(GUIDE_MOVE, s)), seat.q}; }
 void home() { seat_rounds(!g_same, g_mag_rounds); g_mag_rounds = 0; g_restore = RESTORE_FRAMES; g_left_out.erase(g_gun_id); }
+int look_rounds() { return g_same ? g_mag_rounds : std::max(1, ammo::capacity()); }   // RE8-225: a fresh one is full; its rounds are only counted once it is home
 // the magazine that was in the gun or the hand drops from there; its rounds go back to the carried ammo
-void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = Vec3{0, 0, 0}; g_fall_rounds = g_mag_rounds; bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
+void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = Vec3{0, 0, 0}; g_fall_rounds = look_rounds(); bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
 // a magazine in the hand at the well: on its path when the track has a finish mark (not for the app's own move), else in
 void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const char* why) {
     const auto v = puppet::track_view(GUIDE_MOVE);
@@ -460,6 +461,7 @@ void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const ch
     set_state(St::INSERT, why);
 }
 } // namespace
+int rounds_out() { return !managed() || g_st == St::SEATED || g_st == St::NOMAG ? -1 : g_st == St::FALLING ? g_fall_rounds : look_rounds(); }
 
 void frame() {
     reloadhook::place();

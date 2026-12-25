@@ -4,6 +4,7 @@
 #include "bridge.h"
 #include "gun.h"
 #include "jointwriter.h"
+#include "magrounds.h"
 #include "paths.h"
 #include "ready.h"
 #include "poolmake.h"
@@ -447,17 +448,9 @@ void set_look(Copy& c, int rounds) {
         if (part < PARTS_MAX) on[part] = true;
         if (second >= 0 && second < PARTS_MAX) on[second] = gun_shows(second);
     }
-    int vanish_n = 0;
-    const auto* vanish_on = (const bool*)field_data(g.core, "IsEnableVanishEmptyPartsDisp");
-    if (vanish_on != nullptr && *vanish_on) {
-        MO* list = field_obj(g.core, "switchVanishEmptyPartsDisp");
-        int n = 0;
-        if (list != nullptr && dyn_value(list, "get_Count", &n, sizeof n))
-            for (int i = 0; i < n && i < 32; ++i) {
-                int p = -1;
-                if (dyn_value(list, "get_Item", &p, sizeof p, {(void*)(intptr_t)i}) && p >= 0 && p < PARTS_MAX) { on[p] = look == 1; ++vanish_n; }
-            }
-    }
+    int rounds_parts[magrounds::MAX];   // RE8-225: asked of magrounds.cpp, not of the gun: it holds the gun's own flag false while a magazine is out
+    const int vanish_n = magrounds::parts(rounds_parts);
+    for (int i = 0; i < vanish_n; ++i) if (rounds_parts[i] < PARTS_MAX) on[rounds_parts[i]] = look == 1;
     for (int i = 0; i < PARTS_MAX; ++i) dyn_ptr(c.mesh, "setPartsEnable", {(void*)(uintptr_t)i, as_arg(on[i])});
     LOGI("%s pool: the second magazine looks %s (magazine part %d, second %d, %d part(s) that vanish when empty, %s magazine)", TAG,
          look == 1 ? "loaded" : "empty", part, second, vanish_n, g.custom_mag ? "the high-capacity" : "the normal");
