@@ -13,7 +13,7 @@ not open while a hand is off the gun for its reload. Tests: `native/tests/tablet
 
 ## 2. RE8-246 T3: each weapon its own card
 
-- The reader's note `engine-research/inbox/2026-12-25-reader-our-own-picture-on-a-weapon-card.md` has the file kinds and the risk. One piece per
+- The reader's note `2026-12-25-reader-our-own-picture-on-a-weapon-card.md` (folded into the dossier 2026-12-25, full text in git) has the file kinds and the risk. One piece per
   weapon, made the first time the weapon is in a quick slot and kept; no picture is ever swapped on a piece (`poolshow.cpp`, `card()`).
 - `tablets.txt` switches it on: `cardmesh <square>` and one `card<item number> <name>` line per weapon. Without those lines everything is as in
   T2, so b311 looks as b310 until the pictures are proven.
@@ -27,7 +27,7 @@ not open while a hand is off the gun for its reload. Tests: `native/tests/tablet
 
 ## 3. RE8-268 / F-592: the left arm
 
-The reader's note `engine-research/inbox/2026-12-25-reader-f592-the-left-hand-after-the-wall.md` disproves "another part writes the hand after the
+The reader's note `2026-12-25-reader-f592-the-left-hand-after-the-wall.md` (folded into the dossier 2026-12-25, full text in git) disproves "another part writes the hand after the
 wall" for the 196 pictures. Two causes, both in what the wall READ:
 
 1. Past the arm's reach the wall read the hand up to 32 cm short of the drawn one (the rubber arm is written after it).

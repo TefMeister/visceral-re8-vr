@@ -548,7 +548,7 @@ Loudness without recording: `tools/sim/gameloud.ps1` (Windows' own level meter f
 
 **The left hand and the walls:** a shotgun's own reload used to send the left arm to the feet, 1.3 to 1.6 m off: `nodock.cpp` answers praydog's question for the left
 wrist with the root while a gun is held, and during a reload praydog takes that answer as the TARGET. Cured in b311 (0.04 m, worst 0.16) `[verified-live 2026-12-25, n=1]`.
-Past the arm's reach `wall.cpp` still judges the UNSTRETCHED arm, up to 32 cm short of the drawn one `[measured 2026-12-25]`: not cured, small.
+Past the arm's reach the wall used to judge the UNSTRETCHED arm, up to 32 cm short of the drawn one `[measured 2026-12-25]`; since b311 `wall.cpp` adds `armstretch::shift()` like `shells.cpp` `[compile-verified; not measured again]`.
 
 **The crash at the close was our own closing script** (F-661, F-500): on the pretend headset the process's "main window" is the preview; closing that ends the VR session
 in a running game, REFramework (`VR::on_view_get_size`) gives the game a picture of 0 x 0, and re8.exe+0x4BCD803 reads a null object: 118 of 118 such closes since
