@@ -1,0 +1,95 @@
+zoneround --dry: the plan from the installed zones.json
+the pouch the robot goes to: room -0.35 1.04 -0.02 (reload.txt)
+== LEMI	weapon 3046	item 97158149	kind pistol
+   mag        r   4.6 cm	offset  -68  -39  -21 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r   4.6 cm	offset  -68  -39  -21 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -29   -1  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r   7.0 cm	offset   25   31  -58 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r  16.0 cm	offset   -1    0    0 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== M1911	weapon 3040	item 2735256250	kind pistol
+   mag        r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -43   74  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r  10.9 cm	offset   76   81  -75 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r   9.0 cm	offset   -1 -125  -25 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== V61	weapon 3047	item 1157345091	kind pistol
+   mag        r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -43   74  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r  10.9 cm	offset   76   81  -75 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r   9.0 cm	offset   -1 -125  -25 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== USM-AI	weapon 3124	item 3132227914	kind pistol
+   mag        r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -43   74  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r  10.9 cm	offset   76   81  -75 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r   9.0 cm	offset   -1 -125  -25 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== STAKE	weapon 3050	item 3875003266	kind pistol
+   mag        r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -43   74  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r  10.9 cm	offset   76   81  -75 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r   9.0 cm	offset   -1 -125  -25 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== Samurai	weapon 3122	item 949611560	kind pistol
+   mag        r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r  10.9 cm	offset   66  -88  -10 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r  12.0 cm	offset  -43   74  -48 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (clear by the numbers: above)	edge, dock, function, letgo: a rack made due (B drop, RT, pouch, well), then R-RACK
+   slide-left r  10.9 cm	offset   76   81  -75 mm	the part's joint	from: the gun's left | above-left | above (clear by the numbers: the gun's left)	edge, dock, function, letgo: a rack made due again, then R-RACKL
+   well       r   9.0 cm	offset   -1 -125  -25 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, slide-left
+== F2	weapon 3042	item 4186049118	kind bolt
+   mag        r   6.0 cm	offset    0  -30    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r   6.0 cm	offset    0  -30    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r   7.0 cm	offset  -40  -35   -5 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: a rack made due, then R-RACK with the bolt (it lifts first)
+   grip       r  10.0 cm	offset    0  -25    0 mm	40 % to the muzzle, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: the hold: the controller moved 4 cm, the docked hand must stay
+   well       r   8.0 cm	offset    0  -30    0 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, grip
+== WCX	weapon 3049	item 3003110346	kind long
+   mag        r   7.0 cm	offset    0  -30    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r   7.0 cm	offset    0  -30    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r   8.0 cm	offset   -2   -1    2 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: a rack made due, then R-RACK
+   grip       r  10.0 cm	offset    0  -30    0 mm	40 % to the muzzle, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: the hold: the controller moved 4 cm, the docked hand must stay
+   well       r  16.0 cm	offset   -1    0    0 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, grip
+== Dragoon	weapon 3125	item 2146816802	kind long
+   mag        r   7.0 cm	offset    0  -50   20 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r   7.0 cm	offset    0  -50   20 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r   8.0 cm	offset   -2   -1    2 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: a rack made due, then R-RACK
+   grip       r  10.0 cm	offset   17  -35    0 mm	40 % to the muzzle, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: the hold: the controller moved 4 cm, the docked hand must stay
+   well       r  16.0 cm	offset   -1    0    0 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, grip
+== SYG-12	weapon 3048	item 241847407	kind long
+   mag        r   9.0 cm	offset    0  -80    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN
+   mag-hc     r   9.0 cm	offset    0  -80    0 mm	the Magazine joint	from: below | below-left | the gun's left (which is clear: found live)	edge, dock, letgo, function: R-MAG-OUT by the robot's own hand, the well's edge by the magazine, R-MAG-IN	(live only with the custom magazine fitted)
+   part       r   8.0 cm	offset   -2   -1    2 mm	the part's joint (Slide / Handle / Lever)	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: a rack made due, then R-RACK
+   grip       r  10.0 cm	offset    0  -35    0 mm	40 % to the muzzle, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: the hold: the controller moved 4 cm, the docked hand must stay
+   well       r   9.0 cm	offset   -1    0    0 mm	the magazine's seat; the MAGAZINE is measured	from: -	no hand walk: its edge is measured with the magazine, inside the mag row
+   order: mag, mag-hc, part, grip
+== W870	weapon 3021	item 738899953	kind pump
+   grip       r  10.0 cm	offset    0    0    0 mm	the pump's joint, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: R-PUMP: a shot, the pump back and forward, not due any more
+   port       r   5.0 cm	(shells.txt)		the shell's own joint or the loading gate	from: the pouch	R-SHELL: loaded +1, carried -1; the edge = port_d when it starts to slide
+   order: grip, port
+== M1897	weapon 3036	item 2838037082	kind pump
+   grip       r  10.0 cm	offset    0    0    0 mm	the pump's joint, or its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: R-PUMP: a shot, the pump back and forward, not due any more
+   port       r   5.0 cm	(shells.txt)		the shell's own joint or the loading gate	from: the pouch	R-SHELL: loaded +1, carried -1; the edge = port_d when it starts to slide
+   order: grip, port
+== GM79	weapon 3023	item 2576167331	kind break
+   part       r  10.0 cm	offset    0    0    0 mm	the barrel's top (breech.txt top_*)	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: dock only here; the barrel's work: breechround.gm79
+   grip       r  10.0 cm	offset    0    0    0 mm	its kept hold	from: the gun's left | below | below-left (which is clear: found live)	edge, dock, function, letgo: dock only here; the barrel's work: breechround.gm79
+   well       r   7.0 cm	offset    0    0    0 mm	the chamber end (vfx_muzzle2); the round at the fingertips is measured	from: -	no hand walk: SKIP here, breechround.py works it
+   then: breechround.gm79 (every one of its checks becomes a line, row "breech")
+   order: part, grip
+== Wolfsbane	weapon 3008	item 331140406	kind gate
+   part       r   8.0 cm	offset    0    0    0 mm	the Cylinder joint	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: the drum taken with the cover SHUT: the hold (G9); the cover's work: breechround.wolfsbane
+   well       r  10.0 cm	offset    0    0    0 mm	the cover's joint + 3 cm back; the RIGHT controller is measured	from: -	no hand walk: SKIP here, breechround.py works it
+   then: breechround.wolfsbane (every one of its checks becomes a line, row "breech")
+   order: part
+== Handcannon	weapon 3116	item 634755339	kind drum
+   part       r   8.0 cm	offset    0    0    0 mm	the Cylinder joint	from: the gun's left | above | the gun's right (which is clear: found live)	edge, dock, function, letgo: dock only here; the drum's work: breechround.handcannon
+   then: breechround.handcannon (every one of its checks becomes a line, row "breech")
+   order: part

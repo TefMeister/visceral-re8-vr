@@ -1,0 +1,14 @@
+worldround --dry: the plan (no game is asked)
+the world is asked on layer 2 with the mask 0xFFFFFFFF & ~1 (the 'world' recipe of modding-notes 2026-12-16d): rays, first hit, nearest first
+where: Ethan's place, the scene's name, the object under his feet, the gun's muzzle joint (vfx_muzzle / vfx_muzzle1) in the gun's own frame
+scan:  26 ways (right / up / ahead of the view, level) x 3 starts (head, left hand, right hand) = 78 rays of 1.2 m, one probe question
+       the ways: back-left-down, left-down, ahead-left-down, back-left, left, ahead-left, back-left-up, left-up, ahead-left-up, back-down, down, ahead-down, back, ahead, back-up, up, ahead-up, back-right-down, right-down, ahead-right-down, back-right, right, ahead-right, back-right-up, right-up, ahead-right-up
+       kinds: normal up >= 0.7 and under 15 cm above the feet = floor, higher = top (table / sill / rail); |up| <= 0.3 = wall; 'door' in the object's name = door
+       picks: up to 4, within 75 cm of a shoulder (the floor within 170 cm), one plane once (normals agree 0.95, 5 cm), a wall, a top, a door and the floor first
+push:  31 steps of 10 mm from 15 cm outside to 15 cm inside, along the surface's inward normal; at each: evp_state lhand_w / rhand_w / gun_w + muzzle,
+       depth by the scan's plane, and by a fresh ray at the drawn point every 1 step(s) (40 cm outside to 40 cm inside)
+       STOPS = never deeper than 10 mm; 'follows one for one' = inside, 0.8 mm or more drawn per commanded mm
+all:   scan, then every pick x (left, right, gun) x (collide.on 1, collide.on 0, and spheres out when solids.json has any):
+       at most 4 x 3 x 3 = 36 pushes of about 41 s each; wall.txt and solids.json put back byte for byte
+move:  the character controller's warp to a place ahead / right, only with floor found there within 25 cm of this floor's height and no world hit on the way (UNPROVEN)
+kept:  the last scan in __pycache__/worldround_scan.json (for `push <n>`)
