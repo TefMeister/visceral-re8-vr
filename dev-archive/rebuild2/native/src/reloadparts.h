@@ -2,6 +2,7 @@
 // the 800 lines the build allows). The named numbers, the states, Pose and the small maths. Included by reload.cpp
 // ONLY: it keeps reload.cpp's anonymous namespace, so every name here stays private to that one file as before.
 #pragma once
+#include "switches.h"   // for reload.cpp, which stands at the size limit (its split is a board row)
 #include "base.h"
 
 #include <cmath>

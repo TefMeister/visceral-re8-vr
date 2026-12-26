@@ -34,6 +34,7 @@
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
 //   gunsonly     a quick slot holding the knife, a mine or a bomb counts as empty: the short grip is always a gun (2026-12-26, RE8-275)
 //   swappress    with a spot's second thing in hand a short press swaps for the spot's gun, a long one puts it away (2026-12-26, RE8-270)
+//   ltrelease    a long gun's magazine is let go by the left trigger with the left hand on it; B only on pistols (2026-12-26, RE8-286)
 //   magthrow     a magazine let go of leaves with the hand's swing and lands where it flies (2026-12-26, RE8-293); off = it falls straight
 //   twoshells    a pouch grab takes two shells and both go in by themselves (2026-12-26, RE8-296); off = one a grab, as before
 //   wallyield    ... and gives way beside a grip zone of the gun in hand (2026-12-26, F-691); off = it never gives way

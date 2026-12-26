@@ -3,6 +3,7 @@
 #include "reload.h"
 
 #include "floormag.h"
+#include "magrelease.h"
 #include "reloadparts.h"   // the named numbers, the states and the small maths (split off 2026-12-06)
 
 #include "ammo.h"
@@ -78,8 +79,7 @@ float g_return_t0 = -1.0f;
 bool g_pull_ok = false;
 Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
-Pose g_extra_fall;               // the old magazine let go: falls for FALL_S
-float g_extra_fall_t0 = -1.0f; Vec3 g_extra_fall_v{};   // RE8-293: thrown with the hand's swing
+Pose g_extra_fall; float g_extra_fall_t0 = -1.0f; Vec3 g_extra_fall_v{};   // the old magazine let go: falls for FALL_S; RE8-293: thrown with the hand's swing
 int g_extra_fall_rounds = 0;
 
 unsigned g_gun_generation = ~0u, g_player_generation = ~0u;
@@ -488,8 +488,8 @@ void frame() {
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
     const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
-    // 2026-12-22 (RE8-246 T1): the magazine's B is the TAP (let go before 0.25 s, bbutton.h); B's press only while that part is off
-    const bool lg_pressed = lg && !g_lg_was, b_pressed = bbutton::managing() ? bbutton::tapped() : b && !g_b_was;
+    const magrelease::Asked mag_ask = magrelease::rule().step(g.kind == nullptr || g.kind->shape == gun::Shape::PISTOL, bbutton::managing() ? bbutton::tapped() : b && !g_b_was, bridge::flag(bridge::S_L_TRIGGER), leftgrip::docked() == leftgrip::Part::MAG || leftgrip::docked() == leftgrip::Part::MAG_HC, lg, switches::off("ltrelease"));
+    const bool lg_pressed = lg && !g_lg_was, b_pressed = mag_ask.release;   // 2026-12-26 (RE8-286, magrelease.h): a long gun's magazine goes by the LEFT TRIGGER with the left hand on it; B (its tap, bbutton.h) only on pistols
     g_lg_was = lg;
     g_b_was = b;
     if (!ours) return;
@@ -551,7 +551,7 @@ void frame() {
     switch (g_st) {
     case St::SEATED:
         if (b_pressed && now >= g_dwell_until) {
-            bbutton::flick();   // Tefa 2026-12-22: "right thumb has to do a little flick when let go"
+            if (!mag_ask.by_trigger) bbutton::flick();   // Tefa 2026-12-22: "right thumb has to do a little flick when let go" (B's tap, bbutton.h)
             take_rounds_out();
             g_same = true;
             g_armed = false;
