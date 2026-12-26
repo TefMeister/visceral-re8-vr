@@ -7,6 +7,7 @@
 #include "bridge.h"
 #include "fingerwall.h"
 #include "gateload.h"
+#include "griprules.h"
 #include "gun.h"
 #include "json_mini.h"
 #include "jointwriter.h"
@@ -14,6 +15,7 @@
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
+#include "rack.h"
 #include "ready.h"
 #include "reload.h"
 #include "switches.h"
@@ -533,6 +535,17 @@ void pose() {
     const bool mag_there = reload::mag_seated();
     if (!mag_there && (near_part == Part::MAG || near_part == Part::MAG_HC)) near_part = Part::NONE;
     if (!mag_there && (g_docked == Part::MAG || g_docked == Part::MAG_HC)) undock("the magazine is not in the gun");
+    {   // 2026-12-26 (RE8-285 + RE8-287, griprules.h): a pistol's two-handed grip is not TAKEN with its magazine out or a rack due;
+        // one held already stays until LG is let go
+        const griprules::Gun rule{g.kind->shape == gun::Shape::PISTOL, mag_there, rack::due()};
+        const bool refused = !switches::off("griprules") && !griprules::may_start(rule) && g_docked != Part::GRIP;
+        static bool told = false;
+        if (refused && near_part == Part::GRIP) {
+            near_part = Part::NONE;
+            if (!told) LOGI("%s leftgrip: the two-handed grip of the %s is refused: %s", TAG, g.kind->name, griprules::why_not(rule));
+            told = true;
+        } else if (!refused) told = false;
+    }
     g_hand_in = near_part;
     write_state(gun_number(gun), seen);
     {   // the zones by the window's row names, for Enhanced VR Presence (zones_now())

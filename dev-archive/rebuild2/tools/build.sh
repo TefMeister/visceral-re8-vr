@@ -26,8 +26,8 @@ if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FA
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
-rm -f "$DLL" "$BUILD"/Release/{mathtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --target visceral_re8 mathtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{mathtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --target visceral_re8 mathtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -51,6 +51,8 @@ done
 "$BUILD/Release/holstertest.exe" || { echo "holstertest FAILED"; exit 1; }
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game
 "$BUILD/Release/journaltest.exe" || { echo "journaltest FAILED"; exit 1; }
+# when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game
+"$BUILD/Release/gripruletest.exe" || { echo "GRIP RULE TEST FAILED"; exit 1; }
 # picking a weapon tablet (RE8-246): the shipped src/tabletmath.h (native/tests/tablettest.cpp)
 "$BUILD/Release/tablettest.exe" || { echo "TABLET TEST FAILED"; exit 1; }
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC

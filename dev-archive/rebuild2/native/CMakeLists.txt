@@ -135,6 +135,12 @@ if(MSVC)
     target_compile_options(cardnumstest PRIVATE /utf-8 /W4)
 endif()
 
+# when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game
+add_executable(gripruletest EXCLUDE_FROM_ALL tests/gripruletest.cpp)
+if(MSVC)
+    target_compile_options(gripruletest PRIVATE /utf-8 /W4)
+endif()
+
 # what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game
 add_executable(holstertest EXCLUDE_FROM_ALL tests/holstertest.cpp)
 if(MSVC)
