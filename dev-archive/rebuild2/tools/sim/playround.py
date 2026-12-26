@@ -70,15 +70,33 @@ def apart(x, y):
     return evp.dist(x[0], y[0]) * 1000, math.degrees(2 * math.acos(dot))
 
 
-def dock_mag(m):
-    """the left hand to the seated magazine from below, LG once it is in the zone; True when it holds it"""
-    z, _ = R.zone_room(m, "mag"); hand = list(z); hand[1] -= 0.10; R.glide(hand, 0.8)
-    for _ in range(12):
-        s = evp.fresh_state(0.4); z = next(z for z in s["zones"] if z["id"] == "mag")
-        if evp.dist(s["lhand_w"][:3], z["w"]) < z["r"] * 0.7: break
-        hr, zr = evp.to_room(m, s["lhand_w"][:3]), evp.to_room(m, z["w"]); hand = [hand[k] + 0.8 * (zr[k] - hr[k]) for k in range(3)]; R.glide(hand, 0.3)
+def palm_fit(m, row="mag"):
+    """2026-12-26: where the PALM sits against the left command (zoneround.palm_offset: the zones measure the palm, about 5 cm
+    beside the wrist). The wrist steered onto the magazine's small zone lands the palm in the slide's big one; it only ever
+    worked while the hand wall's old fault (F-691) pushed the palm across."""
+    import zoneround as Z
+    Z.load_helpers()
+    o, how = Z.palm_offset(m, [row]); print("      the hand is steered by " + how)
+    return o
+
+
+def dock_mag(m, o=None):
+    """the left PALM to the seated magazine from below, LG once it is in the zone; True when it holds it"""
+    if o is None: o = palm_fit(m)
+    z, _ = R.zone_room(m, "mag"); hand = [z[k] - o[k] for k in range(3)]; hand[1] -= 0.10; R.glide(hand, 0.8)
+    import zoneround as Z
+    def mag_cm():
+        evp.fresh_state(0.3); q = next((q for q in Z.read_zstate().get("zones", []) if q.get("key") == "mag"), {})
+        return q.get("hand_cm", 99.0), q.get("r_cm", 4.6)
+    last = 99.0
+    for _ in range(20):                                  # up until the game's own distance says the palm is well inside (or past its nearest)
+        hand[1] += 0.01; R.glide(hand, 0.2)
+        d, r = mag_cm()
+        if d <= r * 0.7: break
+        if d > last + 0.05: hand[1] -= 0.01; R.glide(hand, 0.2); break
+        last = d
     R.pup("set", "lg=1"); time.sleep(0.8)
-    return bool(evp.fresh_state().get("dock")), hand
+    return evp.fresh_state().get("dock") == 4, hand
 
 
 def into_well(m):
@@ -261,7 +279,13 @@ def bombhip():
     """RE8-260: a throwable (its item number as the second word) put away and drawn by RG at the left hip never goes off; thrown from the
     front by RG it does not either, by RT held and let go it does (RE8-262), and a gun drawn right after has its parts (RE8-261)"""
     item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
-    for hold in (0.15, 0.8):
+    # 2026-12-26 (RE8-275): a quick slot holding a bomb counts as EMPTY for the grip (bombs come by the long grip at their own spot and
+    # by their cards), so RG at the left hip no longer puts this one away or draws it: both presses must leave it in the hand.
+    n0 = log_len(); right(lh); R.pup("tap", "rg", "0.15"); time.sleep(1.0); empty = any("counted as empty" in l for l in log_since(n0, "holsters: RG"))
+    if empty:
+        check(name() == it, "RG 0.15 s at the left hip: the bomb's slot counts as empty, it stays in the hand ('%s')" % name())
+        R.pup("tap", "rg", "0.80"); time.sleep(1.4); check(name() == it, "RG 0.80 s there: the same ('%s')" % name()); right(HOLD_R); time.sleep(0.8)
+    for hold in (() if empty else (0.15, 0.8)):
         right(lh); R.pup("tap", "rg", "%.2f" % hold); time.sleep(hold); ok, w = stays("", 2.0)
         if name() not in ("", it):   # 2026-12-25: the spot belongs to another gun (one given earlier took the quick slot): RG draws that one, rightly
             print("NOT RUN: the left hip holds '%s', not the throwable: run this check first, from a fresh save" % name()); bad.append("not run"); return

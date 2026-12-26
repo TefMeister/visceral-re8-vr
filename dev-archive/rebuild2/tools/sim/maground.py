@@ -48,6 +48,13 @@ def st(*keys, wait=0.45):
 def tap_b():
     subprocess.run([sys.executable, os.path.join(HERE, "puppet.py"), "tap", "b", "0.12"], capture_output=True)
 
+# 2026-12-26 (RE8-286, native/src/magrelease.h): B lets only a PISTOL's magazine go; a long gun's goes by the LEFT TRIGGER with the
+# left hand docked on it and the grip held. release() presses what the gun in hand answers to.
+PISTOLS = ("LEMI", "M1911", "V61", "USM-AI", "STAKE", "Samurai")
+def release(name):
+    if name in PISTOLS: tap_b()
+    else: subprocess.run([sys.executable, os.path.join(HERE, "puppet.py"), "tap", "lt", "0.25"], capture_output=True)
+
 def pose_at(t0, dy=0.0):
     return [t0[0], t0[1] + dy, t0[2]] + list(t0[3:7])
 
@@ -77,7 +84,7 @@ def one(name, item, short):
         say(lg=1); time.sleep(1.2)
         s = st("dock", "mag")
     if not s["dock"]: say(lg=0, puppet=0, pose=None); return name, "did not dock (dock %s)" % s["dock"], False
-    tap_b()
+    release(name)
     out = [st("mag")["mag"] % 10]
     for dy in (-0.06, -0.12, -0.20, -0.30):
         say(pose=pose_at(t0, dy)); out.append(st("mag")["mag"] % 10)

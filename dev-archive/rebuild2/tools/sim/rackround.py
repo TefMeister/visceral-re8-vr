@@ -71,8 +71,17 @@ if __name__ == "__main__":
             if ((evp.fresh_state().get("part") or {}).get("game_p") or 0) > 0.6: break   # the slide stays back: empty
         time.sleep(0.8); print("shot empty after", _ + 1, "pulls; slide", (evp.fresh_state().get("part") or {}).get("game_p"))
     s = evp.fresh_state(); print("gun", s.get("gun"), "mag", s.get("mag"), "rack", s.get("rack"), "part", (s.get("part") or {}).get("game_p"))
-    pup("tap", "b", "0.12"); time.sleep(2.5)
-    print("1 B, nobody under it: mag", evp.fresh_state().get("mag"))
+    if gun[0] in M.PISTOLS:
+        pup("tap", "b", "0.12"); time.sleep(2.5)
+        print("1 B, nobody under it: mag", evp.fresh_state().get("mag"))
+    else:   # 2026-12-26 (RE8-286): a long gun's magazine goes by the left hand on it + LG + the LEFT TRIGGER; B does nothing to it
+        pup("tap", "b", "0.12"); time.sleep(1.0); print("1a B on a long gun: mag", evp.fresh_state().get("mag"), "(0 = it stayed in, as it must)")
+        import playround as P
+        ok, hand = P.dock_mag(m); pup("tap", "lt", "0.25"); time.sleep(0.7)
+        for _ in range(5): hand[1] -= 0.06; glide(hand, 0.2)
+        print("1b the hand on it (%s), LG + LT, pulled down: mag" % ok, evp.fresh_state().get("mag"))
+        pup("set", "lg=0"); time.sleep(2.5)
+        print("1c let go: mag", evp.fresh_state().get("mag"))
     glide([-0.20, 1.08, -0.02]); pup("set", "lg=1"); time.sleep(1.0)
     print("2 LG at the pouch: mag", evp.fresh_state().get("mag"))
     well, _ = zone_room(m, "well")

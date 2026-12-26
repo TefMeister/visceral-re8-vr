@@ -79,15 +79,14 @@ def old_in_the_palm(name):
     """RE8-252: the swap as in play: a SPARE from the pouch, the hand with it to the seated magazine (it docks there by itself),
     B, pulled down: the spare goes in and the OLD one stays in the palm. True when it is there (state 20)."""
     gun(name); m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
+    import playround as P
+    o = P.palm_fit(m)                                   # 2026-12-26: by the palm, not the wrist (playround.dock_mag says why)
     R.glide([-0.20, 1.08, -0.02]); R.pup("set", "lg=1"); time.sleep(1.0)
     spare = evp.fresh_state().get("mag")
-    z, _ = R.zone_room(m, "mag"); hand = list(z); hand[1] -= 0.10; R.glide(hand, 0.8)     # from below: the slide's zone is right above
-    for _ in range(12):
-        s = evp.fresh_state()
-        if s.get("dock"): break
-        z = next(z for z in s["zones"] if z["id"] == "mag")
-        hr, zr = evp.to_room(m, s["lhand_w"][:3]), evp.to_room(m, z["w"])
-        hand = [hand[k] + 0.8 * (zr[k] - hr[k]) for k in range(3)]; R.glide(hand, 0.4)
+    z, _ = R.zone_room(m, "mag"); hand = [z[k] - o[k] for k in range(3)]; hand[1] -= 0.10; R.glide(hand, 0.8)     # from below: the slide's zone is right above
+    for _ in range(14):
+        if evp.fresh_state(0.3).get("dock"): break
+        hand[1] += 0.012; R.glide(hand, 0.25)
     dock = evp.fresh_state().get("dock"); R.pup("tap", "b", "0.12"); time.sleep(0.8)
     for _ in range(5): hand[1] -= 0.06; R.glide(hand, 0.3)
     time.sleep(1.0); end = evp.fresh_state().get("mag")
