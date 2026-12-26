@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands (2026-12-23)
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-26):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 317): holding B opens eight drawn cards round your hand, four guns, bomb, mine, knife and med drink, each with its live ammo, and the hand picks one. A longer grip at a holster draws a second weapon; behind the right hip sits the med drink, behind the left the journal. The Handcannon, the GM 79 and the Wolfsbane are opened and loaded by hand. Checked by the robot's hands on the pretend headset; not worn yet.
+**Newest (2026-12-26):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 317): holding B opens eight drawn cards round your hand, four guns, bomb, mine, knife and med drink, each with its live ammo, and the hand picks one. A longer grip at a holster draws a second weapon; behind the right hip sits the med drink, behind the left the journal. The Handcannon, the GM 79 and the Wolfsbane are opened and loaded by hand. Every gun's grip zones were then proven by the robot's own hand on the pretend headset; not worn yet.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
