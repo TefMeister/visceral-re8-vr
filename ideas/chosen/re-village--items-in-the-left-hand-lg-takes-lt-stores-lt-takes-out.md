@@ -5,7 +5,7 @@ From: the ideas repo, `games/re-village.md` (<https://github.com/TefMeister/mod-
 
 `[raw]` · `[looks doable]` — *the left-hand pose system exists; the inventory calls are not checked*
 
-**Tefa, 2026-12-26 (picking from the numbered list):** *"free hand grip takes the item into hand, while holding grip, press trigger to add to inventory, letting go of grip puts the item back in the game world. items must travel to Ethan's hand - when pressing grip after interaction button appears, item must raise up sligthy and curve smoothly in it's trajectory while travelling to Ethan, ending up in his hand in a saved pose. no LT takes out. (said under number 36; the words describe this idea: asked which was meant)"*
+**Tefa, 2026-12-26 (picking from the numbered list):** *"free hand grip takes the item into hand, while holding grip, press trigger to add to inventory, letting go of grip puts the item back in the game world. items must travel to Ethan's hand - when pressing grip after interaction button appears, item must raise up sligthy and curve smoothly in it's trajectory while travelling to Ethan, ending up in his hand in a saved pose. no LT takes out. (said under number 36; the words describe this idea. Asked whether 36 is wanted too, Tefa: "keep both")"*
 
 **What Tefa said (2026-10-27):** after the guns, items get the same hand poses per spot; the left grip takes an item, the
 left trigger while holding it puts it into the inventory, and the left trigger takes it out again.
