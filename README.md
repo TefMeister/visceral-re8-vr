@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands (2026-12-23)
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-25):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 310): no round is lost or mixed up any more, whatever is dropped, swapped, put away or loaded in the middle of a reload; a bomb drawn from the hip stays in the hand, and the holsters stand still while a menu is open. Checked with the robot's hands on the pretend headset; not worn yet. Written next, not yet run in the game: hand reloads for the last three guns that open to load, the Handcannon, the GM 79 grenade launcher and the Wolfsbane revolver.
+**Newest (2026-12-26):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 317): holding B opens eight drawn cards round your hand, four guns, bomb, mine, knife and med drink, each with its live ammo, and the hand picks one. A longer grip at a holster draws a second weapon; behind the right hip sits the med drink, behind the left the journal. The Handcannon, the GM 79 and the Wolfsbane are opened and loaded by hand. Checked by the robot's hands on the pretend headset; not worn yet.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
