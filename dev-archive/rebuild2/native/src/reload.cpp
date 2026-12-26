@@ -79,7 +79,7 @@ bool g_pull_ok = false;
 Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
 Pose g_extra_fall;               // the old magazine let go: falls for FALL_S
-float g_extra_fall_t0 = -1.0f;
+float g_extra_fall_t0 = -1.0f; Vec3 g_extra_fall_v{};   // RE8-293: thrown with the hand's swing
 int g_extra_fall_rounds = 0;
 
 unsigned g_gun_generation = ~0u, g_player_generation = ~0u;
@@ -337,7 +337,7 @@ void drop_extra(const Pose& hand, bool have_hand) {
     else {
         bank(g_extra_rounds);
         say("the old magazine is let go: it falls (its %.0f round(s) go back to the carried ammo)", (float)g_extra_rounds);
-        if (have_hand) { g_extra_fall = mul(hand, hold()); g_extra_fall_t0 = now_s(); g_extra_fall_rounds = g_extra_rounds; }
+        if (have_hand) { g_extra_fall = mul(hand, hold()); g_extra_fall_t0 = now_s(); g_extra_fall_rounds = g_extra_rounds; g_extra_fall_v = floormag::throw_speed(); }
     }
     g_extra = Extra::NONE;
     g_extra_rounds = 0;
@@ -443,7 +443,7 @@ Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p +
 void home() { seat_rounds(!g_same, g_mag_rounds); g_mag_rounds = 0; g_restore = RESTORE_FRAMES; g_left_out.erase(g_gun_id); }
 int look_rounds() { return g_same ? g_mag_rounds : std::max(1, ammo::capacity()); }   // RE8-225: a fresh one is full; its rounds are only counted once it is home
 // the magazine that was in the gun or the hand drops from there; its rounds go back to the carried ammo
-void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = Vec3{0, 0, 0}; g_fall_rounds = look_rounds(); bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
+void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = floormag::throw_speed(); g_fall_rounds = look_rounds(); bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
 // a magazine in the hand at the well: on its path when the track has a finish mark (not for the app's own move), else in
 void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const char* why) {
     const auto v = puppet::track_view(GUIDE_MOVE);
@@ -563,7 +563,7 @@ void frame() {
                 leftgrip::release("B: the magazine comes out onto the hand");
                 set_state(St::PULLED, g_extra == Extra::SPARE ? "B with the hand docked and a spare in it" : "B with the hand docked under it");
             } else {
-                drop_mag(seat, "B with no hand under it: it drops");
+                drop_mag(seat, "B with no hand under it: it drops"); g_fall_v = Vec3{0, 0, 0};   // out of the gun, not out of a hand: no throw
             }
             break;
         }
@@ -785,7 +785,7 @@ void pose() {
         pool::mag_copy(s.p, s.q, g_extra_rounds);
     } else if (g_extra_fall_t0 >= 0.0f) {
         const float t = now - g_extra_fall_t0;
-        const Vec3 at = g_extra_fall.p + Vec3{0, -0.5f * GRAVITY * t * t, 0};
+        const Vec3 at = g_extra_fall.p + scaled(g_extra_fall_v, t) + Vec3{0, -0.5f * GRAVITY * t * t, 0};
         if (t > FALL_S) g_extra_fall_t0 = -1.0f;
         else if (floormag::reached(at)) { floormag::land(at, g_extra_fall.q, g_extra_fall_rounds); g_extra_fall_t0 = -1.0f; }
         else pool::mag_copy(at, g_extra_fall.q, g_extra_fall_rounds);

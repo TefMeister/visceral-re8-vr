@@ -1,11 +1,14 @@
 // floormag.cpp -- see floormag.h
 #include "floormag.h"
 
+#include "bridge.h"
 #include "gun.h"
+#include "leftgrip.h"
 #include "paths.h"
 #include "pool.h"
 #include "ready.h"
 #include "switches.h"
+#include "throwmath.h"
 
 #include <cmath>
 #include <cstdio>
@@ -113,8 +116,29 @@ void land(const Vec3& world, const Quat& turn, int rounds) {
              g.kind != nullptr ? g.kind->name : "gun", l->p.x, l->p.y, l->p.z, g_floor_y, g_landed, LIE_S, pool::mag_copy_ready(1) ? "ready" : "NOT made yet: nothing is drawn");
 }
 
+// RE8-293 (2026-12-26): the left controller's way through the game world, for a magazine thrown away (throwmath.h)
+throwmath::Swing g_swing;
+int g_throws = 0;
+Vec3 g_last_throw{};
+
+Vec3 throw_speed() {
+    if (switches::off("floormag") || switches::off("magthrow")) return Vec3{0, 0, 0};
+    const throwmath::V v = g_swing.speed();
+    g_last_throw = Vec3{v.x, v.y, v.z};
+    if (v.x != 0.0f || v.y != 0.0f || v.z != 0.0f) {
+        ++g_throws;
+        if (g_lines++ < MAX_LINES) LOGI("%s floormag: the magazine is thrown: it leaves the hand at %.1f m/s (%.1f %.1f %.1f)", TAG, length(g_last_throw), v.x, v.y, v.z);
+    }
+    return g_last_throw;
+}
+
 void pose() {
     if (switches::off("floormag")) return;
+    {   // the hand's place every picture (the controller itself, never the app's hand); asleep or not known = forgotten
+        Vec3 hand{};
+        if (!bridge::flag(bridge::S_LEFT_ASLEEP) && leftgrip::controller_left(hand)) g_swing.add({hand.x, hand.y, hand.z}, now_s());
+        else g_swing.forget();
+    }
     read_settings();
     const auto& player = ready::now();
     if (player.generation != g_generation) {   // another scene: what lay there is gone with it
@@ -135,9 +159,10 @@ std::string state_json() {
     int n = 0;
     const Lying* last = nullptr;
     for (const Lying& k : g_lying) if (k.since >= 0.0f) { ++n; if (last == nullptr || k.since > last->since) last = &k; }
-    char text[200];
-    std::snprintf(text, sizeof text, ",\"floormag\":{\"n\":%d,\"landed\":%d,\"copy\":%s,\"floor_y\":%.3f,\"at\":[%.3f,%.3f,%.3f]}", n, g_landed,
-                  pool::mag_copy_ready(1) ? "true" : "false", g_floor_ok ? g_floor_y : 0.0f, last ? last->p.x : 0.0f, last ? last->p.y : 0.0f, last ? last->p.z : 0.0f);
+    char text[320];
+    std::snprintf(text, sizeof text, ",\"floormag\":{\"n\":%d,\"landed\":%d,\"copy\":%s,\"floor_y\":%.3f,\"at\":[%.3f,%.3f,%.3f],\"throws\":%d,\"throw_v\":[%.2f,%.2f,%.2f]}", n, g_landed,
+                  pool::mag_copy_ready(1) ? "true" : "false", g_floor_ok ? g_floor_y : 0.0f, last ? last->p.x : 0.0f, last ? last->p.y : 0.0f, last ? last->p.z : 0.0f,
+                  g_throws, g_last_throw.x, g_last_throw.y, g_last_throw.z);
     return text;
 }
 

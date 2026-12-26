@@ -135,6 +135,12 @@ if(MSVC)
     target_compile_options(cardnumstest PRIVATE /utf-8 /W4)
 endif()
 
+# the hand's swing for a thrown magazine (RE8-293): the shipped src/throwmath.h, no game
+add_executable(magthrowtest EXCLUDE_FROM_ALL tests/magthrowtest.cpp)
+if(MSVC)
+    target_compile_options(magthrowtest PRIVATE /utf-8 /W4)
+endif()
+
 # two shells per pouch grab (RE8-296): the shipped src/shellrules.h, no game
 add_executable(shellruletest EXCLUDE_FROM_ALL tests/shellruletest.cpp)
 if(MSVC)
