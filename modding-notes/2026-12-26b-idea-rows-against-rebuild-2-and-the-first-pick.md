@@ -74,3 +74,40 @@ Zones tab). If case 1 fails, the fault is the zone's place, not the rule.
 3. Tefa's answers of 2026-12-25, still unbuilt: RE8-270, RE8-275, RE8-220, RE8-268.
 4. RE8-296 (two shells, pushed in by themselves), then RE8-286 (long-gun magazines by LG + LT), then RE8-293's throw.
 5. The ports RE8-227 and RE8-230, which RE8-295 and RE8-301 then ride on.
+
+## 6. The same afternoon: Tefa turned the rule round, and b318 was built and run (/lm, pretend headset)
+
+Section 4's rule came from the October idea pages. Shown the test, Tefa, 2026-12-26: "sorry i think that is the old way - i
+need LG to grip the mag when it's in the gun, regardless of the racking status, so even when the slide is half way pulled
+back, the bottom of the mag can still be gripped as long as it is in the weapon chamber"; then: "if the old two handed grip
+can be used ONLY when no mag is in the gun, please use that".
+
+**As built (b318; build library number b312 of feature RE8-285):**
+- magazine IN: the left hand takes the magazine's bottom. The rack and the slide decide nothing. The two-handed zone is not
+  even measured (`leftgrip.cpp nearest()`), so it can never be "nearer" than the magazine.
+- magazine OUT: the magazine zone cannot be taken (as before), and the old two-handed grip takes its place, on a pistol
+  that has a kept two-handed hold in `gripdata.txt`. Today that is the LEMI alone.
+- a two-handed grip held while a magazine goes in stays until LG is let go (rule-tested only: the robot's one left hand
+  cannot do both).
+- `griprules.h` holds the rule (20 no-game checks); switch `griprules` in off.txt gives a pistol no two-handed grip at all,
+  as from 2026-12-01 until today. No tuning file of Tefa's is changed: the zone's size (7 cm) is a named number in the header
+  unless `zones.json` gives the gun's `grip` row its own.
+
+**Seen** `[verified-live 2026-12-26, simulator, robot hands, hand wall off, n=1 each]`, `tools/sim/gripround.py`:
+- magazine in: the rows are slide, slide-left, magazine, well; the palm wakes the magazine at its edge, LG docks on it.
+- B, the magazine falls: the two-handed row appears; the palm wakes it 0.2 cm inside its edge, LG docks (dock 1), LG up frees.
+- a fresh magazine in: the two-handed row is gone; LG at its old place takes nothing; the log says the hold is the magazine's bottom.
+- shot dry, a fresh magazine in, the rack due, the slide at 0.67 of its travel: LG docks on the magazine (dock 4) with the rack still due.
+- RE8-284: a rack due on the LEMI, the M1911 into the hand, the LEMI back: still due (kept 10) `[n=2 today]`.
+- `reloadsuite.sh short`: 15 of 15, from a fresh start with the hand wall on. Tefa's zones.json and both learned-hold files:
+  the same checksums before and after.
+
+**Not established:** how the two-handed hold LOOKS and feels (never worn; the hold is b178's of 2026-10-25); the same with the
+hand wall ON (F-691 pushes the palm off the zones beside the right hand); the other pistols (no kept hold, so no zone); the
+magazine's row stays listed (and its sphere drawn) with the magazine out, as before this build, though it cannot be taken.
+A first run the same hour, before the turn-round and after my own test had left a rack due, showed four suite lines failing:
+leftovers of the test order, gone from a fresh start.
+
+**The reader** (one background helper, read-only) wrote `engine-research/inbox/2026-12-26-reader-re8-296-two-shells-plan.md`:
+two shells per pouch grab need one more drawable copy per shotgun in the pool (44 -> 48), a between-state in shells.cpp, and
+nothing in rack.cpp `[inferred-static, the reader's]`. Not acted on yet.

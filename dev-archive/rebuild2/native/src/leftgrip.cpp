@@ -15,7 +15,6 @@
 #include "paths.h"
 #include "pool.h"
 #include "puppet.h"
-#include "rack.h"
 #include "ready.h"
 #include "reload.h"
 #include "switches.h"
@@ -253,7 +252,7 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     case Part::SLIDE_LEFT: z.r = kind.shape == gun::Shape::PISTOL && kind.rack ? SLIDE_LEFT_ZONE_M : 0.0f; break;
     case Part::MAG:
     case Part::MAG_HC: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
-    case Part::GRIP: z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : 0.0f; break;
+    case Part::GRIP: z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : switches::off("griprules") ? 0.0f : griprules::PISTOL_GRIP_ZONE_M; break;   // RE8-285: a pistol's, only with its magazine out (nearest())
     default: break;
     }
     const bool builtin = z.r > 0.0f;
@@ -428,7 +427,11 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     auto h = g_holds.find(key(kind.id, Part::GRIP));
     // 2026-12-14 (RE8-140): a pump gun with no kept hold yet: the front grip zone sits on the pump's own joint (rebuild 2
     // has holds for the LEMI only; with no anchor the zone was never there, so the first hold could never be taken)
-    if (h != g_holds.end()) {
+    // 2026-12-26 (RE8-285 + RE8-287, Tefa: "if the old two handed grip can be used ONLY when no mag is in the gun, please use that"):
+    // on a pistol the two-handed zone is there only with the magazine out (or while it is still held): with the magazine in it is
+    // not even measured, so it can never be "nearer" than the magazine's bottom, which the hand takes then
+    const bool grip_there = kind.shape != gun::Shape::PISTOL || g_docked == Part::GRIP || griprules::may_start({true, reload::mag_seated()});
+    if (h != g_holds.end() && grip_there) {
         Vec3 at = rp + rotate(rq, h->second.p);
         Quat turn{0, 0, 0, 1};
         breech::carry_hand(Part::GRIP, at, turn);   // the GM 79's front grip swings with its barrel
@@ -535,16 +538,11 @@ void pose() {
     const bool mag_there = reload::mag_seated();
     if (!mag_there && (near_part == Part::MAG || near_part == Part::MAG_HC)) near_part = Part::NONE;
     if (!mag_there && (g_docked == Part::MAG || g_docked == Part::MAG_HC)) undock("the magazine is not in the gun");
-    {   // 2026-12-26 (RE8-285 + RE8-287, griprules.h): a pistol's two-handed grip is not TAKEN with its magazine out or a rack due;
-        // one held already stays until LG is let go
-        const griprules::Gun rule{g.kind->shape == gun::Shape::PISTOL, mag_there, rack::due()};
-        const bool refused = !switches::off("griprules") && !griprules::may_start(rule) && g_docked != Part::GRIP;
-        static bool told = false;
-        if (refused && near_part == Part::GRIP) {
-            near_part = Part::NONE;
-            if (!told) LOGI("%s leftgrip: the two-handed grip of the %s is refused: %s", TAG, g.kind->name, griprules::why_not(rule));
-            told = true;
-        } else if (!refused) told = false;
+    {   // 2026-12-26 (RE8-285 + RE8-287, griprules.h): one line when a pistol's two-handed grip comes or goes with its magazine
+        static int was = -1;
+        const int there = g.kind->shape == gun::Shape::PISTOL && !switches::off("griprules") ? (mag_there ? 0 : 1) : -1;
+        if (there != was && there >= 0 && was >= 0) LOGI("%s leftgrip: the %s's magazine is %s: the left hand's hold is %s", TAG, g.kind->name, mag_there ? "in" : "out", mag_there ? "the magazine's bottom" : "the two-handed grip");
+        was = there;
     }
     g_hand_in = near_part;
     write_state(gun_number(gun), seen);
