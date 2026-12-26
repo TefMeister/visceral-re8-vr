@@ -49,6 +49,20 @@ struct Press {
     }
 };
 
+// 2026-12-26 (RE8-270 b, Tefa: "long grip puts it away, press swaps for the gun"): what a press in a spot can mean, from four facts:
+//   second        the spot has a second thing
+//   main_there    its quick slot holds a gun (RE8-275: the knife, a mine or a bomb in the slot counts as none)
+//   main_in_hand  ... and that gun is what the hand holds
+//   second_in_hand  the spot's second thing is what the hand holds
+// With the second thing in hand at its own spot: a short press draws the spot's gun, only the long one puts the thing away. With no
+// gun in the slot there is nothing to swap for, so any press puts it away at once (as before).
+inline Means means_of(bool second, bool main_there, bool main_in_hand, bool second_in_hand) {
+    if (!second) return Means::ONLY_MAIN;
+    if (main_there && main_in_hand) return Means::ONLY_MAIN;          // the gun goes away; a hold does nothing more
+    if (second_in_hand) return main_there ? Means::TWO : Means::ONLY_SECOND;
+    return Means::TWO;
+}
+
 // 2026-12-26 (F-693, RE8-339): THE HEAD THE SPOTS HANG FROM WHILE THE APP FLIES. It is kept from the first frame the app says fly
 // AND the player is in play: with the app's fly left on over a restart of the game, the head was kept while the game was still
 // loading (not where it is in play), and the four spots and the pouch hung from there, out of reach, the whole run. A new player

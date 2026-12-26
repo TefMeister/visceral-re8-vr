@@ -32,6 +32,8 @@
 //   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
 //   magrounds    the magazine out of the gun looks as full as its own rounds (2026-12-25, RE8-225)
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
+//   gunsonly     a quick slot holding the knife, a mine or a bomb counts as empty: the short grip is always a gun (2026-12-26, RE8-275)
+//   swappress    with a spot's second thing in hand a short press swaps for the spot's gun, a long one puts it away (2026-12-26, RE8-270)
 //   wallyield    ... and gives way beside a grip zone of the gun in hand (2026-12-26, F-691); off = it never gives way
 //   heldplay     the app's fly keeps the head for the holster spots only once in play (2026-12-26, F-693); off = at once
 //   gunsounds    each gun's own handling sounds: slide, pump, bolt, magazine, rounds (2026-12-25, RE8-226)
@@ -98,7 +100,7 @@
 #include "heal.h"
 #include "holsters.h"
 #include "padpress.h"
-#include "quickcross.h"
+#include "crosshide.h"
 #include "reload.h"
 #include "rack.h"
 #include "leanrec.h"
@@ -165,7 +167,7 @@ void measure() {                                   // after the joints are writt
 
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
-    if (!switches::off("quickcross")) { quickcross::install(); quickcross::pose(); }   // 2026-12-22 (RE8-220): the cross as the four holster points
+    if (!switches::off("crosshide")) { crosshide::install(); crosshide::pose(); }   // 2026-12-26 (RE8-220): the old four-name cross is out (the cards took its place); the game's own cross stays hidden
     if (!switches::off("handpose")) handpose::pose();   // 2026-12-09: before fingers: a hand at a spot is this part's
     if (!switches::off("fingers")) fingers::pose();
     if (!switches::off("carryarms")) carryarms::pose();

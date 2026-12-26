@@ -119,9 +119,15 @@ MO* slot_item(int s, const char* who) {
     }
     MO* item = gunpick::as_item_core(got);
     auto* td = item != nullptr ? item->get_type_definition() : nullptr;
-    // RE8-220: any weapon of the slot comes out (the knife too, as b178), not only guns
     if (td == nullptr || !td->is_derived_from("app.WeaponCore")) {
         if (who) LOGI("%s holsters: %s %s: quick slot %s holds %s, not a weapon: nothing done", TAG, who, sp.key, sp.slot, type_name(item).c_str());
+        return nullptr;
+    }
+    // RE8-275 (2026-12-26, Tefa: "remove knife from being able to go to the main weapons selection ... no option to equip the bomb,
+    // mine or knife"): the short grip is always a gun. A slot the game (or the case) filled with the knife, a mine or a bomb counts as
+    // empty here: those come by the long grip and by their own cards. The game's slot itself is left alone. Switch "gunsonly".
+    if (const Thing t = things::of_item(item_id(item)); t != Thing::NONE && !switches::off("gunsonly")) {
+        if (who) LOGI("%s holsters: %s %s: quick slot %s holds the %s, no gun: counted as empty (it comes by the long grip and its card)", TAG, who, sp.key, sp.slot, things::name(t));
         return nullptr;
     }
     return item;
@@ -188,9 +194,11 @@ holstermath::Means means(int s) {
     const Thing second = switches::off("seconditems") ? Thing::NONE : g_second[s];
     if (second == Thing::NONE) return Means::ONLY_MAIN;
     MO* main = slot_item(s, nullptr);
-    if (main != nullptr && (in_hand(main) || things::of_item(item_id(main)) == second)) return Means::ONLY_MAIN;
+    if (main != nullptr && things::of_item(item_id(main)) == second) return Means::ONLY_MAIN;   // only with "gunsonly" off: the slot holds the second thing itself
     MO* other = second != Thing::MED ? things::in_case(second) : nullptr;
-    return other != nullptr && in_hand(other) ? Means::ONLY_SECOND : Means::TWO;
+    // RE8-270 b (2026-12-26): with the second thing in hand a short press swaps for the spot's gun, the long one puts it away
+    if (switches::off("swappress")) return main != nullptr && in_hand(main) ? Means::ONLY_MAIN : other != nullptr && in_hand(other) ? Means::ONLY_SECOND : Means::TWO;
+    return holstermath::means_of(true, main != nullptr, main != nullptr && in_hand(main), other != nullptr && in_hand(other));
 }
 
 Quat qnorm(Quat q) {

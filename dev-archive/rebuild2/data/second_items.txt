@@ -2,7 +2,8 @@
 # spot draws the main weapon as ever (RE8-270; native/src/holsters.h). Read again within half a second of a change.
 # One line a spot: right_shoulder, right_hip, left_shoulder. The left hip has none. No line, or "none" = one meaning, no waiting.
 # Things: knife pipebomb mine flash grenade med none
-# A first guess, Tefa chooses. (The left shoulder's quick slot holds the knife as the game sets it: while it does, both presses are the knife.)
-left_shoulder knife
-right_hip pipebomb
-right_shoulder mine
+# Tefa 2026-12-25: "knife right hip, bomb right shoulder, mine left shoulder". With one of them in hand at its spot a short press swaps
+# for the spot's gun, the long one puts it away. A quick slot holding the knife, a mine or a bomb counts as empty (RE8-275).
+right_hip knife
+right_shoulder pipebomb
+left_shoulder mine

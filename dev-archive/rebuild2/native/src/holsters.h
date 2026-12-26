@@ -24,7 +24,7 @@
 // nor throw any more (re8_vr.lua, lua/visceral_re8_throw.lua); what follows still holds for the press that draws one or puts it away.
 // So RG is not handed over as aim (aim_back() -> the bridge's S_BLOCK_AIM) while the open hand is in a spot, and through a press
 // made there when a throwable is drawn or in hand, until RG is let go. A throwable's own spot takes it back like a gun's.
-// The quick-slot cross as the four holster points is quickcross.cpp.
+// The quick-slot cross as the four holster points (quickcross.cpp) came out 2026-12-26 (RE8-220): the weapon cards took its place (tablets.h); crosshide.cpp keeps the game's own cross hidden.
 // TWO THINGS A SPOT (2026-12-25, RE8-270, Tefa: "is there a way to add knife, land mine, pipe bomb, as alternitive to the 3 main
 // hlosters, all except left hip - drawn with the long hold of RG?"): a short press, or the hand pulled out of the spot, is the quick slot's
 // weapon as ever; RG held HOLD_S in the spot is the spot's SECOND thing (holstermath.h, the rule; native/tests/holstertest.cpp). Which thing

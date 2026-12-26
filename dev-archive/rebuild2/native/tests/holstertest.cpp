@@ -109,6 +109,19 @@ int main() {
         check(holstermath::nearest(gone, r, 3, 0, 1.4f) == -1, "a hand that is not there is in none");
         check(holstermath::nearest(nan, r, 3, 0, 1.4f) == -1, "nor one with no place");
     }
+    // RE8-270 b: what a press can mean
+    {
+        using holstermath::means_of;
+        check(means_of(false, true, false, false) == Means::ONLY_MAIN && means_of(false, false, false, false) == Means::ONLY_MAIN, "no second thing: one meaning, no waiting");
+        check(means_of(true, true, true, false) == Means::ONLY_MAIN, "the spot's gun in hand: a press puts it away at once");
+        check(means_of(true, true, false, false) == Means::TWO, "another gun or nothing in hand: short = the gun, long = the second thing");
+        check(means_of(true, true, false, true) == Means::TWO, "the second thing in hand: short swaps for the gun, long puts it away (Tefa 2026-12-25)");
+        check(means_of(true, false, false, true) == Means::ONLY_SECOND, "... with no gun in the slot: any press puts it away");
+        check(means_of(true, false, false, false) == Means::TWO, "no gun in the slot, hands empty: the long press still draws the second thing");
+        // played through: the knife in hand at the right hip, a short press = the main weapon (the gun), a long one = the second (away)
+        check(is(play({.let_go = 0.10f, .means = means_of(true, true, false, true)}), 1, 0, 0.10f), "knife in hand, short press: the spot's gun");
+        check(is(play({.means = means_of(true, true, false, true)}), 0, 1, holstermath::HOLD_S), "knife in hand, held: put away");
+    }
     // F-693: the head kept while the app flies
     {
         holstermath::HeldHead h;
