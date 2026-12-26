@@ -24,3 +24,66 @@ One line per idea, so nothing is offered twice.
 2026-09-26: moved here from `re-village-scope-vr`, on Tefa's word that these ideas are for the future Visceral Village playthrough, not the scope.
 - 2026-10-15 chosen `re-village--a-domed-scope-glass-and-a-scope-tube-that-catches-light-and-shadow` - A domed scope glass, and a scope tube that catches light and shadow
 - 2026-10-15 chosen `re-village--a-light-scope-for-lower-end-pcs-the-game-s-own-scope-view-just-the-rou` - A light scope for lower-end PCs: the game's own scope view, just the round glass
+- 2026-12-26 killed `all-games--left-and-right-handed-profiles` - Left- and right-handed profiles (the ideas page says killed)
+- 2026-12-26 chosen `re-village--the-gun-remembers-it-still-needs-racking-after-a-weapon-swap` - The gun remembers it still needs racking after a weapon swap
+- 2026-12-26 chosen `re-village--kick-boxes-to-break-them-by-height` - Kick boxes to break them, by height
+- 2026-12-26 dropped `re-village--holsters-like-re2-with-a-four-point-quick-slot-hud-and-the-d-pad-moved` - ⭐ Holsters like RE2, with a four-point quick-slot HUD and the D-pad moved to the controllers
+- 2026-12-26 chosen `re-village--a-calm-start-only-the-intro-logos-held-while-the-game-loads-then-strai` - A calm start: only the intro logos, held while the game loads, then straight to the main menu
+- 2026-12-26 dropped `re-village--the-quick-slot-cross-in-the-middle-of-the-view-shown-while-the-thumb-r` - The quick-slot cross in the middle of the view, shown while the thumb rests, only the chosen slot
+- 2026-12-26 chosen `re-village--hand-poses-that-change-with-the-bolt-stage-and-the-magazine-distance` - Hand poses that change with the bolt stage and the magazine distance
+- 2026-12-26 chosen `re-village--the-game-never-takes-the-camera-away-from-the-headset` - The game never takes the camera away from the headset
+- 2026-12-26 chosen `re-village--the-pistol-reload-rules-ejecting-two-hands-re-grip-the-slide-after-the` - The pistol reload rules: ejecting, two hands, re-grip, the slide after the last round
+- 2026-12-26 chosen `re-village--the-rifle-s-left-hand-stops-jumping-at-the-wrist-and-forearm` - The rifle's left hand stops jumping at the wrist and forearm
+- 2026-12-26 chosen `re-village--the-trigger-finger-follows-rt-on-the-guns-that-have-a-pulled-pose` - The trigger finger follows RT, on the guns that have a pulled pose
+- 2026-12-26 chosen `re-village--hands-on-magazines-on-the-long-guns-b-ejects-only-on-pistols-a-faint-g` - Hands-on magazines on the long guns; B ejects only on pistols; a faint glow on the parts to work
+- 2026-12-26 chosen `re-village--the-body-turns-like-visceral-re2-s` - The body turns like Visceral RE2's
+- 2026-12-26 chosen `re-village--the-body-shows-properly-in-cutscenes` - The body shows properly in cutscenes
+- 2026-12-26 chosen `re-village--the-pistol-grip-only-after-a-new-magazine-and-a-rack-when-it-was-empty` - The pistol grip only after a new magazine (and a rack when it was empty); the slide stays closed on a mid-magazine eject; shell size per shotgun
+- 2026-12-26 chosen `re-village--lg-holds-the-gun-whatever-the-distance-the-arms-stretch-rubber-if-need` - LG holds the gun whatever the distance; the arms stretch (rubber if need be); the free hand turns about the wrist
+- 2026-12-26 chosen `re-village--yellow-tape-takes-the-colour-of-the-object-it-is-on` - Yellow tape takes the colour of the object it is on
+- 2026-12-26 chosen `re-village--boxes-stop-glowing-in-the-dark` - Boxes stop glowing in the dark
+- 2026-12-26 chosen `re-village--the-right-grip-holds-the-gun-the-aim-is-gone-and-accuracy-comes-from-h` - The right grip holds the gun, the aim is gone, and accuracy comes from how you hold it
+- 2026-12-26 dropped `re-village--a-rack-is-due-the-left-grip-at-the-docking-zone-sends-the-hand-to-the` - A rack is due: the left grip at the docking zone sends the hand to the slide or bolt
+- 2026-12-26 chosen `re-village--move-the-flashlight-beam` - Move the flashlight beam
+- 2026-12-26 dropped `re-village--numbered-pairs-a-green-activation-sphere-sends-the-hand-to-its-yellow` - Numbered pairs: a green activation sphere sends the hand to its yellow landing spot
+- 2026-12-26 chosen `re-village--sharp-combination-locks` - Sharp combination locks
+- 2026-12-26 chosen `re-village--open-doors-with-your-hands` - Open doors with your hands
+- 2026-12-26 chosen `re-village--the-right-hand-racks-the-rifle-s-bolt-while-the-left-holds-the-front` - The right hand racks the rifle's bolt while the left holds the front
+- 2026-12-26 chosen `re-village--a-jar-floats-in-the-gardener-s-cabin` - A jar floats in the gardener's cabin
+- 2026-12-26 dropped `re-village--pick-the-zone-spheres-up-by-hand-and-put-them-where-they-belong` - Pick the zone spheres up by hand and put them where they belong
+- 2026-12-26 chosen `re-village--the-right-hand-swaps-the-rifle-s-magazine-while-the-left-holds-it` - The right hand swaps the rifle's magazine while the left holds it
+- 2026-12-26 dropped `re-village--three-reload-modes-immersive-semi-immersive-automatic` - Three reload modes: immersive, semi-immersive, automatic
+- 2026-12-26 chosen `re-village--using-the-sun-and-moon-ball-crashed-the-game` - Using the sun and moon ball crashed the game
+- 2026-12-26 dropped `re-village--wireframe-zones-with-a-docking-arrow-inside-one-colour-per-weapon-part` - Wireframe zones with a docking arrow inside, one colour per weapon part
+- 2026-12-26 chosen `re-village--the-game-s-own-empty-click-on-every-trigger-pull-of-an-empty-gun` - The game's own empty click on every trigger pull of an empty gun
+- 2026-12-26 chosen `re-village--the-game-s-own-left-hand-animation-plays-for-the-insert-the-right-hand` - The game's own left-hand animation plays for the insert, the right hand stays still
+- 2026-12-26 chosen `re-village--the-quick-slot-boxes-in-the-duke-s-emporium-style` - The quick-slot boxes in the Duke's Emporium style
+- 2026-12-26 chosen `re-village--two-in-hand-two-shells-per-pouch-grab-three-ways-to-load-the-grenade-l` - Two in hand: two shells per pouch grab, three ways to load the grenade launcher, two magazines for the pistols
+- 2026-12-26 chosen `re-village--throw-the-empty-magazine-away-it-lands-it-sounds-where-it-lands-the-am` - Throw the empty magazine away: it lands, it sounds where it lands, the ammo count never changes
+- 2026-12-26 chosen `re-village--hands-ethan-s-body-and-the-guns-bump-into-each-other-rest-a-long-gun-o` - Hands, Ethan's body and the guns bump into each other; rest a long gun on the free wrist
+- 2026-12-26 chosen `re-village--items-in-the-left-hand-lg-takes-lt-stores-lt-takes-out` - Items in the left hand: LG takes, LT stores, LT takes out
+- 2026-12-26 dropped `re-village--grip-and-trigger-curl-the-hand-in-the-activation-zones` - Grip and trigger curl the hand in the activation zones
+- 2026-12-26 chosen `re-village--the-gun-gives-way-when-the-left-hand-pushes-it-id-re8-211` - The gun gives way when the left hand pushes it `[ID RE8-211]`
+- 2026-12-26 chosen `re-village--the-hand-takes-the-game-s-own-grip-on-the-gun-more-and-more-the-nearer` - The hand takes the game's own grip on the gun, more and more the nearer it gets to the middle of the zone
+- 2026-12-26 chosen `re-village--picking-up-a-new-gun-the-game-takes-over-the-hands-for-ethan-s-look-ov` - Picking up a new gun: the game takes over the hands for Ethan's look-over
+- 2026-12-26 chosen `re-village--the-hand-stays-on-the-door-while-it-pushes-it-open-id-re8-196` - The hand stays on the door while it pushes it open `[ID RE8-196]`
+- 2026-12-26 chosen `re-village--grip-the-door-with-lg-or-rg-and-push-it-open-id-re8-197` - Grip the door with LG or RG and push it open `[ID RE8-197]`
+- 2026-12-26 chosen `re-village--an-always-on-performance-probe-why-the-game-gets-stuttery-and-glitchy` - An always-on performance probe: why the game gets stuttery and glitchy the longer it runs
+- 2026-12-26 chosen `re-village--quest-controller-buttons-on-the-press-to-interact-prompts` - Quest controller buttons on the "press to interact" prompts
+- 2026-12-26 dropped `re-village--a-switch-to-turn-off-the-volumetric-fog` - A switch to turn off the volumetric fog
+- 2026-12-26 chosen `re-village--the-dark-opening-a-little-brighter-no-flashlight-the-flashlight-is-som` - The dark opening a little brighter, no flashlight; the flashlight is something Ethan finds
+- 2026-12-26 chosen `re-village--the-trigger-finger-rests-on-the-trigger-guard-and-goes-on-the-trigger` - The trigger finger rests on the trigger guard, and goes on the trigger when your finger touches RT `[ID RE8-276]`
+- 2026-12-26 chosen `re-village--ethan-s-hand-follows-the-key-into-the-door-and-turns-it-by-itself-id-r` - Ethan's hand follows the key into the door and turns it, by itself `[ID RE8-277]`
+- 2026-12-26 chosen `re-village--the-wolfsbane-made-weaker-id-re8-278` - The Wolfsbane made weaker `[ID RE8-278]`
+- 2026-12-26 chosen `re-village--a-door-creaks-only-while-it-is-being-pushed-id-re8-279` - A door creaks only while it is being pushed `[ID RE8-279]`
+- 2026-12-26 chosen `re-village--some-cutscenes-leave-a-double-picture-in-the-headset-a-fault-f-664-id` - Some cutscenes leave a double picture in the headset (a fault, F-664) `[ID RE8-280]`
+- 2026-12-26 chosen `re-village--steer-the-boat-by-hand-id-re8-281` - Steer the boat by hand `[ID RE8-281]`
+- 2026-12-26 chosen `re-village--check-can-landmines-be-placed-id-re8-282` - Check: can landmines be placed `[ID RE8-282]`
+- 2026-12-26 chosen `re-village--the-hands-move-while-squeezing-through-tight-gaps-id-re8-283` - The hands move while squeezing through tight gaps `[ID RE8-283]`
+- 2026-12-26 chosen `resident-evil-all--a-different-ammo-type-on-each-hip` - A different ammo type on each hip
+- 2026-12-26 chosen `resident-evil-all--the-right-grip-holds-the-weapon-and-a-stick-dodge` - The right grip holds the weapon, and a stick dodge
+- 2026-12-26 chosen `resident-evil-all--a-settings-menu-per-game-dressed-as-something-from-that-game` - A settings menu per game, dressed as something from that game
+- 2026-12-26 chosen `resident-evil-all--pistol-held-in-two-hands-hand-smoothing-turned-down-by-75` - Pistol held in two hands: hand smoothing turned down by 75%
+- 2026-12-26 chosen `resident-evil-all--two-shells-from-the-pouch-two-lt-presses-one-shell-each` - Two shells from the pouch: two LT presses, one shell each
+- 2026-12-26 chosen `resident-evil-all--a-map-held-in-the-hand-like-silent-hill-2-s-village-first` - A map held in the hand, like Silent Hill 2's (Village first)
+- 2026-12-26 chosen `all-games--vr-comfort-options` - VR comfort options
