@@ -2,6 +2,7 @@
 // Tefa 2026-12-26: the magazine's bottom whenever the magazine is in, whatever the rack; the old two-handed grip ONLY with no magazine in.
 #include "../src/griprules.h"
 #include "../src/magrelease.h"
+#include "../src/smoothmath.h"
 #include <cstdio>
 #include <cstring>
 
@@ -48,6 +49,30 @@ int main() {
             check(!r.step(false, false, true, true, true, false).release, "still down the next frame: once only");
         }
         { Rule r; const auto a = r.step(false, true, false, false, false, true); check(a.release && !a.by_trigger, "the switch off: B on a long gun too, as before"); }
+    }
+    // RE8-227 + RE8-295: how much the gun hand is smoothed; never melee
+    {
+        using vr8::smoothmath::Now;
+        using vr8::smoothmath::strength;
+        const Now rifle{true, true, false, false, false, false};
+        check(strength(rifle, true, 4.0f) == 4.0f, "a gun in hand, in play: its strength");
+        Now knife = rifle; knife.gun = false;
+        check(strength(knife, true, 4.0f) == 0.0f && strength(knife, true, 10.0f) == 0.0f, "NO GUN (the knife, a bomb, bare hands): raw, whatever the strength (Tefa: never melee)");
+        Now film = rifle; film.in_play = false;
+        check(strength(film, true, 4.0f) == 0.0f, "not in play: raw");
+        Now asleep = rifle; asleep.asleep = true;
+        check(strength(asleep, true, 4.0f) == 0.0f, "the controller asleep: raw");
+        Now robot = rifle; robot.puppet = true;
+        check(strength(robot, true, 4.0f) == 0.0f, "the app places a hand: raw (no lag in its measurements)");
+        check(strength(rifle, false, 4.0f) == 0.0f, "switched off in the file: raw");
+        check(strength(rifle, true, 0.0f) == 0.0f && strength(rifle, true, -3.0f) == 0.0f, "a gun whose own strength is 0 (or less): raw");
+        check(strength(rifle, true, 25.0f) == 10.0f, "more than 10 is 10");
+        Now pistol = rifle; pistol.pistol = true;
+        check(strength(pistol, true, 4.0f) == 4.0f, "a pistol in one hand: all of it");
+        pistol.left_on_gun = true;
+        check(strength(pistol, true, 4.0f) == 1.0f, "a pistol in two hands: turned down by 75 % (Tefa 2026-12-26)");
+        Now two = rifle; two.left_on_gun = true;
+        check(strength(two, true, 4.0f) == 4.0f, "a long gun in two hands: all of it");
     }
     std::printf("griprule test: %d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;

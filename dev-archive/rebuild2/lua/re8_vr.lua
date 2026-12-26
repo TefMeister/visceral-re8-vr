@@ -653,7 +653,12 @@ local function update_hand_ik()
         if vb ~= nil and vb.game_arms ~= nil and vb.game_arms() then return end
     end
 
+    -- VISCERAL 2026-12-26 (RE8-227): the gun hand's smoothing lays its two offsets on for this one solve and puts ours
+    -- back right after it (lua/visceral_re8_smooth.lua; the plugin says when: only with a gun in hand, never melee).
+    local vs = rawget(_G, "__visceral_re8_smooth")
+    if vs ~= nil then vs.before() end
     re8vr:update_hand_ik()
+    if vs ~= nil then vs.after() end
 end
 
 local last_real_camera_rotation = Quaternion.new(1, 0, 0, 0)

@@ -61,6 +61,8 @@ done
 "$BUILD/Release/tablettest.exe" || { echo "TABLET TEST FAILED"; exit 1; }
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC
 if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/easetest.lua" | tail -1 || { echo "EASE TEST FAILED"; exit 1; }; else echo "ease test: skipped, no lua on this PC"; fi
+# hand smoothing, guns only (RE8-227): the shipped lua/visceral_re8_smooth.lua's sums, no game
+if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/smoothtest.lua" || { echo "SMOOTH TEST FAILED"; exit 1; }; else echo "smooth test: skipped, no lua on this PC"; fi
 # who throws a bomb (RE8-262): the shipped lua/visceral_re8_throw.lua
 if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/throwtest.lua" || { echo "THROW TEST FAILED"; exit 1; }; else echo "throw test: skipped, no lua on this PC"; fi
 [ "${1:-}" = "--install" ] || exit 0
