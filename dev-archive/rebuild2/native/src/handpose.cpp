@@ -155,6 +155,8 @@ std::vector<std::string> left_chain(std::string& spot) {
     const int st = code % 10;
     const bool mag_in_hand = st == 2 || st == 6;   // in the hand / on its path, pushed by the hand
     const leftgrip::Part docked = leftgrip::docked();
+    // 2026-12-26 (RE8-296): two shells still in the hand have their own spot; with no pose for it, the one-shell pose
+    if (!switches::off("shells") && shells::count_in_hand() >= 2) { spot = "two shells in hand"; return {spot, "shell in hand", "magazine in hand"}; }
     if ((!switches::off("shells") && shells::in_hand()) || breech::round_in_hand()) { spot = "shell in hand"; return {spot, "magazine in hand"}; }   // 2026-12-19 (RE8-207)
     if (old_in_palm) { spot = "old magazine in palm, the new one going in"; return {spot, "two magazines in hand", "magazine in hand"}; }
     if (docked == leftgrip::Part::MAG || docked == leftgrip::Part::MAG_HC) {

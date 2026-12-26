@@ -88,6 +88,7 @@ inline int ball_slot(int solid_slot, bool see_through) { return see_through && s
 // and turn in the world and how many rounds it holds (0 = the empty look).
 // 2026-12-22 (RE8-222, floormag.h): which = 1 is a SECOND copy per gun, the magazine lying on the floor; it is made after
 // the hand's, stays drawn with another gun in hand (its look as last set), and is asked by its own gun object.
+// 2026-12-26 (RE8-296, shells.h): which = 2 is the SECOND SHELL in the hand, a shotgun's second copy, made after the first
 void want_mag_copy(int which = 0);
 bool mag_copy_ready(int which = 0);
 void mag_copy(const Vec3& position, const Quat& rotation, int rounds, int which = 0, MO* gun_object = nullptr);

@@ -39,7 +39,8 @@ constexpr int PARTS_MAX = 256;
 // second magazines kept at once: one for the hand and, for a magazine gun, one for the floor (b296). 2026-12-23: it was 6, so
 // from the FOURTH gun on nothing was drawn in the hand or on the floor [verified-live, simulator]. The whole gun table needs
 // 41; one is made only when its gun is held. A load makes new gun objects: the same gun takes its old ones over (step_copy).
-constexpr int COPIES = 44;
+// 2026-12-26 (RE8-296): the second shell of each of the five shotguns: 46; 48 kept
+constexpr int COPIES = 48;
 const char* const SPHERE_MESHES[] = {"environment/props/resource/sm0x/sm00_111_testball/sm00_111_testball_00.mesh",
                                      "vfx/mesh/mesh_primitive/sphere_mediumpolygon.mesh"};
 // NO MATERIAL ON THE SPHERES (2026-12-09) [verified-live 2026-12-09, simulator, n=3 spheres with, 13 without]: the orange
@@ -135,10 +136,10 @@ struct Copy {
     unsigned asked_frame = 0;
     Vec3 position{};
     Quat rotation{0, 0, 0, 1};
-    int rounds = 1, which = 0;     // which: 0 the hand's, 1 the one lying on the floor (floormag.cpp, 2026-12-22)
+    int rounds = 1, which = 0;     // which: 0 the hand's, 1 the one lying on the floor (floormag.cpp, 2026-12-22), 2 the second shell in the hand (shells.cpp, 2026-12-26)
 };
 Copy g_copy[COPIES];
-unsigned g_copy_wanted_frame = 0, g_floor_wanted_frame = 0;
+unsigned g_copy_wanted_frame = 0, g_floor_wanted_frame = 0, g_shell2_wanted_frame = 0;
 
 unsigned g_frame = 1;
 unsigned g_seq = 0;            // 2026-12-20 (F-488): every ball()/tube() ask numbered
@@ -464,15 +465,16 @@ Copy* copy_for(MO* gun_object, int which = 0) {
 void step_copy(float now) {
     const auto& g = gun::now();
     const bool round_gun = g.kind != nullptr && g.kind->reload == gun::Reload::ROUND;   // RE8-207: the shell, not a magazine
-    if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || std::max(g_copy_wanted_frame, g_floor_wanted_frame) + 2 < g_frame) return;
+    if (g.object == nullptr || g.kind == nullptr || (g.magazine == nullptr && !round_gun) || std::max(g_copy_wanted_frame, std::max(g_floor_wanted_frame, g_shell2_wanted_frame)) + 2 < g_frame) return;
     for (Copy& k : g_copy)
         if (k.kind == g.kind && k.gun_object != g.object && k.stage == Stage::READY) {
             k.gun_object = g.object; k.look = -1;
-            LOGI("%s pool: the %s's %s from before is taken over by the gun now in hand", TAG, g.kind->name, k.which == 1 ? "floor copy" : "second magazine");
+            LOGI("%s pool: the %s's %s from before is taken over by the gun now in hand", TAG, g.kind->name, k.which == 1 ? "floor copy" : k.which == 2 ? "second shell" : "second magazine");
         }
     Copy* c = copy_for(g.object);
-    const int which = c != nullptr && c->stage != Stage::OBJECT && g_floor_wanted_frame + 2 >= g_frame ? 1 : 0;   // the hand's first
-    if (which == 1) c = copy_for(g.object, 1);
+    int which = 0;   // the hand's first; then the floor's (magazine guns) or the second shell's (shotguns): a gun never has both
+    if (c != nullptr && c->stage != Stage::OBJECT) which = g_floor_wanted_frame + 2 >= g_frame ? 1 : g_shell2_wanted_frame + 2 >= g_frame ? 2 : 0;
+    if (which != 0) c = copy_for(g.object, which);
     if (c == nullptr) {
         for (Copy& k : g_copy) if (c == nullptr && k.stage == Stage::NONE) c = &k;
         if (c == nullptr) { static bool told = false; if (!told) { told = true; say("no room for one more second magazine (every slot is taken)"); } return; }
@@ -616,7 +618,7 @@ void ball_rgb(int index, float r, float g, float b) {
     c[0] = std::fmin(1.0f, std::fmax(0.0f, r)); c[1] = std::fmin(1.0f, std::fmax(0.0f, g)); c[2] = std::fmin(1.0f, std::fmax(0.0f, b));
 }
 
-void want_mag_copy(int which) { (which == 1 ? g_floor_wanted_frame : g_copy_wanted_frame) = g_frame; }
+void want_mag_copy(int which) { (which == 1 ? g_floor_wanted_frame : which == 2 ? g_shell2_wanted_frame : g_copy_wanted_frame) = g_frame; }
 
 bool mag_copy_ready(int which) {
     const Copy* c = copy_for(gun::now().object, which);

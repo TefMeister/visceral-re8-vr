@@ -16,7 +16,13 @@
 //   LET GO   LG let go before the port: the shell goes back to the pouch (nothing was taken from the carried rounds).
 // shells.txt in the data folder (read again every 2 s): the hold, x y z cm and three turns in degrees in the left hand
 // joint's own axes, then the port's reach cm, the slide's seconds and its depth cm. Switch "shells" in off.txt.
-// [compile-verified 2026-12-19]
+// 2026-12-26 (RE8-296, Tefa: "no LT presses, automatically loads 2 shells with hand animated to push in the shells"): ONE GRAB TAKES
+// TWO (one if only one is carried or the gun has room for one: shellrules.h). At the port the first slides in, the hand pulls back
+// out while the second moves under the thumb (BETWEEN), the second slides in: one round asked of the game at each slide's end.
+// From the port on it finishes by itself, LG held or not, the controller near or far (the hand is the part's until the end). The
+// second shell is the pool's copy "which 2". shells.txt, four more numbers: the seconds between the two; where the second lies
+// beside the first (x y z cm). Switch "twoshells" in off.txt: one shell a grab, as before.
+// [compile-verified 2026-12-26; the rule self-tested with no game; never run]
 #pragma once
 #include "base.h"
 #include "fingermath.h"
@@ -28,6 +34,7 @@ namespace vr8::shells {
 void frame();          // UpdateBehavior pre, after reload::frame(): the pouch, LG, the round through the gate
 void pose();           // PrepareRendering post, BEFORE pool::pose(): the shell placed (in the hand, or sliding in)
 bool in_hand();        // a shell is in the left hand (or sliding in from it)
+int count_in_hand();   // 2026-12-26 (RE8-296): how many are still in the hand (2 = two, before the first has gone in)
 bool in_pouch();       // the left controller is inside the ammo pouch with a shotgun out
 bool tube(fingermath::Tube& t);   // the shell as a shape the left fingers close onto (world); false = none
 std::string state_json();         // for evp_state.json: ,"shells":{...}
