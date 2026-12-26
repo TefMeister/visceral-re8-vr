@@ -34,6 +34,7 @@
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
 //   gunsonly     a quick slot holding the knife, a mine or a bomb counts as empty: the short grip is always a gun (2026-12-26, RE8-275)
 //   swappress    with a spot's second thing in hand a short press swaps for the spot's gun, a long one puts it away (2026-12-26, RE8-270)
+//   accuracy     a magazine handgun's accuracy from how it is held and how fast the player moves, Tefa's nine numbers (2026-12-26, RE8-230)
 //   handsmooth   the gun hand smoothed against the hand's own shake, GUNS ONLY, never melee (2026-12-26, RE8-227; a pistol in two hands: a quarter, RE8-295)
 //   ltrelease    a long gun's magazine is let go by the left trigger with the left hand on it; B only on pistols (2026-12-26, RE8-286)
 //   magthrow     a magazine let go of leaves with the hand's swing and lands where it flies (2026-12-26, RE8-293); off = it falls straight
@@ -58,6 +59,7 @@
 // doors.cpp's (the walk-in open), doorsounds.cpp's two (the door's sound call), nodock.cpp's (praydog's dock) and
 // reload.cpp's (the game's own reload request); all but the first only read a flag or their own argument and
 // count (rule 8).
+#include "accuracy.h"
 #include "base.h"
 #include "bodyturn.h"
 #include "boltright.h"
@@ -155,6 +157,7 @@ void on_update() {
     eject::frame();                                // 2026-12-22 (RE8-223): a pump / bolt gun's spent case waits for the hand
     if (!switches::off("reload") && !switches::off("leftgrip")) rack::frame();   // 2026-12-22 (RE8-223): an empty gun needs a rack after its magazine
     magrounds::frame();                            // 2026-12-25 (RE8-225): the magazine's look follows its rounds; after reload and rack: their word is this frame's
+    accuracy::frame();                             // 2026-12-26 (RE8-230): a magazine handgun's bullets leave by the hold and the player's speed
     smoothgate::frame();                           // 2026-12-26 (RE8-227): how much the gun hand is smoothed: 0 with no gun in hand (never melee)
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::frame();   // 2026-12-19 (RE8-207): shells into a pump shotgun by hand
     breech::frame();                               // 2026-12-25 (RE8-224): the guns that open to load; after rack (its word on firing stands for them)

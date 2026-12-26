@@ -31,6 +31,7 @@ add_library(visceral_re8 SHARED
     src/armstretch.cpp
     src/bodyposer.cpp
     src/kick.cpp
+    src/accuracy.cpp
     src/smoothgate.cpp
     src/haptics.cpp
     src/ammo.cpp
@@ -134,6 +135,12 @@ endif()
 add_executable(cardnumstest EXCLUDE_FROM_ALL tests/cardnumstest.cpp)
 if(MSVC)
     target_compile_options(cardnumstest PRIVATE /utf-8 /W4)
+endif()
+
+# handgun accuracy from the hold and the speed (RE8-230): the shipped src/accuracymath.h, no game
+add_executable(accuracytest EXCLUDE_FROM_ALL tests/accuracytest.cpp)
+if(MSVC)
+    target_compile_options(accuracytest PRIVATE /utf-8 /W4)
 endif()
 
 # the hand's swing for a thrown magazine (RE8-293): the shipped src/throwmath.h, no game

@@ -1,6 +1,8 @@
 // puppet.cpp -- see puppet.h
 #define _CRT_SECURE_NO_WARNINGS   // the state and learned files use plain C file calls (as leftgrip.cpp does)
 #include "puppet.h"
+
+#include "accuracy.h"
 #include "solids.h"
 
 #include "ammo.h"
@@ -429,6 +431,7 @@ void write_state() {
     out += rack::state_json();       // 2026-12-22 (RE8-223): a rack due, the rounds kept for it
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     out += gunpick::state_json();    // 2026-12-17 (RE8-174): the known guns the case holds (looked at once a second)
+    out += accuracy::state_json();   // 2026-12-26 (RE8-230): the hold, the speed class, the last shot's angle
     out += holsters::state_json();   // 2026-12-17 (RE8-160): the holster spot the right hand is in
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);
     out += buf;
