@@ -8,7 +8,7 @@ guns ... this app will be used in many games and needs to be properly polished a
 
 Where everything is: the app's repo `enhanced-vr-presence`: `docs/TEST-LIST.md` (every control, one ID, its result),
 `docs/GUN-ZONE-TABLE.md`, `docs/COLLISION-MEASURED.md`, `docs/GAMES-LOG.md` (what carries to other games). The reader's
-three notes: `engine-research/inbox/2026-12-26-reader-evp-link-map.md`, `...-evp-zone-procedures.md`, and the two scripts it
+two notes: `engine-research/readers/2026-12-26-reader-evp-link-map.md`, `...-evp-zone-procedures.md`, and the two scripts it
 wrote (now `tools/sim/zoneround.py`, `tools/sim/worldround.py`).
 
 ## 1. How it was tested
