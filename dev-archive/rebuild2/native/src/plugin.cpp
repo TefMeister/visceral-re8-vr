@@ -32,6 +32,8 @@
 //   reload       the magazine by hand, two magazines; the pouch; the game's own reload skipped (2026-12-02)   rule 8
 //   magrounds    the magazine out of the gun looks as full as its own rounds (2026-12-25, RE8-225)
 //   wall         a hand stops at the other hand and at the other forearm; wallmath.h holds its sums (2026-12-02)
+//   wallyield    ... and gives way beside a grip zone of the gun in hand (2026-12-26, F-691); off = it never gives way
+//   heldplay     the app's fly keeps the head for the holster spots only once in play (2026-12-26, F-693); off = at once
 //   gunsounds    each gun's own handling sounds: slide, pump, bolt, magazine, rounds (2026-12-25, RE8-226)
 //   gunfoley     ... the game's own ones after a pump or bolt gun's shot go quiet                          rule 8
 //   dryclick     ... the empty click

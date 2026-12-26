@@ -49,6 +49,26 @@ struct Press {
     }
 };
 
+// 2026-12-26 (F-693, RE8-339): THE HEAD THE SPOTS HANG FROM WHILE THE APP FLIES. It is kept from the first frame the app says fly
+// AND the player is in play: with the app's fly left on over a restart of the game, the head was kept while the game was still
+// loading (not where it is in play), and the four spots and the pouch hung from there, out of reach, the whole run. A new player
+// (a load) lets the kept head go, to be taken again in play. step() says whether the kept head stands in for this frame's
+// (take = this frame's head is the one to keep). old_rule = the switch "heldplay" is off: the first frame of fly, as before.
+struct HeldHead {
+    bool held = false;
+    unsigned generation = 0;
+    bool step(bool fly, bool in_play, bool head_ok, unsigned player_generation, bool old_rule, bool& take) {
+        take = false;
+        if (!fly) { held = false; return false; }
+        if (held && !old_rule && player_generation != generation) held = false;
+        if (!held) {
+            if (!head_ok || (!in_play && !old_rule)) return false;
+            held = true; generation = player_generation; take = true;
+        }
+        return true;
+    }
+};
+
 // which of n places the hand is in: d = its distance from each, r = each one's size (d < 0 = that place is not there). In under its size,
 // out past leave_k sizes (no flicker at the edge); in two at once, the nearer middle
 inline int nearest(const float* d, const float* r, int n, int was, float leave_k) {

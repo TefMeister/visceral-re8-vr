@@ -65,6 +65,9 @@ MO* ik_right();
 struct ZoneNow { std::string key; Vec3 centre{0, 0, 0}; float r = 0.0f; bool fitted = true; };
 const std::vector<ZoneNow>& zones_now();
 bool zone_place(const std::string& window_key, Vec3& centre, float& r);
+// 2026-12-26 (F-691, wall.cpp): how far the left palm (zone_hand: what the zones are measured from), moved back by `back`,
+// is from the edge of the nearest zone it could take on the gun in hand, metres (negative = inside); false = no such zone
+bool zone_gap(const Vec3& back, float& gap_m);
 bool has_hold(const std::string& window_key);   // a kept hold for this gun + that part (the dock would draw the hand there)
 
 } // namespace vr8::leftgrip

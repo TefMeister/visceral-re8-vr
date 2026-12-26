@@ -384,7 +384,11 @@ bool target_pose(MO* ik, Vec3& p, Quat& q) {
 
 bool joint_at(MO* joint, Vec3& p) { return joint != nullptr && joint_position().value(joint, &p, sizeof p) && std::isfinite(p.x); }
 
+struct Seen;
+extern std::vector<Seen> g_seen;   // F-691: the zones of the last pose(), for zone_gap()
 struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; Vec3 a{}, b{}; };   // a, b: the zone's line (a == b == centre for a ball)   // a zone of the gun in hand, for the window and the spheres
+
+std::vector<Seen> g_seen;
 
 // the nearest zone the point is in, measured in each zone's own radii (b178 whichpart); NONE when it is in none.
 // `seen` gets every zone of this gun with the hand's distance from its middle (-1 = not known).
@@ -507,6 +511,7 @@ const char* part_name(Part p) {
 
 void pose() {
     g_target_ok = false;
+    g_seen.clear();
     const auto& player = ready::now();
     const auto& g = gun::now();
     const bool lg = grip_held();
@@ -545,6 +550,7 @@ void pose() {
         was = there;
     }
     g_hand_in = near_part;
+    g_seen = seen;
     write_state(gun_number(gun), seen);
     {   // the zones by the window's row names, for Enhanced VR Presence (zones_now())
         g_zones_now.clear();
@@ -687,6 +693,20 @@ bool controller_world(bool right, Vec3& p, Quat& q) {
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }
 const std::vector<ZoneNow>& zones_now() { return g_zones_now; }
+bool zone_gap(const Vec3& back, float& gap_m) {
+    Vec3 palm{};
+    if (g_seen.empty() || !zone_hand(palm)) return false;
+    palm = palm - back;
+    const bool mag_there = reload::mag_seated();
+    bool any = false;
+    for (const auto& z : g_seen) {
+        if (!z.placed || !z.zone.fitted || (!mag_there && (z.part == Part::MAG || z.part == Part::MAG_HC))) continue;
+        const float gap = seg_dist(palm, z.a, z.b) - z.zone.r;
+        if (!any || gap < gap_m) gap_m = gap;
+        any = true;
+    }
+    return any;
+}
 bool zone_place(const std::string& window_key, Vec3& centre, float& r) {
     for (const auto& z : g_zones_now)
         if (z.key == window_key) { centre = z.centre; r = z.r; return true; }

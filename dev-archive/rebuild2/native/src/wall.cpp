@@ -65,6 +65,11 @@ Vec3 g_asked[2]{};                 // F-592: where this file asked each hand's I
 bool g_ask[2]{};                   // ... and whether it asked at all this picture
 int g_taken[2]{}, g_missed[2]{}, g_asks[2]{};   // since the last report: asks another part's ask won over / that fell short / all
 const char* g_stand_down = "";
+// F-691: the wall gives way beside a grip zone (wallmath.h zone_yield)
+float g_yield = 1.0f;              // how much of the hand wall's push is kept this picture (1 = all)
+Vec3 g_push_was{};                 // what the left hand was moved by in the last picture (the palm as drawn has it in)
+int g_yield_frames = 0;            // since the last report: pictures in which a touch was eased or let go for a zone
+float g_yield_least = 1.0f;
 
 FILE* g_file = nullptr;
 bool g_file_tried = false;
@@ -108,7 +113,7 @@ void open_record() {
     wcsftime(name, 64, L"\\wall-%Y%m%d-%H%M%S.csv", &tm);
     g_file = _wfopen((folder + name).c_str(), L"w");
     if (g_file != nullptr)
-        std::fprintf(g_file, "t,pushing,stand_down,gun,touch,gap_hands_cm,gap_lhand_rarm_cm,gap_rhand_larm_cm,push_l_cm,push_r_cm,ride_l_cm,ride_r_cm,speed_l,speed_r\n");
+        std::fprintf(g_file, "t,pushing,stand_down,gun,touch,gap_hands_cm,gap_lhand_rarm_cm,gap_rhand_larm_cm,push_l_cm,push_r_cm,ride_l_cm,ride_r_cm,speed_l,speed_r,yield\n");
 }
 
 // the controllers' own speed, room space (the bridge), smoothed
@@ -146,6 +151,9 @@ void pose() {
     g_have = false;
     g_pushing = false;
     g_ask[0] = g_ask[1] = false;
+    const Vec3 push_was = g_push_was;
+    g_push_was = Vec3{0, 0, 0};
+    g_yield = 1.0f;
     const auto& player = ready::now();
     const float now = now_s();
     read_file(now);
@@ -190,6 +198,18 @@ void pose() {
     else if (puppet::on()) g_stand_down = "puppet";   // 2026-12-05: the app places the left hand (puppet.h)
     Vec3 push[2] = {v(g_out.push[0]), v(g_out.push[1])};
     if (g_stand_down[0] != 0) push[0] = push[1] = Vec3{0, 0, 0};
+    // F-691 (2026-12-26): beside a grip zone of the gun in hand the wall gives way, by where the palm would be with no push
+    // (the palm as drawn in the last picture, less that picture's push). Both hands' shares: there the hands belong together
+    if (gun_out && g_stand_down[0] == 0 && g_out.touch != wallmath::NONE && !switches::off("wallyield")) {
+        float gap = 0.0f;
+        if (leftgrip::zone_gap(push_was, gap)) g_yield = wallmath::zone_yield(gap);
+        if (g_yield < 1.0f) {
+            push[0] = Vec3{push[0].x * g_yield, push[0].y * g_yield, push[0].z * g_yield};
+            push[1] = Vec3{push[1].x * g_yield, push[1].y * g_yield, push[1].z * g_yield};
+            ++g_yield_frames;
+            g_yield_least = std::min(g_yield_least, g_yield);
+        }
+    }
     // 2026-12-22 (RE8-219 F / RE8-238, solids.h): each hand also stops at the shapes on the body and in the world, the hand
     // wall on or off; not while a controller sleeps, the hand is docked on the gun, or the app places it
     if (!switches::off("solids") && !bridge::flag(bridge::S_LEFT_ASLEEP) && !bridge::flag(bridge::S_RIGHT_ASLEEP) && !puppet::on())
@@ -215,6 +235,7 @@ void pose() {
         g_asked[i] = tp + push[i];
         g_ask[i] = true;
         g_pushing = true;
+        if (i == 0) g_push_was = push[0];
     }
     if (g_show) draw(g_arms, push);
 }
@@ -251,11 +272,11 @@ void after_flush() {
         open_record();
         if (g_file != nullptr) {
             ++g_lines;
-            std::fprintf(g_file, "%.3f,%d,%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n", now, g_pushing ? 1 : 0,
+            std::fprintf(g_file, "%.3f,%d,%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n", now, g_pushing ? 1 : 0,
                          g_stand_down[0] != 0 ? g_stand_down : "-", gun::now().transform != nullptr ? 1 : 0, (int)g_out.touch,
                          g_out.gap[0] * 100.0f, g_out.gap[1] * 100.0f, g_out.gap[2] * 100.0f,
                          g_pushing ? length(v(g_out.push[0])) * 100.0f : 0.0f, g_pushing ? length(v(g_out.push[1])) * 100.0f : 0.0f,
-                         ride[0] * 100.0f, ride[1] * 100.0f, g_speed[0], g_speed[1]);
+                         ride[0] * 100.0f, ride[1] * 100.0f, g_speed[0], g_speed[1], g_yield);
             if (g_lines % 200 == 0) std::fflush(g_file);
         }
     }
@@ -266,6 +287,10 @@ void after_flush() {
         if (g_asks[0] + g_asks[1] != 0)
             LOGI("%s wall: did the pushes arrive: left %d asked, %d placed by another part, %d fell short; right %d, %d, %d", TAG,
                  g_asks[0], g_taken[0], g_missed[0], g_asks[1], g_taken[1], g_missed[1]);
+        if (g_yield_frames != 0)
+            LOGI("%s wall: it gave way beside a grip zone in %d pictures (the least push kept: %.0f %%)", TAG, g_yield_frames, g_yield_least * 100.0f);
+        g_yield_frames = 0;
+        g_yield_least = 1.0f;
         for (int i = 0; i < 2; ++i) g_asks[i] = g_taken[i] = g_missed[i] = 0;
         g_report_at = now;
         g_touch_frames = g_frames = 0;

@@ -65,6 +65,19 @@ int main() {
         const Out o = solve(a, sizes);
         check(std::isfinite(o.push[0].x) && std::isfinite(o.push[0].y) && len(o.push[0]) > 0.01f, "dead centre: a finite push");
     }
+    // F-691: the wall gives way beside a grip zone
+    {
+        check(zone_yield(-0.02f) == 0.0f && zone_yield(0.0f) == 0.0f && zone_yield(YIELD_NEAR_M) == 0.0f, "yield: inside a zone and up to 1 cm outside, no push");
+        check(zone_yield(YIELD_FAR_M) == 1.0f && zone_yield(0.30f) == 1.0f, "yield: from 4 cm out, the whole push");
+        check(near(zone_yield(0.025f), 0.5f), "yield: half way between, half the push");
+        check(zone_yield(std::nanf("")) == 0.0f, "yield: a gap that is not a number pushes nothing");
+        float was = -1.0f;
+        bool rising = true;
+        for (float g = -0.05f; g < 0.10f; g += 0.001f) { const float k = zone_yield(g); rising = rising && k >= was && k >= 0.0f && k <= 1.0f; was = k; }
+        check(rising, "yield: never falls as the hand goes away, never outside 0..1");
+        // the three stalls of 2026-12-26 (the palm held 0.1, 1.3 and 0.2 cm outside the edge): the push kept there is nothing
+        check(zone_yield(0.001f) == 0.0f && zone_yield(0.013f) < 0.11f && zone_yield(0.002f) == 0.0f, "yield: at the three measured stalls the wall lets go");
+    }
     if (g_bad == 0) std::printf("walltest: all checks pass\n");
     return g_bad == 0 ? 0 : 1;
 }

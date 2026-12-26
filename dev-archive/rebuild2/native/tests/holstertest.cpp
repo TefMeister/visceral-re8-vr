@@ -109,6 +109,22 @@ int main() {
         check(holstermath::nearest(gone, r, 3, 0, 1.4f) == -1, "a hand that is not there is in none");
         check(holstermath::nearest(nan, r, 3, 0, 1.4f) == -1, "nor one with no place");
     }
+    // F-693: the head kept while the app flies
+    {
+        holstermath::HeldHead h;
+        bool take = false;
+        check(!h.step(false, true, true, 1, false, take) && !take, "no fly: the headset's own head");
+        check(!h.step(true, false, true, 0, false, take) && !take && !h.held, "fly on while the game loads: nothing is kept yet");
+        check(h.step(true, true, true, 1, false, take) && take, "fly on, in play: this head is kept");
+        check(h.step(true, false, true, 1, false, take) && !take, "... and stays through a film");
+        check(!h.step(true, false, true, 2, false, take) && !take && !h.held, "a load (a new player): let go");
+        check(h.step(true, true, true, 2, false, take) && take, "... and taken again in play");
+        check(!h.step(false, true, true, 2, false, take) && !h.held, "fly off: let go");
+        check(!h.step(true, true, false, 2, false, take) && !h.held, "a head with no place is never kept");
+        holstermath::HeldHead old;
+        check(old.step(true, false, true, 0, true, take) && take, "the switch off: the first frame of fly, as before");
+        check(old.step(true, false, true, 3, true, take) && !take, "... and it stays over a load, as before");
+    }
     // the list of things: every number worked out again from its name
     for (const auto& c : things::COPIES) check(item_number(c.object) == c.id, c.object);
     int each[(int)things::Thing::COUNT] = {};

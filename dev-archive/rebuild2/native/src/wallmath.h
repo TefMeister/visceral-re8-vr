@@ -45,6 +45,18 @@ struct Out {
 
 constexpr float QUIET_MPS = 0.05f;   // a controller slower than about this counts as held still
 
+// 2026-12-26 (F-691, RE8-338): THE WALL GIVES WAY BESIDE A GRIP ZONE. A pistol's magazine and slide zones sit within the reach
+// of the right hand's ball and forearm tube, so the wall held the left palm 0.1 to 1.3 cm outside three of them and they never
+// woke. How much of the push is kept, by how far the palm AS THE CONTROLLER HOLDS IT (before any push) is from the nearest zone's
+// edge: all of it from YIELD_FAR_M out, none from YIELD_NEAR_M in (and inside the zone), a straight line between, so the drawn
+// hand slides onto the real one over 3 cm of travel and never jumps. Nothing is remembered.
+constexpr float YIELD_NEAR_M = 0.01f, YIELD_FAR_M = 0.04f;
+inline float zone_yield(float gap_m) {
+    if (!(gap_m > YIELD_NEAR_M)) return 0.0f;          // inside, at the edge, or not a number: no push
+    if (gap_m >= YIELD_FAR_M) return 1.0f;
+    return (gap_m - YIELD_NEAR_M) / (YIELD_FAR_M - YIELD_NEAR_M);
+}
+
 inline V hand_middle(const Arm& a, float fwd) {
     const V d = a.wrist - a.elbow;
     const float l = len(d);

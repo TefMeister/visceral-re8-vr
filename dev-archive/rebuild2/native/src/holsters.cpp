@@ -269,15 +269,19 @@ bool body_spot(float right_m, float up_m, float fwd_m, Vec3& room) {
     // and the ammo pouch reliably"; moved here from reload.cpp's pouch_room 2026-12-17): while the app's fly switch is on, the
     // head the spots hang from is held where it was when flying began (the body does not follow a flying head either;
     // puppet.py holds the hands the same way)
-    static bool held = false;
+    // F-693 (2026-12-26): kept only once the player is in play, and let go at a load (holstermath.h HeldHead)
+    static holstermath::HeldHead head;
     static Vec3 held_at{};
     static Quat held_q{0, 0, 0, 1};
-    if (puppet::fly()) {
-        if (!held && std::isfinite(hmd.x)) { held = true; held_at = hmd; held_q = hq; }
-        if (held) { hmd = held_at; hq = held_q; }
-    } else {
-        held = false;
+    const auto& player = ready::now();
+    const bool was_held = head.held;
+    bool take = false;
+    if (head.step(puppet::fly(), player.hands_are_players, std::isfinite(hmd.x) && std::isfinite(hq.w), player.generation, switches::off("heldplay"), take)) {
+        if (take) { held_at = hmd; held_q = hq; }
+        hmd = held_at; hq = held_q;
     }
+    if (head.held != was_held)
+        LOGI("%s holsters: the app flies: the head the spots and the pouch hang from is %s", TAG, head.held ? "kept where it is now (the player is in play)" : "the headset's again");
     Vec3 f = rotate(hq, Vec3{0, 0, -1});
     f.y = 0.0f;
     const float len = std::sqrt(f.x * f.x + f.z * f.z);
