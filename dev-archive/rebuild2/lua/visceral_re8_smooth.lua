@@ -112,6 +112,7 @@ local state = M.new()
 local frame, stepped_frame, last_clock = 0, -1, nil
 local held_q, held_p = nil, nil          -- the offsets as they stood before this solve (put back right after it)
 local told, fails = nil, 0
+local put_back_checked = false
 local sum_raw, sum_smooth, n_sum, report_at = 0.0, 0.0, 0, 0.0
 local prev_raw, prev_smooth = nil, nil
 
@@ -165,7 +166,10 @@ function M.before()
         local q0, p0 = v.right_hand_rotation_offset, v.right_hand_position_offset
         if q0 == nil or p0 == nil then return end
         local q, p = M.offsets(rc, pc, state.q, state.p, { x = q0.x, y = q0.y, z = q0.z, w = q0.w }, { x = p0.x, y = p0.y, z = p0.z })
-        held_q, held_p = q0, p0
+        -- COPIES: what the VR mode hands out is a view of its own numbers, not a copy; kept as it came, the put-back wrote the
+        -- swapped offsets over themselves and the aim script took them for a new base every frame (seen 2026-12-26, b319: the
+        -- gun hand a metre off after 15 minutes)
+        held_q, held_p = Quaternion.new(q0.w, q0.x, q0.y, q0.z), Vector4f.new(p0.x, p0.y, p0.z, p0.w)
         v.right_hand_rotation_offset = Quaternion.new(q.w, q.x, q.y, q.z)
         v.right_hand_position_offset = Vector4f.new(p.x, p.y, p.z, p0.w)
         if told ~= true then told = true log.info(string.format("[visceral_re8] smooth: working: a gun is in hand, strength %.1f", strength)) end
@@ -181,7 +185,16 @@ end
 function M.after()
     if held_q == nil then return end
     local v = rawget(_G, "re8vr")
-    if v ~= nil then v.right_hand_rotation_offset, v.right_hand_position_offset = held_q, held_p end
+    if v ~= nil then
+        v.right_hand_rotation_offset, v.right_hand_position_offset = held_q, held_p
+        if not put_back_checked then   -- once a run: read back what was put back (the b319 fault would have shown here)
+            put_back_checked = true
+            local p = v.right_hand_position_offset
+            local off = math.abs(p.x - held_p.x) + math.abs(p.y - held_p.y) + math.abs(p.z - held_p.z)
+            if off < 1e-6 then log.info("[visceral_re8] smooth: the put-back holds (the VR mode's offsets read back as they stood)")
+            else fails = 3 log.info(string.format("[visceral_re8] smooth: FAILED: the put-back does not hold (%.6f off): off for this run", off)) end
+        end
+    end
     held_q, held_p = nil, nil
 end
 
