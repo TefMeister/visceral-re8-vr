@@ -42,3 +42,22 @@ The pistol-in-two-hands quarter (RE8-295, Tefa's pick of 2026-12-26) is kept.
   sliders need a way to be drawn. RE8-344 = the three smoothing settings on it (the file they write is done).
 - **The scope (RE8-345):** rebuild 2 has no scope code at all; the old one is the plugin of `re-village-scope-vr`, built against an older
   REFramework than the nightly 01451 the game folder has had since 2026-11-25.
+
+## 5. Added 16:3x the same day: the robot run on b322 (library b316), pretend headset, nobody wore anything
+
+Tefa's rule of the same afternoon: "please just check the mod as you go ... just log in the rows that have not been tested by me just yet".
+So the build was installed (b322 = b321 plus section 2) and checked at once. New kept test: `tools/sim/accround.py`.
+
+| check | result |
+| --- | --- |
+| the Handcannon PZ, one hand, standing (loaded first by `breechround.py handcannon`, 10 of 10) | ruled at 75 %; three shots 1.09 / 0.45 / 0.70 deg inside the 1.25 deg cone `[verified-live 2026-12-27, simulator, n=3]` |
+| the M1851 Wolfsbane | ruled at 75 % (state only); NOT fired: it was empty `[measured, n=1]` |
+| the LEMI, left hand on the slide (dock 2) | one hand's 75 %, a shot 0.82 deg off `[n=1]` |
+| the LEMI, left hand on the seated magazine | both hands' 100 %, a shot 0.00 deg off `[n=1]` |
+| smooth.txt `single 0` | read within 3 s; the LEMI's hand RAW, the M1897's smoothed at 4; the file gone again: the LEMI smoothed at 4 `[n=1, log lines]` |
+| reloadsuite short | 15 of 15 |
+
+Traps: an empty revolver only clicks ("dryclick: ... it is empty"), no bullet is made, so the shot counter stays: load it with breechround
+first. `playround.py bombhip` must run FIRST after a fresh start: a gun given before it takes the left hip's quick slot and it then fails
+six checks by its own rule (seen here, passed alone after a restart). reloadsuite.sh's first argument is a FILE, not a folder.
+Not run: a revolver with the left hand on its grip; the moving rows; the Wolfsbane fired.
