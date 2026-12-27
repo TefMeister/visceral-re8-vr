@@ -61,3 +61,13 @@ Traps: an empty revolver only clicks ("dryclick: ... it is empty"), no bullet is
 first. `playround.py bombhip` must run FIRST after a fresh start: a gun given before it takes the left hip's quick slot and it then fails
 six checks by its own rule (seen here, passed alone after a restart). reloadsuite.sh's first argument is a FILE, not a folder.
 Not run: a revolver with the left hand on its grip; the moving rows; the Wolfsbane fired.
+
+## 6. Added 17:xx: does a long gun follow the left hand that holds it? No. (b322, robot, pretend headset)
+
+Tefa on the left hand's smoothing: "don't understand, it does already. what i understand is you talking about LG docked on the gun that is a
+long weapon". Measured with the new `tools/sim/steerround.py`: the F2 in the right hand, the left hand docked on its grip (dock 1, LG held),
+the left controller moved 10 cm to the side and then 10 cm up while the right one stayed: the gun turned 0.07 deg and moved about 1 mm; the
+game's left hand stayed on the gun (about 1 mm). `[measured 2026-12-27, simulator, n=1]` This agrees with section 3's reading of the source.
+So the left hand on a long gun is as steady as the gun, which the right hand's number steadies; the left number has nothing to act on unless
+the left hand is made to steer the gun. Asked Tefa which he wants. Also from him the same hour: the options screen "yes in the style of
+weapon cards" (RE8-234).
