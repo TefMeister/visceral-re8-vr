@@ -59,7 +59,20 @@ untouched; the turn's axis square to both lines; the refusals; the ease).
 | LEMI, left hand on the slide | 0.00 deg: a pistol is not steered: PASS `[n=1]` |
 | the log | "steer: the left hand steers the F2 Rifle (its hold 43.4 cm from the right hand ...)", "steer: the gun is turned ... (left smoothing 4.0)" |
 
-SECTION 5 BELOW has the checks run after the magazine rule went in.
+After the magazine rule went in (the build installed as b323), only the checks the change could reach (the 14-minute suite was
+started and stopped on Tefa's question "are you testing for stuff you have already tested before?"):
+
+| check | result |
+| --- | --- |
+| F2, left hand on the seated MAGAZINE (`steerround.py F2:mag`) | 28.6 / 24.4 deg for 10 cm at 20 cm (26.0 expected), 0.00 with the hand back, 28 deg back when LG is let go: PASS `[verified-live 2026-12-27, simulator, n=1]` |
+| F2 by its front again | 13.3 / 12.3 deg: PASS |
+| pumpround W870, boltrightround, rackround SYG-12 empty, maground F2 | PASS each `[n=1]`; the log in the SYG-12's round: "the left hand steers the SYG-12 by its magazine (its hold 23.8 cm ...)" |
+
+**The robot's test queue (new the same evening, `tools/sim/testq.py` + `testmap.txt`).** Tefa: "the tests game runs have to be for
+what needs testing, and i guess your tests are gonna need ID rows as well that get added and deleted as these tests are being
+done". `testq.py need` turns the changed source files into rows RT-NNN by the map (file pattern -> checks); `run` plays them, a
+pass takes its row out (a dated line stays in testq-done.tsv), a fail keeps it and stops the run. Tefa's yes the same evening to
+move it into Lanes for every game once it has proven itself here.
 
 ## 5. Not established
 
@@ -68,8 +81,8 @@ SECTION 5 BELOW has the checks run after the magazine rule went in.
   too nervously (10 cm of hand at 12 cm is 40 degrees), are for the headset.
 - A shot fired while steered was not looked at against the accuracy cone (the bullet leaves by the gun as drawn; no reason
   seen why not, not measured).
-- The pump pulled (LT) while steering: the hand rides the pump along the barrel, the line hardly changes; the reload suite's
-  pump round is the check (section 6).
+- The pump pulled (LT) while steering: the hand rides the pump along the barrel, the line hardly changes; pumpround W870 passed with the
+  steering on (section 4).
 - The left filter's effect was not measured apart from the right one's (the log line says the strength in use, no more).
 - praydog's source was read from GitHub's master, not from the nightly 01451's own commit: the dock's rule could differ by a
   detail there. It does not matter while nodock keeps it off.

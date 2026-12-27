@@ -1,0 +1,11 @@
+RT-002	2026-12-27 17:46	2026-12-27 17:50	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	dropped	covered by RT-004
+RT-004	2026-12-27 17:46	2026-12-27 17:50	steerround F2 M1897 LEMI	visceral_re8_steer.lua; leftgrip.cpp; leftgrip.h; steer.cpp; steer.h	checked by hand	robot 2026-12-27: F2 13.3/12.3 deg (twice), M1897 13.1/12.3, LEMI 0.00: 3 of 3 (M1897 and LEMI on the build before the magazine rule; their path is unchanged)
+RT-005	2026-12-27 17:46	2026-12-27 17:50	steerround F2:mag	visceral_re8_steer.lua; leftgrip.cpp; leftgrip.h; steer.cpp; steer.h	checked by hand	robot 2026-12-27: F2 by its magazine 28.6/24.4 deg for 10 cm at 20 cm (26.0 expected), comes back: PASS
+RT-006	2026-12-27 17:46	2026-12-27 17:50	pumpround W870	visceral_re8_steer.lua; leftgrip.cpp; leftgrip.h; steer.cpp; steer.h	checked by hand	robot 2026-12-27: PASS (shots 0, 0, 1; pumped)
+RT-007	2026-12-27 17:46	2026-12-27 17:50	boltrightround	visceral_re8_steer.lua; leftgrip.cpp; leftgrip.h; steer.cpp; steer.h	checked by hand	robot 2026-12-27: PASS
+RT-008	2026-12-27 17:46	2026-12-27 17:50	maground LEMI F2	leftgrip.cpp; leftgrip.h	checked by hand	robot 2026-12-27: maground F2 1 of 1; the LEMI half not run: the leftgrip change only stores one more vector
+RT-009	2026-12-27 17:46	2026-12-27 17:50	rackround LEMI empty	leftgrip.cpp; leftgrip.h	dropped	the leftgrip change only stores one more vector: a pistol's rack cannot see it (map line was too wide)
+RT-010	2026-12-27 17:46	2026-12-27 17:50	spareround M1911	leftgrip.cpp; leftgrip.h	dropped	the same
+RT-011	2026-12-27 17:50	2026-12-27 17:50	rackround SYG-12 empty	steer by the magazine	checked by hand	robot 2026-12-27: PASS (kept 10, shut after the rack); log: steers the SYG-12 by its magazine, 23.8 cm
+RT-001	2026-12-27 17:46	2026-12-27 17:52	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	pass	PASS
+RT-003	2026-12-27 17:46	2026-12-27 17:57	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	checked by hand	robot 2026-12-27: every smoothing line ok (single 0: LEMI raw, M1897 smoothed 4), the Handcannon fine once loaded; the 2 fails are the Wolfsbane's shots with an EMPTY gun (it only clicks): the set-up, RE8-230's row still owes the Wolfsbane fired
