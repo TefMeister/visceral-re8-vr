@@ -33,6 +33,7 @@ add_library(visceral_re8 SHARED
     src/kick.cpp
     src/accuracy.cpp
     src/smoothgate.cpp
+    src/steer.cpp
     src/haptics.cpp
     src/ammo.cpp
     src/reload.cpp

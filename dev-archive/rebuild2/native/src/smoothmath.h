@@ -11,9 +11,9 @@
 // gun has to automatically have smoothing turned off. no crazy individual tuning per weapon options like b178 had." So: ONE
 // strength for the right hand, ONE for the left, one on/off for the single-hand guns (the gun table's PISTOL shape: the magazine
 // handguns and the revolvers). No number per gun.
-// THE LEFT HAND'S NUMBER DOES NOTHING YET: in rebuild 2 a left hand on the gun is placed by the plugin in the gun's own frame and
-// rides the smoothed gun (it does not steer it), and a free left hand is raw by Tefa's rule: there is no left controller to
-// filter. It is read and kept for the options screen and for the day the left hand steers a long gun.
+// THE LEFT HAND'S NUMBER (RE8-344, in use from 2026-12-27): a left hand docked on a long gun's FRONT steers the gun (steer.h),
+// and the number is the filter on that controller (lua/visceral_re8_steer.lua; smoothgate.cpp hands it over as it stands).
+// A free left hand is raw by Tefa's rule, and a hand on a pistol, a magazine or a slide rides the smoothed gun: no filter there.
 // RE8-295 (Tefa, picked 2026-12-26): "pistol held in two hands: hand smoothing turned down by 75%": a pistol with the left
 // hand on it keeps a quarter of its strength.
 #pragma once
@@ -26,7 +26,7 @@ constexpr float TWO_HAND_PISTOL_K = 0.25f;  // "turned down by 75%"
 
 struct Settings {
     float right = DEFAULT_STRENGTH;   // the gun hand, 0..10, 0 = raw
-    float left = DEFAULT_STRENGTH;    // the left hand on a two-handed gun: kept, not used yet (see the top)
+    float left = DEFAULT_STRENGTH;    // the left hand while it steers a long gun, 0..10, 0 = raw (see the top)
     bool single = true;               // the single-hand guns (pistols, revolvers) are smoothed too
     bool operator==(const Settings& o) const { return right == o.right && left == o.left && single == o.single; }
 };

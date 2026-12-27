@@ -52,7 +52,7 @@ void read_file() {
         std::fclose(f);
     }
     if (!(set == g_set) || !g_said_old)
-        LOGI("%s smoothgate: smooth.txt: the right hand %.1f, the left hand %.1f (kept, not used yet: a left hand on the gun rides the gun), the single-hand guns %s", TAG, set.right, set.left, set.single ? "smoothed too" : "RAW");
+        LOGI("%s smoothgate: smooth.txt: the right hand %.1f, the left hand %.1f (while it steers a long gun held at its front), the single-hand guns %s", TAG, set.right, set.left, set.single ? "smoothed too" : "RAW");
     if (old_lines != 0 && !g_said_old) LOGW("%s smoothgate: smooth.txt holds %d line(s) of the old form (a number per gun is not read any more: right / left / single)", TAG, old_lines);
     g_said_old = true;
     g_set = set;
@@ -60,8 +60,10 @@ void read_file() {
 } // namespace
 
 void frame() {
-    if (switches::off("handsmooth") || !bridge::live()) { bridge::write(bridge::S_SMOOTH_R, 0.0f); return; }
+    if (switches::off("handsmooth") || !bridge::live()) { bridge::write(bridge::S_SMOOTH_R, 0.0f); bridge::write(bridge::S_SMOOTH_L, 0.0f); return; }
     read_file();
+    // RE8-344: the left hand's number: the filter on the left controller a long gun is pointed at (lua/visceral_re8_steer.lua)
+    bridge::write(bridge::S_SMOOTH_L, std::isfinite(g_set.left) && g_set.left > 0.0f ? (g_set.left > smoothmath::MAX_STRENGTH ? smoothmath::MAX_STRENGTH : g_set.left) : 0.0f);
     const auto& g = gun::now();
     smoothmath::Now n;
     n.gun = g.transform != nullptr && g.core != nullptr;   // the knife and the throwables have a transform and NO gun core

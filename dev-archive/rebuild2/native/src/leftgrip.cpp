@@ -76,6 +76,7 @@ unsigned g_ik_generation = ~0u;
 Part g_docked = Part::NONE;
 Vec3 g_target_p{};               // the docked hand's IK target as asked at the last pose()
 Quat g_target_q{0, 0, 0, 1};
+Vec3 g_socket{};                 // ... in the right hand target's frame (steer.h)
 bool g_target_ok = false;
 Hold g_rel;                                 // the docked hold, in the right hand target's frame
 // 2026-12-17 (RE8-153 step E, Tefa's answer 9: "glide"): when LG takes hold, the hand GLIDES from where it was onto its
@@ -617,6 +618,7 @@ void pose() {
         if (partmove::hand_shift(g_docked, dp, dq)) { g_target_p = g_target_p + dp; g_target_q = qnorm(qmul(dq, g_target_q)); }
     }
     breech::carry_hand(g_docked, g_target_p, g_target_q);   // 2026-12-25 (RE8-224): the hand rides the drum or the barrel as far as it is open
+    g_socket = rotate(conjugate(rq), g_target_p - rp);
     g_target_ok = true;
     jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], g_target_p, g_target_q);
 }
@@ -625,6 +627,12 @@ void pose() {
 bool dock_target(Vec3& p, Quat& q) {
     if (!g_target_ok || g_docked == Part::NONE) return false;
     p = g_target_p; q = g_target_q;
+    return true;
+}
+
+bool dock_socket(Vec3& s) {
+    if (!g_target_ok || g_docked == Part::NONE) return false;
+    s = g_socket;
     return true;
 }
 

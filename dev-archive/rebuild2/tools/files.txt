@@ -53,6 +53,8 @@ data/backspots.txt reframework/data/visceral_re8/backspots.txt keep
 lua/visceral_re8_aim.lua reframework/autorun/visceral_re8_aim.lua
 # 2026-12-26 (RE8-227): hand smoothing, guns only: the filter and the swap of the hand offsets around praydog's solve (the plugin's smoothgate decides when)
 lua/visceral_re8_smooth.lua reframework/autorun/visceral_re8_smooth.lua
+# 2026-12-27 (RE8-346): the left hand steers every long gun held at its front (the plugin's steer.cpp says when)
+lua/visceral_re8_steer.lua reframework/autorun/visceral_re8_steer.lua
 # 2026-12-19 (RE8-207) TEST ONLY: 20 shotgun shells whenever the M1897 is in the case and none are carried
 lua/visceral_re8_test_shells.lua reframework/autorun/visceral_re8_test_shells.lua
 # 2026-12-22 (RE8-246): the weapon tablets: which model, its size and turn, the thumb flick

@@ -657,7 +657,12 @@ local function update_hand_ik()
     -- back right after it (lua/visceral_re8_smooth.lua; the plugin says when: only with a gun in hand, never melee).
     local vs = rawget(_G, "__visceral_re8_smooth")
     if vs ~= nil then vs.before() end
+    -- VISCERAL 2026-12-27 (RE8-346): the left hand steers a long gun held at its front: one more turn laid on the right
+    -- hand's offset for this solve, over the smoothing's, and taken off first (lua/visceral_re8_steer.lua; the plugin says when)
+    local vt = rawget(_G, "__visceral_re8_steer")
+    if vt ~= nil then vt.before() end
     re8vr:update_hand_ik()
+    if vt ~= nil then vt.after() end
     if vs ~= nil then vs.after() end
 end
 

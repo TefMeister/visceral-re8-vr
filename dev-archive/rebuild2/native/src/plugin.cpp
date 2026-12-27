@@ -118,6 +118,7 @@
 #include "switches.h"
 #include "haptics.h"
 #include "smoothgate.h"
+#include "steer.h"
 #include "solids.h"
 #include "wall.h"
 
@@ -194,6 +195,7 @@ void on_prepare_rendering() {
     if (holsters::aim_back()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
+    steer::pose();                                     // 2026-12-27 (RE8-346): the left hand steers a long gun held at its front: the word for the script
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::pose();   // 2026-12-02: the magazine, the spare
     if (!switches::off("leftgrip")) { holsters::pose(); backspots::pose(); }   // 2026-12-17 (RE8-160): the open holster row's sphere, before the pool places it
     if (!switches::off("approach") && !switches::off("leftgrip")) approach::pose();   // 2026-12-16 (RE8-153): a free hand in a zone, shifted by how deep it is; BEFORE the wall reads the hand

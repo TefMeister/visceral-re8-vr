@@ -9,7 +9,7 @@
 // smoothing and right hand smoothing for two handed guns, on/off single hand weapon smoothing - if on right hand smoothing will
 // apply to pistols as well ... no crazy individual tuning per weapon options like b178 had":
 //     right <0..10>       the gun hand's strength, every gun; 0 = raw
-//     left <0..10>        the left hand's on a two-handed gun: read and kept, does nothing yet (smoothmath.h says why)
+//     left <0..10>        the left hand's on a two-handed gun: the left controller's filter while it steers a long gun (RE8-344, steer.h)
 //     single <0|1>        1 = the single-hand guns (pistols, revolvers) are smoothed too; 0 = they are raw
 // A free hand (no gun in it, not on a gun) is always raw: nothing here can change that. The lines of 2026-12-26 ("<on> <strength>"
 // first, then a number per gun) are not the form any more: the first is read as "right", a gun's own number is not read.
