@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands (2026-12-23)
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-26):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 320): two shells per grab for the shotguns, a magazine thrown away with the hand's swing, long-gun magazines let go by the left trigger, hand smoothing for guns only and handgun accuracy that follows how the gun is held, on top of the pistol hold, the eight drawn cards on the B hold and the second weapon per holster. All of it was tried by the robot on the pretend headset; one fault turned up on the way (the gun hand drifting off) and was fixed. Nobody has worn this build yet.
+**Newest (2026-12-27):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 322): the two revolvers follow the same accuracy rule as the other handguns, a hand resting on the slide counts as one hand instead of two, and hand smoothing is down to three plain settings. It sits on top of build 320's ten pieces, among them two shells per grab for the shotguns, the magazine throw and long-gun magazines let go by the left trigger. Tried by the robot on the pretend headset (one of the revolvers has not been fired yet); nobody has worn it yet.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
