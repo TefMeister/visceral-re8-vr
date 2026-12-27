@@ -16,7 +16,7 @@ The numbers are the list printed for him: 1 RE8-346 / RE8-344 (the left hand ste
 | look | Tefa | what was done |
 | --- | --- | --- |
 | 1 RE8-346 | the front works "like it should", the swing back is smooth; **the magazine hold not tried** (no magazine gun with him) | row kept open for the magazine hold alone `[verified-live 2026-12-27, Tefa, the front]` |
-| 2 RE8-227 / RE8-295 | "feels great i like it, some don't at all" | NOT closed: "some don't at all" asked back (some guns are not smoothed, or some people do not like smoothing?) |
+| 2 RE8-227 / RE8-295 | "feels great i like it, some don't at all" | CLOSED after his answer: some PEOPLE do not like smoothing, so it must be optional |
 | 3 RE8-220 / RE8-343 | the game's own weapon cross DOES show; it can be switched off in the game's own options menu | `[reported, Tefa]`: our hide (crosshide) does not hold everywhere; the game has a setting for it. Next: find that setting in the game's config and switch it off from the mod (no game needed to find it) |
 | 4 RE8-285 | the left hand cannot be docked at all with the magazine out | fault F-726. The robot had seen it dock (2026-12-26): by the PREFERENCES rule Tefa's report is the observation, the robot's steering onto the zone is what is suspect (it puts the palm inside the zone's middle; a worn hand comes from outside) |
 | 4, the request | the left hand should follow the magazine into the gun and stay docked on it, posed as if holding the grip | new row RE8-353 |
@@ -28,7 +28,7 @@ The numbers are the list printed for him: 1 RE8-346 / RE8-344 (the left hand ste
 
 ## 3. Not established
 
-- Which shotgun he held (M1897 or W870) for F-724 / F-725, and for look 1. Asked.
+- (answered the same evening) The shotgun was the **M1897**: "11 1897". And look 2: "10 i mean some people don't like smoothing at all, that's why i has to be optional": RE8-227 and RE8-295 closed with his words; smoothing stays optional (smooth.txt, the options screen).
 - Whether F-724 is the B rule of RE8-286 (long guns: B must not release / reload) not reaching the shotguns' own reload, or
   the game's auto-reload on empty: read reload.cpp's B path and the game's reload request for a ROUND-loaded gun first.
 - F-725: partmove drives the pump joint while the hand pulls; "does not move" in the headset against pumpround's PASS on the
