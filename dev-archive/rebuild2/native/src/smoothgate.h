@@ -5,10 +5,14 @@
 // controller and lays the result on praydog's hand solve; why that half is a script: the two offsets it swaps live in
 // re8_vr.lua's own table (the reader's note of 2026-12-22, RE8-227).
 //
-// smooth.txt in the data folder (read again every 2 s; no file = on, strength 4 for every gun):
-//     <on 0|1> <strength 0..10>          the first line: every gun
-//     <gun id> <strength>                a line per gun that wants its own, e.g. "ri3046 2" (Tefa 2026-11-09: "hand smoothing
-//                                        has to be individual on each gun"); 0 = that gun raw
+// smooth.txt in the data folder (read again every 2 s; no file = right 4, left 4, single 1). Tefa 2026-12-27: "left hand
+// smoothing and right hand smoothing for two handed guns, on/off single hand weapon smoothing - if on right hand smoothing will
+// apply to pistols as well ... no crazy individual tuning per weapon options like b178 had":
+//     right <0..10>       the gun hand's strength, every gun; 0 = raw
+//     left <0..10>        the left hand's on a two-handed gun: read and kept, does nothing yet (smoothmath.h says why)
+//     single <0|1>        1 = the single-hand guns (pistols, revolvers) are smoothed too; 0 = they are raw
+// A free hand (no gun in it, not on a gun) is always raw: nothing here can change that. The lines of 2026-12-26 ("<on> <strength>"
+// first, then a number per gun) are not the form any more: the first is read as "right", a gun's own number is not read.
 // Switch "handsmooth" in off.txt. [compile-verified 2026-12-26; the decision self-tested with no game; never run]
 #pragma once
 

@@ -6,6 +6,14 @@
 // real gun in the hand (the knife, a bomb, a mine, bare hands) the answer is 0 = the hand follows the controller raw.
 // Raw as well: not in play (a film, a menu, the hands not the player's), the gun hand's controller asleep, the app or the
 // robot's puppet placing a hand (every measurement of "where the hand is" would gain a lag).
+// THE SETTINGS (Tefa 2026-12-27): "left hand smoothing and right hand smoothing for two handed guns, on/off single hand weapon
+// smoothing - if on right hand smoothing will apply to pistols as well. free hand that is not holding on to a gun or holding a
+// gun has to automatically have smoothing turned off. no crazy individual tuning per weapon options like b178 had." So: ONE
+// strength for the right hand, ONE for the left, one on/off for the single-hand guns (the gun table's PISTOL shape: the magazine
+// handguns and the revolvers). No number per gun.
+// THE LEFT HAND'S NUMBER DOES NOTHING YET: in rebuild 2 a left hand on the gun is placed by the plugin in the gun's own frame and
+// rides the smoothed gun (it does not steer it), and a free left hand is raw by Tefa's rule: there is no left controller to
+// filter. It is read and kept for the options screen and for the day the left hand steers a long gun.
 // RE8-295 (Tefa, picked 2026-12-26): "pistol held in two hands: hand smoothing turned down by 75%": a pistol with the left
 // hand on it keeps a quarter of its strength.
 #pragma once
@@ -16,6 +24,13 @@ constexpr float DEFAULT_STRENGTH = 4.0f;    // b178's, as Tefa wore it (the filt
 constexpr float MAX_STRENGTH = 10.0f;
 constexpr float TWO_HAND_PISTOL_K = 0.25f;  // "turned down by 75%"
 
+struct Settings {
+    float right = DEFAULT_STRENGTH;   // the gun hand, 0..10, 0 = raw
+    float left = DEFAULT_STRENGTH;    // the left hand on a two-handed gun: kept, not used yet (see the top)
+    bool single = true;               // the single-hand guns (pistols, revolvers) are smoothed too
+    bool operator==(const Settings& o) const { return right == o.right && left == o.left && single == o.single; }
+};
+
 struct Now {
     bool gun = false;          // a REAL gun is in the hand (it has a gun core); the knife and the throwables have none
     bool in_play = false;      // the hands are the player's
@@ -25,9 +40,11 @@ struct Now {
     bool left_on_gun = false;  // the left hand holds a part of the gun
 };
 
-// 0 = raw; else the strength for the filter (0..10). `strength`: the file's number for this gun (or the default)
-inline float strength(const Now& n, bool on, float strength) {
-    if (!on || !n.gun || !n.in_play || n.asleep || n.puppet) return 0.0f;
+// 0 = raw; else the strength for the gun hand's filter (0..10)
+inline float strength(const Now& n, const Settings& set) {
+    float strength = set.right;
+    if (!n.gun || !n.in_play || n.asleep || n.puppet) return 0.0f;
+    if (n.pistol && !set.single) return 0.0f;                  // the single-hand guns switched off
     if (!(strength > 0.0f)) return 0.0f;                       // also not-a-number
     if (strength > MAX_STRENGTH) strength = MAX_STRENGTH;
     if (n.pistol && n.left_on_gun) strength *= TWO_HAND_PISTOL_K;

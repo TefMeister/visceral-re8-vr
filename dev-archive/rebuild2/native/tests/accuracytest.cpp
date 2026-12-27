@@ -17,6 +17,11 @@ int main() {
     // the classes
     check(hold_class(false, false) == ONE && hold_class(false, true) == ONE, "the left hand off the gun is one hand, a magazine merely carried too");
     check(hold_class(true, true) == MAG && hold_class(true, false) == BOTH, "on the gun: with a magazine in it, or empty = both hands");
+    check(ruled(true, true, false) && ruled(true, false, true), "a magazine handgun and a revolver are ruled (Tefa 2026-12-27: revolvers yes)");
+    check(!ruled(false, true, false) && !ruled(true, false, false) && !ruled(false, false, true), "a long gun, the rocket pistol, the knife and the throwables are not");
+    check(steadies(true, false, true) && !steadies(true, true, true), "a hand on the grip or the magazine steadies; a hand on the slide does not (Tefa 2026-12-27: no)");
+    check(!steadies(false, false, true) && !steadies(true, false, false), "not docked, or LG let go: one hand");
+    check(hold_class(steadies(true, true, true), false) == ONE, "the slide held: one hand's numbers");
     check(move_class(0.0f, s) == STILL && move_class(0.29f, s) == STILL && move_class(0.30f, s) == WALK, "under 0.30 m/s is standing still");
     check(move_class(1.66f, s) == WALK && move_class(2.30f, s) == WALK, "the game's walk (1.66) and a hurt run (2.30) are walking");
     check(move_class(2.60f, s) == RUN && move_class(3.43f, s) == RUN, "the game's run (3.43) is running");

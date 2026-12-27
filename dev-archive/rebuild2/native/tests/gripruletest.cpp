@@ -54,25 +54,37 @@ int main() {
     {
         using vr8::smoothmath::Now;
         using vr8::smoothmath::strength;
+        using vr8::smoothmath::Settings;
         const Now rifle{true, true, false, false, false, false};
-        check(strength(rifle, true, 4.0f) == 4.0f, "a gun in hand, in play: its strength");
+        const Settings four;   // right 4, left 4, the single-hand guns on
+        Settings ten = four; ten.right = 10.0f;
+        check(four.right == 4.0f && four.left == 4.0f && four.single, "with no file: right 4, left 4, the single-hand guns on");
+        check(strength(rifle, four) == 4.0f, "a gun in hand, in play: the right hand's strength");
         Now knife = rifle; knife.gun = false;
-        check(strength(knife, true, 4.0f) == 0.0f && strength(knife, true, 10.0f) == 0.0f, "NO GUN (the knife, a bomb, bare hands): raw, whatever the strength (Tefa: never melee)");
+        check(strength(knife, four) == 0.0f && strength(knife, ten) == 0.0f, "NO GUN (the knife, a bomb, bare hands): raw, whatever the strength (Tefa: never melee)");
         Now film = rifle; film.in_play = false;
-        check(strength(film, true, 4.0f) == 0.0f, "not in play: raw");
+        check(strength(film, four) == 0.0f, "not in play: raw");
         Now asleep = rifle; asleep.asleep = true;
-        check(strength(asleep, true, 4.0f) == 0.0f, "the controller asleep: raw");
+        check(strength(asleep, four) == 0.0f, "the controller asleep: raw");
         Now robot = rifle; robot.puppet = true;
-        check(strength(robot, true, 4.0f) == 0.0f, "the app places a hand: raw (no lag in its measurements)");
-        check(strength(rifle, false, 4.0f) == 0.0f, "switched off in the file: raw");
-        check(strength(rifle, true, 0.0f) == 0.0f && strength(rifle, true, -3.0f) == 0.0f, "a gun whose own strength is 0 (or less): raw");
-        check(strength(rifle, true, 25.0f) == 10.0f, "more than 10 is 10");
+        check(strength(robot, four) == 0.0f, "the app places a hand: raw (no lag in its measurements)");
+        Settings zero = four; zero.right = 0.0f;
+        Settings minus = four; minus.right = -3.0f;
+        check(strength(rifle, zero) == 0.0f && strength(rifle, minus) == 0.0f, "the right hand's strength 0 (or less): raw");
+        Settings much = four; much.right = 25.0f;
+        check(strength(rifle, much) == 10.0f, "more than 10 is 10");
         Now pistol = rifle; pistol.pistol = true;
-        check(strength(pistol, true, 4.0f) == 4.0f, "a pistol in one hand: all of it");
+        check(strength(pistol, four) == 4.0f, "a pistol in one hand, the single-hand guns on: the right hand's strength");
+        Settings long_only = four; long_only.single = false;
+        check(strength(pistol, long_only) == 0.0f, "the single-hand guns OFF: a pistol or a revolver is raw (Tefa 2026-12-27)");
+        check(strength(rifle, long_only) == 4.0f, "... and a two-handed gun keeps the right hand's strength");
+        Settings left_only = four; left_only.left = 9.0f;
+        check(strength(rifle, left_only) == 4.0f && strength(pistol, left_only) == 4.0f, "the left hand's number does not touch the gun hand");
         pistol.left_on_gun = true;
-        check(strength(pistol, true, 4.0f) == 1.0f, "a pistol in two hands: turned down by 75 % (Tefa 2026-12-26)");
+        check(strength(pistol, four) == 1.0f, "a pistol in two hands: turned down by 75 % (Tefa 2026-12-26)");
+        check(strength(pistol, long_only) == 0.0f, "... and raw with the single-hand guns off");
         Now two = rifle; two.left_on_gun = true;
-        check(strength(two, true, 4.0f) == 4.0f, "a long gun in two hands: all of it");
+        check(strength(two, four) == 4.0f, "a long gun in two hands: all of it");
     }
     std::printf("griprule test: %d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;

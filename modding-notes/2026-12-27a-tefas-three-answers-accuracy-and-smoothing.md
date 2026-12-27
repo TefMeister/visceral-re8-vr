@@ -1,0 +1,44 @@
+# 2026-12-27a: Tefa's three answers: accuracy on revolvers, the slide, and plain smoothing settings
+
+/pd, Build PC, Fable. **The game was not started. Nothing here has been run in the game.** The game folder still holds b321.
+
+## 1. What Tefa said (2026-12-27, to the three questions of the robot run's write-up)
+
+> 25 yes 26 no 27 yeah free hand raw, in VR options we have to be able to set left and right hand smoothing strength for - few options,
+> left hand smoothing and right hand smoothing for two handed guns, on/off single hand weapon smoothing - if on right hand smoothing will
+> apply to pistols as well. free hand that is not holding on to a gun or holding a gun has to automatically have smoothing turned off. no
+> crazy individual tuning per weapon options like b178 had. have you already done the VR options in-game screen? if not, then this time
+> please don't use Dukes own windows, use the one like you made for holsters on screen so we have all the freedom to design the layout.
+> also i think the scope still has to be remade for this version of reframework
+
+The questions were: 25 "should revolvers get the accuracy rule too?", 26 "does a hand on the slide count as both hands?", 27 "smoothing is
+on the right hand only (a free left hand stays raw): fine, or the left as well?".
+
+## 2. What changed in the source
+
+| what | where | how well known |
+| --- | --- | --- |
+| The M1851 Wolfsbane and the Handcannon PZ are ruled like the magazine handguns (`ruled()`: PISTOL shape and a magazine or a cylinder; the Rocket Pistol, the knife and the throwables are not) | accuracymath.h, accuracy.cpp | `[compile-verified 2026-12-27]`, accuracytest 426 checks, 0 failed |
+| A left hand on the slide (SLIDE or SLIDE_LEFT) is ONE hand's numbers (`steadies()`); the grip and the magazine spots still give both hands | accuracymath.h, accuracy.cpp | `[compile-verified 2026-12-27]`, the same test |
+| smooth.txt: `right <0..10>`, `left <0..10>`, `single <0|1>`; no file = 4, 4, 1. The number per gun of 2026-12-26 is not read any more (one warning line); its old first line "<on> <strength>" is read as `right` | smoothmath.h, smoothgate.cpp, smoothgate.h | `[compile-verified 2026-12-27]`, griprule test 43 checks, 0 failed |
+| `single 0`: a pistol or a revolver is raw; a long gun keeps the right hand's strength | smoothmath.h | the same |
+
+The pistol-in-two-hands quarter (RE8-295, Tefa's pick of 2026-12-26) is kept.
+
+## 3. What is NOT established
+
+- None of it has run in the game. The robot check owed: three shots with a revolver per hold; one shot with the hand on the LEMI's slide
+  (the cone of one hand); `single 0` gives "the gun hand is RAW (a single-hand gun ...)" for a pistol and "smoothed" for a rifle.
+- **The left hand's number does nothing.** `[inferred-static]` In rebuild 2 a left hand on the gun is placed by the plugin in the gun's own
+  frame (leftgrip) and rides the gun the smoothed right hand carries; it does not steer the gun, and praydog's own two-handed dock is
+  switched off (nodock.h). A free left hand is raw by Tefa's rule. So there is no left controller whose shake reaches anything. The number
+  is read and kept for the options screen; it starts to matter only if the left hand is made to steer a long gun (not built, asked Tefa).
+- A revolver's hold with spare rounds in the left palm was not looked at: with the hand on the grip it reads as both hands.
+
+## 4. Two jobs Tefa set, not started
+
+- **The VR options screen (RE8-234), re-designed:** not the Duke's shop windows; our own room screen, read as "the way the weapon tablets
+  are made" (tablets.h). Rebuild 2 has no options screen yet. Open design point: the tablets show numbers by small number models; labels and
+  sliders need a way to be drawn. RE8-344 = the three smoothing settings on it (the file they write is done).
+- **The scope (RE8-345):** rebuild 2 has no scope code at all; the old one is the plugin of `re-village-scope-vr`, built against an older
+  REFramework than the nightly 01451 the game folder has had since 2026-11-25.

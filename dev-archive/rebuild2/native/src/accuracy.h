@@ -2,12 +2,13 @@
 // HANDGUN ACCURACY FROM HOW IT IS HELD AND HOW FAST THE PLAYER MOVES. Tefa's nine numbers and the sums: accuracymath.h.
 //
 // WHICH GUNS: the magazine handguns only (the gun table's MAG + PISTOL: M1911, LEMI, V61, S.T.A.K.E, Samurai Edge, USM-AI and
-// their copies), as b178. The revolvers and every long gun keep the game's own scatter (the revolvers are Tefa's to say).
+// their copies), as b178, AND THE REVOLVERS (Tefa 2026-12-27: "yes"; the table's PISTOL + CYLINDER: M1851 Wolfsbane, Handcannon PZ).
+// Every long gun keeps the game's own scatter. [the revolvers: compile-verified 2026-12-27, never run]
 //
 // THE HOLD, on rebuild 2's own states: BOTH = the left hand holds a part of the gun (leftgrip's dock, LG held) with nothing
 // in it; MAG = the same with a spare magazine or the old one in that hand; ONE = everything else, a magazine merely carried
-// too. (b178's "LG within 12 cm of the well" stood in for a dock that did not exist yet: gone.) A hand on the SLIDE counts as
-// both hands here; whether it should is Tefa's to say.
+// too. (b178's "LG within 12 cm of the well" stood in for a dock that did not exist yet: gone.) A hand on the SLIDE is ONE
+// hand (Tefa 2026-12-27: "no"; it counted as both hands on 2026-12-26). [compile-verified 2026-12-27, never run]
 //
 // THE LEVER [reported: re-village-scope-vr dossier 9bk / 9bl, proven there on the sniper rifle; b178 on the LEMI, simulator,
 // 2026-11-11, n=3 a class]: for each bullet the game calls app.WeaponGunCore.createBullet (argument 2: a via.Ray, its

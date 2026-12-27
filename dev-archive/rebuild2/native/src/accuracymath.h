@@ -34,6 +34,10 @@ struct Settings {
 inline Move move_class(float speed_mps, const Settings& s) { return speed_mps >= s.run_mps ? RUN : speed_mps >= s.walk_mps ? WALK : STILL; }
 // on_gun: the left hand holds a part of the gun (docked, LG held); mag_in_hand: a spare or the old magazine is in that hand
 inline Hold hold_class(bool on_gun, bool mag_in_hand) { return !on_gun ? ONE : mag_in_hand ? MAG : BOTH; }
+// WHICH GUNS (Tefa 2026-12-27, asked "should revolvers get the accuracy rule too?": "yes"): a handgun fed by a magazine, or a revolver
+inline bool ruled(bool pistol_shape, bool magazine_fed, bool revolver) { return pistol_shape && (magazine_fed || revolver); }
+// does the left hand's hold steady the gun? (Tefa 2026-12-27, asked "does a hand on the slide count as both hands?": "no")
+inline bool steadies(bool docked, bool on_slide, bool grip_held) { return docked && !on_slide && grip_held; }
 inline float percent(Hold h, Move m, const Settings& s) {
     float p = s.pct[h][m];
     return !(p >= 0.0f) ? 0.0f : p > 100.0f ? 100.0f : p;

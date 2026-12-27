@@ -125,17 +125,18 @@ void frame() {
         auto* b = API::get()->tdb()->find_method("app.WeaponGunCore", "createBulletImple");
         if (a != nullptr && b != nullptr) { a->add_hook(pre_create_bullet, post_nothing, false); b->add_hook(pre_create_bullet_imple, post_nothing, false); g_hooked = true; }
         LOGI("%s accuracy: the game's bullet making (app.WeaponGunCore.createBullet %s, createBulletImple %s) is %s", TAG, a ? "found" : "NOT FOUND", b ? "found" : "NOT FOUND",
-             g_hooked ? "watched: a magazine handgun's bullets leave by the hold and the speed" : "left alone: the game's own scatter stays");
+             g_hooked ? "watched: a handgun's bullets (the revolvers too) leave by the hold and the speed" : "left alone: the game's own scatter stays");
     }
     read_file();
     const auto& g = gun::now();
     const auto& pace = ready::pace();
     if (pace.ok && pace.speed_mps < SPEED_MAX_MPS) g_speed = eased_speed(g_speed, pace.speed_mps, pace.dt, g_set);
-    const bool handgun = g_hooked && g.core != nullptr && g.kind != nullptr && g.kind->reload == gun::Reload::MAG && g.kind->shape == gun::Shape::PISTOL && bridge::live() && ready::now().hands_are_players;
+    const bool handgun = g_hooked && g.core != nullptr && g.kind != nullptr && ruled(g.kind->shape == gun::Shape::PISTOL, g.kind->reload == gun::Reload::MAG, g.kind->breech == gun::Breech::CYLINDER) && bridge::live() && ready::now().hands_are_players;
     if (!handgun) { g_gun.store(nullptr, std::memory_order_relaxed); g_hold = g_move = -1; }
     else {
         const int code = reload::state_code();
-        const Hold hold = hold_class(leftgrip::docked() != leftgrip::Part::NONE && leftgrip::grip_held(), code >= 10);
+        const leftgrip::Part part = leftgrip::docked();
+        const Hold hold = hold_class(steadies(part != leftgrip::Part::NONE, part == leftgrip::Part::SLIDE || part == leftgrip::Part::SLIDE_LEFT, leftgrip::grip_held()), code >= 10);
         const Move move = move_class(g_speed, g_set);
         const float pct = percent(hold, move, g_set);
         g_pct.store(pct, std::memory_order_relaxed);
