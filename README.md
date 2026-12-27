@@ -15,12 +15,14 @@ holsters on the body, recoil and haptics.
   game from the beginning, so each part is made when it is needed and tried in play.
 - **The first version** (October and November 2026) was a C++ port of Andyalpa's "Hands Off" pack, with manual reloads
   added. It is retired as a build; its features are being moved into the new one, one at a time and rewritten.
-- **In the new build (309):** all ten magazine guns reload by hand, spare magazine and dropped magazine included; nine
+- **In the new build (322):** all ten magazine guns reload by hand, spare magazine and dropped magazine included; nine
   guns are racked by hand; both pump guns are pumped by hand; the bolt-action rifle's bolt can be worked by either hand
-  while the other carries the rifle. These were checked with robot hands on a pretend headset. The newest parts have not
-  been worn yet.
-- **Still to move over:** among others the guns that open to load (revolvers, the grenade launcher), the handling
-  sounds and the hand smoothing.
+  while the other carries the rifle; the guns that open to load (both revolvers, the grenade launcher) are loaded by
+  hand; handling sounds; hand smoothing for guns only, never melee, with three plain settings; handgun accuracy that
+  depends on how the gun is held and how fast you move, revolvers included. These were checked with robot hands on a
+  pretend headset. The newest parts have not been worn yet.
+- **Still to move over:** among others the VR options screen, the rifle scope, the calm arms, the hands stopping at
+  world walls and the ammo counter on the hand.
 
 ## Folders
 
