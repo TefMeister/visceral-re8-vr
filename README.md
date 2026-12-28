@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands (2026-12-23)
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-27):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Newest (build 323): the left hand now steers every long gun, held at its front or by its seated magazine, while a pistol is left alone. It sits on top of build 322, where the two revolvers follow the handgun accuracy rule and hand smoothing is down to three plain settings, and build 320's ten pieces, among them two shells per grab for the shotguns and the magazine throw. Tried by the robot on the pretend headset; nobody has worn it yet.
+**Newest (2026-12-27):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 323 was worn on 27 December: the left hand steers a long gun held at its front and swings back smoothly when it lets go, hand smoothing feels great and stays optional, and the LEMI pistol wants its slide racked after a magazine swap. Six faults came back from that evening and are next, among them: the M1897 shotgun still reloads by itself, its pump does not follow the hand, and some holster spots hand out the wrong item. Steering by the seated magazine has not been tried in the headset yet.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
