@@ -113,6 +113,8 @@ bool g_take_now = false;
 Part g_dock_on = Part::NONE;                // dock_on(): asked for the next pose()
 Vec3 g_dock_at{};
 bool g_dock_at_ok = false;
+bool g_from_mag = false;                    // dock_on_mag(): the dock asked for starts where the hand carried the magazine in
+bool g_masked = false, g_carried_dock = false;   // RE8-353: drawn as the two-handed grip; docked as it carried the magazine (no hold of its own)
 bool g_spheres_file = false;                // spheres.txt is in the data folder
 std::string g_open_key;                     // the row open in the Grip Zones window (zones_open.json), "" = none
 float g_open_fresh_at = -1000.0f;           // when zones_open.json was last rewritten
@@ -253,7 +255,14 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     case Part::SLIDE_LEFT: z.r = kind.shape == gun::Shape::PISTOL && kind.rack ? SLIDE_LEFT_ZONE_M : 0.0f; break;
     case Part::MAG:
     case Part::MAG_HC: z.r = kind.reload == gun::Reload::MAG ? MAG_ZONE_M : 0.0f; break;
-    case Part::GRIP: z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : switches::off("griprules") ? 0.0f : griprules::PISTOL_GRIP_ZONE_M; break;   // RE8-285: a pistol's, only with its magazine out (nearest())
+    case Part::GRIP:
+        z.r = kind.shape == gun::Shape::LONG ? GRIP_ZONE_M : switches::off("griprules") ? 0.0f : griprules::PISTOL_GRIP_ZONE_M;   // RE8-285: a pistol's, only with its magazine out (nearest())
+        if (kind.shape == gun::Shape::PISTOL && kind.reload == gun::Reload::MAG) {   // F-726: tall, from the held palm down under the magazine
+            z.len = griprules::PISTOL_GRIP_LEN_M;
+            z.axis = 1;
+            z.off = {griprules::PISTOL_GRIP_OFF_M[0], griprules::PISTOL_GRIP_OFF_M[1], griprules::PISTOL_GRIP_OFF_M[2]};
+        }
+        break;
     default: break;
     }
     const bool builtin = z.r > 0.0f;
@@ -437,7 +446,10 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
     // not even measured, so it can never be "nearer" than the magazine's bottom, which the hand takes then
     const bool grip_there = kind.shape != gun::Shape::PISTOL || g_docked == Part::GRIP || griprules::may_start({true, reload::mag_seated()});
     if (h != g_holds.end() && grip_there) {
-        Vec3 at = rp + rotate(rq, h->second.p);
+        // F-726 (2026-12-29): on a pistol the zone hangs from the held hand's PALM, which is what the hand is measured by; the long guns'
+        // front grips keep the wrist's place, as tuned and worn
+        const Vec3 palm = kind.shape == gun::Shape::PISTOL && kind.reload == gun::Reload::MAG ? rotate(h->second.q, Vec3{griprules::PALM_FROM_WRIST_M, 0.0f, 0.0f}) : Vec3{0, 0, 0};
+        Vec3 at = rp + rotate(rq, h->second.p + palm);
         Quat turn{0, 0, 0, 1};
         breech::carry_hand(Part::GRIP, at, turn);   // the GM 79's front grip swings with its barrel
         consider(Part::GRIP, true, at);
@@ -577,7 +589,9 @@ void pose() {
     }
     const bool take = g_take_now && lg;
     const Part asked = g_dock_on;
+    const bool from_mag = g_from_mag && asked != Part::NONE;
     g_take_now = false;
+    g_from_mag = false;
     g_dock_on = Part::NONE;
     if (!lg) { undock("LG let go"); return; }
     if (asked != Part::NONE && asked != g_docked) undock("it goes to another part");
@@ -590,8 +604,22 @@ void pose() {
             const std::string k = key(gun, p);
             breech::carry_hand(p, lp, lq, true);   // an open drum or barrel: the hand as it would be with the gun shut, what a hold is kept as
             const char* how = "the kept hold";
-            if (auto it = g_holds.find(k); it != g_holds.end()) {
+            // RE8-353: the magazine under the look of the two-handed grip; and a hand that has just carried the magazine in starts there
+            const bool on_mag = p == Part::MAG || p == Part::MAG_HC;
+            const auto grip = g_holds.find(key(gun, Part::GRIP));
+            g_masked = on_mag && !switches::off("magfollow") && griprules::masked(g.kind->shape == gun::Shape::PISTOL, grip != g_holds.end(), reload::state_code() >= 10);
+            const bool carried = from_mag && reload::mag_hand_target(Vec3{0, 0, 0}, lp, lq);
+            g_carried_dock = false;
+            if (g_masked) {
+                g_rel = grip->second;
+                how = "drawn in the two-handed grip";
+            } else if (auto it = g_holds.find(k); it != g_holds.end()) {
                 g_rel = it->second;
+            } else if (carried) {   // no hold of its own yet: it stays as it carried the magazine in, and that is not kept as one
+                const Quat inv = conjugate(rq);
+                g_rel = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
+                g_carried_dock = true;
+                how = "as it carried the magazine in";
             } else {   // no hold yet for this gun + part: the hand as it came, kept from now on
                 const Quat inv = conjugate(rq);
                 g_rel = Hold{asked != Part::NONE && g_dock_at_ok ? g_dock_at : rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
@@ -644,6 +672,9 @@ void dock_on(Part part, const Vec3* at) {
     g_dock_at_ok = at != nullptr;
     if (at != nullptr) g_dock_at = *at;
 }
+void dock_on_mag() { dock_on(gun::now().custom_mag ? Part::MAG_HC : Part::MAG, nullptr); g_from_mag = true; }
+bool masked() { return g_masked && (g_docked == Part::MAG || g_docked == Part::MAG_HC); }
+bool mag_hold_counts() { return (g_docked == Part::MAG || g_docked == Part::MAG_HC) && !g_masked && !g_carried_dock; }
 void release(const char* why) { undock(why); }
 void find_hand_iks() { find_iks(ready::now()); }
 bool real_left_hand(Vec3& world) { return real_left(world); }

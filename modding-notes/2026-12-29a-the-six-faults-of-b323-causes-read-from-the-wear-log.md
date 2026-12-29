@@ -14,18 +14,34 @@ the game folder). Tefa's words are in note 2026-12-27c.
 | F-728 / RE8-351, the med drinks itself | the RG press at the right back spot presses the game's heal button at once (`heal::ask`); it is the press, not the letting go. Log 23:08:16.377 pressed, 23:08:21.392 "drunk: 1 before, 0 now" | `[measured 2026-12-29, the code and the log]` |
 | F-729 / RE8-352, a long press with a gun in hand only puts it away | `holsters.cpp` `means_of()` answers "one meaning" when the spot's own gun is in hand, so the gun goes away at the press and the hold is never waited for | `[measured 2026-12-29, the code and the log]` |
 | F-725 / RE8-348, the M1897's "hammer mechanism" | the hand's pull IS read (pump back 86 to 100 % in the log). The gun has the joints Reload_Slider, Bolt, Carrier, Hammer (child of Carrier), Trigger. We move the first two, by place only; Carrier and Hammer are left to the game's after-shot motion. Tefa said "hammer mechanism", the board row had turned it into "pump" | `[hypothesis]`: needs the joints' numbers over the game's own pump motion |
-| F-726 / RE8-349, the left hand will not dock at the LEMI with the magazine out | not settled: see section 2 | |
+| F-726 / RE8-349, the left hand will not dock at the LEMI | the magazine's zone stood 7 cm beside the gun, where b178 had put it for the CONTROLLER; zones are measured from the drawn palm since F-504 and nobody moved it: see section 2 | `[measured 2026-12-29, the walk file of the run]` |
 
-"Only a med bottle at both shoulders": the log has no med at a shoulder; RG held at the left shoulder asked for the knife twice (23:07:15,
-23:07:20) and nothing was seen to arrive `[measured]`; why is not known.
+"Only a med bottle at both shoulders": the log has no med at a shoulder. **Drawn with EMPTY hands the knife comes out and is gone again after
+one frame** `[measured 2026-12-29, 3 of 3, the walk file: the weapon flag is up for 13 ms at 23:07:15.137, 23:07:20.674 and 23:07:58.662, each
+18 ms after the holster asked for it]`. Drawn over something already in the hand (the shotgun, the mine) it stays, from the same spot with the
+same held grip `[measured, the wear's other draws from 23:17:41 on]`; a mine drawn with empty hands and the grip held stays too. What takes the
+knife away again is not known yet: section 3.
 
-## 2. F-726, what is known so far
+## 2. F-726, the cause and the fix
 
-- The LEMI wears no two-handed hold with the magazine IN (Tefa 2026-12-01: "so only hand on mag remains"); with it OUT the hold is the
-  two-handed grip (`griprules.h`), and its zone is 7 cm big.
-- `leftgrip.cpp` `nearest()` puts that zone's middle at the kept hold's place, which is where the WRIST's target sits, but measures the
-  hand by its PALM (`zone_hand()`, since F-504). The palm is several cm ahead of the wrist, so a hand laid on the grip as the hold wants
-  it stands with its palm outside the middle `[inferred-static 2026-12-29]`.
-- In the wear the magazine was only ever out for about 2 seconds at a time (23:10:43 to 23:10:46, 23:12:42 to 23:12:44); most of Tefa's
-  LG presses near the gun came with the magazine IN, when the hold wanted is the magazine's bottom, in a zone of 4.6 cm `[measured 2026-12-29, the log]`.
-  Both have to be looked at.
+- Tefa pressed LG 46 times with the LEMI in hand and the magazine IN, mostly with the palm under the handle, 14 to 20 cm below the gun's
+  middle `[measured 2026-12-29, walk-20261227-230015.csv]`. The magazine's zone (4.6 cm) stood 7 cm to the gun's RIGHT: 0 of the 46
+  were in it, 4 took the slide.
+- That place came from b178, made for the controller (note 2026-11-04). F-504 (2026-12-21) made every zone be measured from the drawn
+  PALM; this zone was not moved with it.
+- Two smaller ones of the same family: the LEMI's learned "mag" hold parks the hand 12 cm beside the gun, and the two-handed zone (magazine
+  out) hung from the wrist, not from the palm (4.7 cm further along the hand's own x).
+- Disproved on the way: the hand wall pushing the hand off the zone (its pushes were 3 cm at most), and "the magazine is out" as the main case
+  (it was only ever out for about 2 seconds at a time).
+
+**The fix, with Tefa's wish RE8-353** `[compile-verified 2026-12-29; not run]`: one tall zone (13 cm long, 9 cm big) under the handle, the same whether
+the magazine is in or out; docked there with the magazine in, the hand is DRAWN in the two-handed grip while it holds the magazine
+(`leftgrip::masked()`); B from there takes the magazine out with the hand gliding to it; after a magazine goes in the hand rides in with it
+and stays on when LG is held, else it glides back. Of the 46 recorded presses the new zone would have caught about 20; many of the others were
+searching presses far from the gun. The old behaviour: `magfollow` in off.txt. Pose for Tefa to make: "LEMI @ front grip" (until then the
+"magazine" one is worn there).
+
+## 3. The knife out of empty hands: open
+
+To be measured on the pretend headset: the same draw with the grip kept shut and let go, with the aim handed to the game and held back, and what
+the weapon change holds in the frames after it.

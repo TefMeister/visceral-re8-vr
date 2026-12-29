@@ -29,7 +29,16 @@ void pose() {
     };
     Pose pulled{};
     const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
-    if (have_pulled) { hand = pulled; ask_hand(pulled); }
+    if (have_pulled) {
+        hand = pulled;
+        const float k = eased(now);   // RE8-353: the drawn hand glides onto the magazine; the magazine goes by `pulled` from the first frame
+        Pose from = g_ease_from;
+        if (k < 1.0f) from.p = from.p + (rel(gun_pose, pulled).p - g_pull_hand0.p);
+        ask_hand(k < 1.0f ? mix(mul(gun_pose, from), pulled, k) : pulled);
+    } else if (g_st == St::IN_HAND && have_hand && g_ease_t0 >= 0.0f) {   // just pulled out: from the pulled place to the controller, the magazine with it
+        const float k = eased(now);
+        if (k < 1.0f) { hand = mix(mul(gun_pose, g_ease_from), hand, k); ask_hand(hand); }
+    }
     // DOCKED, NOT YET B: the hand is drawn where the dock holds it, not at the controller (the dock's ask lands at the
     // flush, after this is read), so what the palm carries goes by the dock's target (Tefa 2026-12-02 23:5x, b204:
     // "when my left hand docks on mag1, then the hand stays docked but the mag follows motion controller")
@@ -98,6 +107,8 @@ void pose() {
             // the hand carries it up: where the hand would be with this magazine in its second place
             ask_hand(mul(mul(m, inverse(spare_off())), inverse(hold())));
             palm = mul(m, inverse(spare_off()));
+        } else if (!g_puppet && g_extra == Extra::NONE && !switches::off("magfollow")) {
+            ask_hand(mul(m, inverse(hold())));   // RE8-353: the hand goes in with the magazine it carries
         }
         break;
     }

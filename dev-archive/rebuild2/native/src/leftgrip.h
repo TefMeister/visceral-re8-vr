@@ -36,6 +36,10 @@ void take_now();          // dock on that zone at the next pose() as if LG had j
 // 2026-12-25 (RE8-224, gateload.h): dock on that part at the next pose() wherever the hand is (LG must be held; a part held now is
 // let go for it): on its kept hold, or, with none yet, turned as the hand is and at `at` (the gun hand's frame; nullptr = as it came)
 void dock_on(Part part, const Vec3* at);
+// 2026-12-29 (RE8-353, griprules.h): dock on the magazine that has just gone in, from where the hand carried it (LG must be held)
+void dock_on_mag();
+bool masked();            // the hand holds the magazine but is drawn in the two-handed grip
+bool mag_hold_counts();   // the hand sits on the magazine by the magazine's OWN hold: what reload.h measures its carrying hold from
 void release(const char* why);   // let go now; a fresh LG press takes hold again
 void find_hand_iks();     // looks the two hand IKs up now (wall.h needs them with no gun in the hand)
 bool real_left_hand(Vec3& world);                    // the left controller in the game world

@@ -153,7 +153,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     const int code = (!switches::off("reload") && !switches::off("leftgrip")) ? reload::state_code() : 0;
     const bool old_in_palm = code >= 20, spare = code >= 10 && code < 20;
     const int st = code % 10;
-    const bool mag_in_hand = st == 2 || st == 6;   // in the hand / on its path, pushed by the hand
+    const bool mag_in_hand = st == 2 || st == 6 || (st == 5 && !switches::off("magfollow"));   // in the hand / on its path, pushed by the hand / going in with the hand (RE8-353)
     const leftgrip::Part docked = leftgrip::docked();
     // 2026-12-26 (RE8-296): two shells still in the hand have their own spot; with no pose for it, the one-shell pose
     if (!switches::off("shells") && shells::count_in_hand() >= 2) { spot = "two shells in hand"; return {spot, "shell in hand", "magazine in hand"}; }
@@ -162,6 +162,7 @@ std::vector<std::string> left_chain(std::string& spot) {
     if (docked == leftgrip::Part::MAG || docked == leftgrip::Part::MAG_HC) {
         if (spare) { spot = "spare in hand, docked on the magazine"; return {spot, "magazine"}; }
         if (mag_in_hand) { spot = "magazine in hand"; return {spot}; }
+        if (leftgrip::masked()) { spot = "front grip"; return {spot, "magazine"}; }   // RE8-353: it looks like the two-handed grip (one pose for both)
         spot = "magazine";
         return {spot};
     }

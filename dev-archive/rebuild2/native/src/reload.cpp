@@ -56,6 +56,13 @@ namespace {
 // the guided way in (2026-12-06): where a magazine is on the path, and the ways in and home
 Vec3 off_of(const Pose& gun_pose, const Pose& seat, const Pose& m) { return rotate(conjugate(gun_pose.q), m.p - seat.p); }
 void home() { seat_rounds(!g_same, g_mag_rounds); g_mag_rounds = 0; g_restore = RESTORE_FRAMES; g_left_out.erase(g_gun_id); }
+// 2026-12-29 (RE8-353, Tefa: "left hand should follow the mag that goes into the gun and get docked on it"): the magazine is home. With LG
+// held the hand stays on it (leftgrip.h dock_on_mag); let go, it glides back to the controller
+void stay_or_return(const Pose& seat, bool stay, float now) {
+    if (stay) { leftgrip::dock_on_mag(); return; }
+    g_held = mul(seat, inverse(hold()));
+    g_return_t0 = now;
+}
 int look_rounds() { return g_same ? g_mag_rounds : std::max(1, ammo::capacity()); }   // RE8-225: a fresh one is full; its rounds are only counted once it is home
 // the magazine that was in the gun or the hand drops from there; its rounds go back to the carried ammo
 void drop_mag(const Pose& from, const char* why) { g_fall_from = from; g_fall_v = floormag::throw_speed(); g_fall_rounds = look_rounds(); bank(g_mag_rounds); g_mag_rounds = 0; set_state(St::FALLING, why); }
@@ -131,7 +138,7 @@ void frame() {
 
     // the hand's hold of the magazine: measured while the hand sits docked under the seated magazine (the joints as
     // they were DRAWN last frame are still standing at this point of the frame)
-    if (g_st == St::SEATED && on_mag && lg && have_hand) {
+    if (g_st == St::SEATED && on_mag && lg && have_hand && leftgrip::mag_hold_counts()) {   // RE8-353: not while it is drawn as the two-handed grip
         Pose mag{};
         if (joint_world(g.magazine, mag)) {
             const Pose h = rel(hand, mag);
@@ -173,7 +180,11 @@ void frame() {
             if (on_mag && lg) {
                 Vec3 c{};
                 g_pull_ok = have_hand && leftgrip::real_left_hand(c);
-                if (g_pull_ok) { g_pull_hand0 = rel(gun_pose, hand); g_pull_c0 = rotate(conjugate(gun_pose.q), c - gun_pose.p); }
+                if (g_pull_ok) {
+                    g_pull_hand0 = g_ease_from = rel(gun_pose, hand);
+                    g_pull_c0 = rotate(conjugate(gun_pose.q), c - gun_pose.p);
+                    if (!leftgrip::mag_hold_counts()) { g_pull_hand0 = mul(g_seat, inverse(base_hold())); g_ease_t0 = now; }   // RE8-353: the pull is the magazine's; the hand glides onto it
+                }
                 else say("B with the hand docked, but the hand or the controller could not be read: the hand goes to the controller");
                 leftgrip::release("B: the magazine comes out onto the hand");
                 set_state(St::PULLED, g_extra == Extra::SPARE ? "B with the hand docked and a spare in it" : "B with the hand docked under it");
@@ -215,6 +226,7 @@ void frame() {
                 g_auto = true;
                 set_state(St::INSERT, "pulled out with a spare in the hand: the spare goes in by itself, the old one stays in the palm");
             } else {
+                if (have_pulled) { g_ease_from = rel(gun_pose, pulled); g_ease_t0 = now; }
                 set_state(St::IN_HAND, "pulled out");
             }
         }
@@ -258,9 +270,11 @@ void frame() {
     case St::INSERT:
         if (now - g_t0 >= INSERT_S) {
             home();
+            const bool rode = !g_auto && !g_puppet && g_extra == Extra::NONE && !switches::off("magfollow");
             if (g_auto) g_dwell_until = now + DWELL_S;
             g_auto = false;
             set_state(St::SEATED, "it is home");
+            if (rode) stay_or_return(seat, lg, now);
         }
         break;
     case St::GUIDED: {
@@ -285,8 +299,8 @@ void frame() {
         g_s = g_s0 + (now - g_t0) * FINISH_SPS;
         if (!v.ok || g_s >= (float)v.steps) {
             home();
-            g_return_t0 = now;
-            set_state(St::SEATED, "it is home, finished by the game; the hand glides back to the controller");
+            set_state(St::SEATED, "it is home, finished by the game");
+            stay_or_return(seat, lg && g_extra == Extra::NONE && !switches::off("magfollow"), now);
         }
         break;
     }

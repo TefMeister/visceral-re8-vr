@@ -31,6 +31,13 @@ int main() {
     // long guns keep their front grip whatever the magazine does
     check(may_start({false, true}) && may_start({false, false}), "a rifle keeps its front grip with the magazine in or out");
     check(PISTOL_GRIP_ZONE_M > 0.03f && PISTOL_GRIP_ZONE_M < 0.12f, "the zone's size is a hand's, not a room's");
+    // F-726: the zone's line reaches from about the held palm down to under the magazine
+    check(PISTOL_GRIP_OFF_M[1] + PISTOL_GRIP_LEN_M * 0.5f > -0.02f && PISTOL_GRIP_OFF_M[1] - PISTOL_GRIP_LEN_M * 0.5f < -0.10f, "the pistol's grip zone runs from the palm down under the magazine");
+    // RE8-353: the magazine held under the look of the two-handed grip
+    check(masked(true, true, false), "a pistol with a kept two-handed hold: the hand on the magazine looks like the grip");
+    check(!masked(true, true, true), "... not with a spare magazine in the hand");
+    check(!masked(true, false, false), "... nor with no two-handed hold kept for that gun");
+    check(!masked(false, true, false), "a rifle's magazine is held as a magazine");
     // RE8-286: what lets a seated magazine go
     {
         using vr8::magrelease::Rule;

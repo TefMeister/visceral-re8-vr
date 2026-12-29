@@ -26,6 +26,7 @@
 #include "rack.h"
 #include "ready.h"
 #include "reloadhook.h"
+#include "switches.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -80,6 +81,17 @@ inline float g_return_t0 = -1.0f;
 inline bool g_pull_ok = false;
 inline Pose g_pull_hand0;               // the docked hand at B, in the gun's space
 inline Vec3 g_pull_c0{};                // the real controller at B, in the gun's space
+// 2026-12-29 (RE8-353): the drawn hand GLIDES where the magazine's hold is not where the hand was drawn: at B from the look of the two-handed
+// grip onto the magazine, and once it is out from the pulled place to the controller. Gun space; the magazine itself never jumps.
+constexpr float HAND_EASE_S = 0.12f;
+inline Pose g_ease_from;
+inline float g_ease_t0 = -1.0f;
+inline float eased(float now) {         // 0 at the start .. 1 done (and the glide is over)
+    if (g_ease_t0 < 0.0f) return 1.0f;
+    const float t = (now - g_ease_t0) / HAND_EASE_S;
+    if (t >= 1.0f || t < 0.0f) { g_ease_t0 = -1.0f; return 1.0f; }
+    return t * t * (3.0f - 2.0f * t);
+}
 inline Pose g_extra_fall; inline float g_extra_fall_t0 = -1.0f; inline Vec3 g_extra_fall_v{};   // the old magazine let go: falls for FALL_S; RE8-293: thrown with the hand's swing
 inline int g_extra_fall_rounds = 0;
 
