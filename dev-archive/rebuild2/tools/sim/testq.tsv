@@ -1,21 +1,5 @@
-RT-012	2026-12-29 04:53	playround bombhip 1042576120	holstermath.h; holsters.cpp	open
-RT-013	2026-12-29 04:53	playround holsters	holstermath.h; holsters.cpp	open
-RT-014	2026-12-29 04:53	potround swap	holstermath.h; holsters.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	open
-RT-015	2026-12-29 04:53	spareround M1911	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h	open
-RT-016	2026-12-29 04:53	rackround LEMI empty	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h; partmove.cpp; rack.cpp	open
-RT-017	2026-12-29 04:53	maground LEMI F2	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; zones.json; handpose.cpp; reloadpose.cpp; reloadstate.h	open
-RT-018	2026-12-29 04:53	caseround M1897	shells.cpp; shells.h; partmove.cpp; pumpparts.h; rack.cpp	open
-RT-019	2026-12-29 04:53	pumpround W870	shells.cpp; shells.h; griprules.h; leftgrip.cpp; leftgrip.h; partmove.cpp; pumpparts.h; rack.cpp	open
-RT-020	2026-12-29 04:53	steerround F2 M1897 LEMI	griprules.h; leftgrip.cpp; leftgrip.h	open
-RT-021	2026-12-29 04:53	steerround F2:mag	griprules.h; leftgrip.cpp; leftgrip.h	open
-RT-022	2026-12-29 04:53	boltrightround	griprules.h; leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	open
-RT-023	2026-12-29 04:53	gripround	zones.json; griprules.h; handpose.cpp; leftgrip.cpp; leftgrip.h	open
 RT-024	2026-12-29 05:23	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; gunpick.cpp; gunpick.h; plugin.cpp	open
 RT-025	2026-12-29 05:23	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	open
 RT-026	2026-12-29 05:23	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	open
-RT-027	2026-12-29 05:23	medround	backspots.cpp; gunpick.cpp; gunpick.h; medhand.cpp; medhand.h; medrules.h	open
-RT-028	2026-12-29 05:23	healgrab	backspots.cpp; medhand.cpp; medhand.h; medrules.h	open
-RT-029	2026-12-29 05:23	seconds right_hip	holstermath.h; holsters.cpp	open
 RT-030	2026-12-29 05:23	seconds left_shoulder	holstermath.h; holsters.cpp	open
 RT-031	2026-12-29 05:23	rackround SYG-12 empty	partmove.cpp; rack.cpp	open
-RT-032	2026-12-29 05:23	hammerround	partmove.cpp; pumpparts.h; rack.cpp	open

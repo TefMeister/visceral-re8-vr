@@ -105,6 +105,7 @@
 #include "backspots.h"
 #include "heal.h"
 #include "medhand.h"
+#include "steadylight.h"
 #include "holsters.h"
 #include "padpress.h"
 #include "crosshide.h"
@@ -180,6 +181,7 @@ void measure() {                                   // after the joints are writt
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
     if (!switches::off("crosshide")) { crosshide::install(); crosshide::pose(); }   // 2026-12-26 (RE8-220): the old four-name cross is out (the cards took its place); the game's own cross stays hidden
+    steadylight::pose();   // 2026-12-29 (RE8-236): the automatic brightness held, after the game's late update; its own switch puts it back
     if (!switches::off("handpose")) handpose::pose();   // 2026-12-09: before fingers: a hand at a spot is this part's
     if (!switches::off("fingers")) fingers::pose();
     if (!switches::off("carryarms")) carryarms::pose();

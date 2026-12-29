@@ -287,6 +287,12 @@ def unit(v):
     return [x / n for x in v]
 def plus(a, b, k=1.0): return [a[i] + b[i] * k for i in range(3)]
 def zone_of(s, row): return next((z for z in s.get("zones", []) if z.get("id") == row), None)
+def tall(s, row, way):
+    """how much further out a STRETCHED zone's edge lies along `way` (the gun's own axes) than its r: half its "len" (zones.json), 0 for a ball.
+    2026-12-29: without it the LEMI's 13 cm tall magazine zone was "left" 0.5 cm inside its own edge, and the let-go check failed for nothing."""
+    try: z = (json.load(open(os.path.join(evp.DATA, "zones.json"), encoding="utf-8")).get(str(s.get("gun"))) or {}).get(row) or {}
+    except (OSError, ValueError): return 0.0
+    return 0.5 * float(z.get("len") or 0.0) * abs(unit(list(way))["xyz".index(z.get("axis", "y"))])
 def part(s): return s.get("part") or {}
 def rack(s): return s.get("rack") or {}
 def magst(s): return (s.get("mag") or 0) % 10
@@ -349,15 +355,15 @@ def pick_side(m, s, row):
         w = R.qrot(s["gun_w"][3:7], list(u))
         ok = True
         for inside in (0.0, 0.015, 0.03):
-            d = me["r"] - inside
+            d = me["r"] + tall(s, row, u) - inside
             p = [me["w"][i] + w[i] * d for i in range(3)]
             for o in s.get("zones", []):
                 if o["id"] in (row, "well") or not o.get("fitted", True): continue
                 do = evp.dist(p, o["w"])
-                if do <= o["r"] and do < d: ok = False
-        if ok: return name, unit(B.gun_way(m, list(u)))
+                if do <= o["r"] and do < me["r"] - inside: ok = False
+        if ok: return name, unit(B.gun_way(m, list(u))), u
     name, u = SIDES[row][0]
-    return name + " (NO side is clear: another zone is nearer all along)", unit(B.gun_way(m, list(u)))
+    return name + " (NO side is clear: another zone is nearer all along)", unit(B.gun_way(m, list(u))), u
 
 def edge(gun, row, m, o):
     """the walk in. Returns (the command where it was awake and a little inside, the start command) or (None, start)."""
@@ -365,8 +371,8 @@ def edge(gun, row, m, o):
     s, zs, _ = both()
     z = zone_of(s, row)
     if z is None: emit(gun, row, "edge", "FAIL", "the row has no place in evp_state zones"); return None, None
-    side, u = pick_side(m, s, row)
-    r = z["r"]
+    side, u, way = pick_side(m, s, row)
+    r = z["r"] + tall(s, row, way)       # the edge on that side, from the zone's middle
     c = evp.to_room(m, z["w"])
     start = plus(plus(c, u, r + START_OUT_M), o, -1.0)
     t = move(plus(start, u, 0.10), 0.4); t = move(start, 0.3)
@@ -376,7 +382,7 @@ def edge(gun, row, m, o):
         zn = zone_of(s, row) or z
         c = evp.to_room(m, zn["w"])
         e = zs.get(key) or {}
-        h, rc, spot = e.get("hand_cm", -1), e.get("r_cm", r * 100.0), s.get("lspot") or ""
+        h, rc, spot = e.get("hand_cm", -1), e.get("r_cm", z["r"] * 100.0), s.get("lspot") or ""
         if spot: silent = False
         trail.append("%.1f:%s" % (h, "this" if spot == want else spot[9:] if spot.startswith("ready at ") else spot or "-"))
         if spot.startswith("ready at ") and spot != want and spot not in others: others.append(spot)
@@ -389,7 +395,7 @@ def edge(gun, row, m, o):
     tail = "from %s; walk hand_cm:lspot %s" % (side, " ".join(trail[-8:]))
     if wake is None:
         e = zs.get(key) or {}
-        h, rc = e.get("hand_cm", -1), e.get("r_cm", r * 100.0)
+        h, rc = e.get("hand_cm", -1), e.get("r_cm", z["r"] * 100.0)
         if silent: emit(gun, row, "edge", "SKIP", "lspot never said anything (the hand poses stood down?): last hand_cm %.1f, r_cm %.1f; %s" % (h, rc, tail))
         elif others and h <= rc: emit(gun, row, "edge", "FAIL", "never woke though inside (hand_cm %.1f, r_cm %.1f); awake instead: %s; %s" % (h, rc, ", ".join(others), tail))
         else: emit(gun, row, "edge", "FAIL", "never woke: the palm got to hand_cm %.1f of r_cm %.1f (pushed away or misplaced?); awake instead: %s; %s" % (h, rc, ", ".join(others) or "nothing", tail))

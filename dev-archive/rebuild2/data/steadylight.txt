@@ -1,0 +1,5 @@
+# the game's automatic brightness (RE8-236). Read again every 2 seconds: save the file and look.
+hold 1          # 1 = held at the number below, the same in both eyes; 0 = the game's own, drifting
+ev 6.4          # how bright: bigger = darker
+contrast 1.2    # the game has 1.0; 0 = leave the game's
+grading 0       # the game's colour tint per area: 0 = off, 1 = the game's own

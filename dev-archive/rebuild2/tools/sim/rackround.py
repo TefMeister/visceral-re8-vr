@@ -28,6 +28,11 @@ def load(n):
     import probe
     return probe.run(open(os.path.join(HERE, "q_load.lua"), encoding="utf-8").read().replace("0 --[[N]]", str(n))).strip().split("LOADED ")[-1]
 
+def palm_w(s):
+    """the left palm's middle: zones are measured from it (griprules.h PALM_FROM_WRIST_M). 2026-12-29: by the wrist the palm hung 7.6 cm under the slide,
+    by the trigger guard, and the LEMI's tall magazine zone took it; Tefa's own slide takes had the palm at the slide's height, 14 cm from that zone."""
+    h = s["lhand_w"]; d = qrot(h[3:7], [0.047, 0, 0]); return [h[i] + d[i] for i in range(3)]
+
 def loaded_lines(n0):
     out = []
     with open(LOG, "rb") as f:
@@ -107,8 +112,8 @@ if __name__ == "__main__":
     part, s = zone_room(m, "part"); hand = list(part); glide(hand, 0.8)
     for _ in range(10):   # the drawn hand into the part's zone
         s = evp.fresh_state(); z = next(z for z in s["zones"] if z["id"] == "part")
-        if evp.dist(s["lhand_w"][:3], z["w"]) < z["r"] * 0.5: break
-        hr, zr = evp.to_room(m, s["lhand_w"][:3]), evp.to_room(m, z["w"])
+        if evp.dist(palm_w(s), z["w"]) < z["r"] * 0.35: break
+        hr, zr = evp.to_room(m, palm_w(s)), evp.to_room(m, z["w"])
         hand = [hand[k] + 1.6 * (zr[k] - hr[k]) for k in range(3)]; glide(hand, 0.5)
     pup("set", "lg=1"); time.sleep(0.7); pup("set", "lt=1"); time.sleep(0.6)
     s = evp.fresh_state(); print("4 on the part, LG + LT: dock", s.get("dock"), "part p", (s.get("part") or {}).get("p"), "by", (s.get("part") or {}).get("by"), "rack", s.get("rack"))

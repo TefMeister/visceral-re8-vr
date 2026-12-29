@@ -26,6 +26,8 @@ add_library(visceral_re8 SHARED
     src/backspots.cpp
     src/heal.cpp
     src/medhand.cpp
+    src/steadylight.cpp
+    src/steadylight_file.cpp
     src/journal.cpp
     src/padpress.cpp
     src/cardnums.cpp
@@ -174,6 +176,12 @@ endif()
 add_executable(medtest EXCLUDE_FROM_ALL tests/medtest.cpp)
 if(MSVC)
     target_compile_options(medtest PRIVATE /utf-8 /W4)
+endif()
+
+# the automatic brightness held (RE8-236): the shipped src/steadylight_file.cpp, no game
+add_executable(lighttest EXCLUDE_FROM_ALL tests/lighttest.cpp src/steadylight_file.cpp)
+if(MSVC)
+    target_compile_options(lighttest PRIVATE /utf-8 /W4)
 endif()
 
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game

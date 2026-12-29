@@ -9,3 +9,19 @@ RT-010	2026-12-27 17:46	2026-12-27 17:50	spareround M1911	leftgrip.cpp; leftgrip
 RT-011	2026-12-27 17:50	2026-12-27 17:50	rackround SYG-12 empty	steer by the magazine	checked by hand	robot 2026-12-27: PASS (kept 10, shut after the rack); log: steers the SYG-12 by its magazine, 23.8 cm
 RT-001	2026-12-27 17:46	2026-12-27 17:52	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	pass	PASS
 RT-003	2026-12-27 17:46	2026-12-27 17:57	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	checked by hand	robot 2026-12-27: every smoothing line ok (single 0: LEMI raw, M1897 smoothed 4), the Handcannon fine once loaded; the 2 fails are the Wolfsbane's shots with an EMPTY gun (it only clicks): the set-up, RE8-230's row still owes the Wolfsbane fired
+RT-027	2026-12-29 05:23	2026-12-29 05:35	medround	backspots.cpp; gunpick.cpp; gunpick.h; medhand.cpp; medhand.h; medrules.h	checked by hand	medround PASS 2026-12-29, the bottle seen in the hand in the picture
+RT-028	2026-12-29 05:23	2026-12-29 05:35	healgrab	backspots.cpp; medhand.cpp; medhand.h; medrules.h	checked by hand	healgrab PASS 2026-12-29, 4 of 4 places
+RT-029	2026-12-29 05:23	2026-12-29 05:35	seconds right_hip	holstermath.h; holsters.cpp	checked by hand	seconds right_hip PASS 2026-12-29
+RT-032	2026-12-29 05:23	2026-12-29 05:35	hammerround	partmove.cpp; pumpparts.h; rack.cpp	checked by hand	hammerround PASS 2026-12-29, all 4 checks
+RT-012	2026-12-29 04:53	2026-12-29 05:37	playround bombhip 1042576120	holstermath.h; holsters.cpp	pass	PASS
+RT-013	2026-12-29 04:53	2026-12-29 05:38	playround holsters	holstermath.h; holsters.cpp	pass	PASS
+RT-014	2026-12-29 04:53	2026-12-29 05:40	potround swap	holstermath.h; holsters.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS: every sum stayed
+RT-015	2026-12-29 04:53	2026-12-29 05:40	spareround M1911	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h	pass	PASS
+RT-016	2026-12-29 04:53	2026-12-29 05:44	rackround LEMI empty	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h; partmove.cpp; rack.cpp	checked by hand	rackround LEMI empty PASS 2026-12-29 05:5x, steered by the palm (by the wrist the palm hung in the magazine's zone)
+RT-017	2026-12-29 04:53	2026-12-29 05:45	maground LEMI F2	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; zones.json; handpose.cpp; reloadpose.cpp; reloadstate.h	pass	2 of 2 pass
+RT-018	2026-12-29 04:53	2026-12-29 05:46	caseround M1897	shells.cpp; shells.h; partmove.cpp; pumpparts.h; rack.cpp	pass	PASS
+RT-019	2026-12-29 04:53	2026-12-29 05:47	pumpround W870	shells.cpp; shells.h; griprules.h; leftgrip.cpp; leftgrip.h; partmove.cpp; pumpparts.h; rack.cpp	pass	PASS (shots 0, 0, 1; pumped True)
+RT-020	2026-12-29 04:53	2026-12-29 05:49	steerround F2 M1897 LEMI	griprules.h; leftgrip.cpp; leftgrip.h	pass	3 of 3 pass
+RT-021	2026-12-29 04:53	2026-12-29 05:50	steerround F2:mag	griprules.h; leftgrip.cpp; leftgrip.h	pass	1 of 1 pass
+RT-022	2026-12-29 04:53	2026-12-29 05:51	boltrightround	griprules.h; leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	pass	PASS
+RT-023	2026-12-29 04:53	2026-12-29 05:52	gripround	zones.json; griprules.h; handpose.cpp; leftgrip.cpp; leftgrip.h	pass	PASS: 24 of 24 pass

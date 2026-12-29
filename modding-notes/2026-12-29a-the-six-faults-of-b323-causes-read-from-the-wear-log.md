@@ -85,3 +85,39 @@ in its after-shot motion: a trap for test scripts only.) The robot's pump checks
 It is **HUD: On / Off** (`app.GameOptionDefineNames.HUD`, key 2026914405, On 3916196921, Off 2759152103) `[measured 2026-12-29]`. It is all or nothing: every one
 of the game's 22 HUD screens answers yes to `app.GUIManager.isOptionHUDTarget`. So switching it off from the mod would take the ammo count and everything
 else with it: not done, Tefa's to decide. The cross alone still needs our own hide.
+
+## 8. The med bottle was not in the hand at first: the game empties the hand after us
+
+`[measured 2026-12-29, pretend headset, frame by frame]`: the bottle was hung in the hand, and about 0.15 s later the game finished putting the old gun away and
+emptied the hand with it. Our own flag still said "held". **Fix:** `medhand` asks whether the thing in the player's hand really is the bottle, and hangs it
+again when it is not (every 0.05 s, 20 tries at most). A picture shows it in the hand. `medround.py`, 6 of 6: into the hand, it stays with RG let go, refused at full
+health, put back by the same spot, a gun drawn over it sends it away, RT drinks it (4 meds to 3 in 2.8 s).
+
+## 9. The left hand follows the magazine into the gun (RE8-353): built, switch `magfollow`
+
+When the magazine goes in, the hand stays on it and is docked, in the pose of the front grip. Tefa's to make in Hand Poser: "LEMI @ front grip" (left hand).
+
+## 10. TILT on a hand sphere (F-742, RE8-355)
+
+The sphere's line was tilted about the joint's own x, which on a finger is the line itself, so TILT did nothing until TURN was not 0. It is now turned about two axes
+square to the line (`fingermath.h aimed`). Self-test: 30 degrees of TILT move the line 30 degrees `[verified-numerically]`. Not looked at in the app.
+
+## 11. The robot's checks on tonight's build, and two checks that were wrong
+
+All on the pretend headset, 2026-12-29, not worn by Tefa: medround 6 of 6; healgrab 4 of 4; seconds right_hip; hammerround 4 of 4; bombhip; holsters; potround swap;
+spareround M1911; rackround LEMI empty (after the fix below); maground LEMI F2; caseround M1897; pumpround W870; steerround F2 M1897 LEMI 3 of 3 and F2 by its
+magazine; boltrightround; gripround 24 of 24.
+
+Two failures were the CHECK's, not the mod's:
+- **gripround "letgo":** `zoneround.py` thought a stretched zone ends at its radius; its edge lies half its length further out. The robot was still inside the LEMI's
+  13 cm tall magazine zone when the check said it had left. `tall()` counts the length now.
+- **rackround LEMI empty:** the robot was steered to the slide by its WRIST, so its palm hung 7.6 cm under the slide, inside the new magazine zone, and docked there.
+  The mod measures the palm. **Does the taller zone get in the way of a real slide grab? No** `[measured on Tefa's own wear of 2026-12-27 23:00, n=4]`: in all four
+  slide takes the palm was at the slide's height, 14 to 17 cm from where the magazine zone now ends. The robot is steered by the palm now and passes.
+
+## 12. The automatic brightness held (RE8-236): written, NOT RUN
+
+`steadylight.*`, settings `steadylight.txt` (read again every 2 s), switch `steadylight`. Same numbers as the script Tefa wore on 2026-10-29 ("it works! whatever you did
+it works!", then contrast up by 0.2): AutoExposure off, EV 6.4, contrast 1.2, the per-area colour grading off, written every frame after the game's own late
+update. `[compile-verified 2026-12-29]`, self-test 10 of 10. That verdict was for b178 on the DLSS branch with both eyes in one frame; this REFramework draws one
+eye a frame, so it is to be looked at afresh. (The older `exposure.cpp` way, UseAutoExposure alone, did not work here: verified live 2026-10-29.)
