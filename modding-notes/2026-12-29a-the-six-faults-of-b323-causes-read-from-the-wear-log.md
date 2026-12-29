@@ -153,11 +153,33 @@ as Tefa left it (note 2026-12-26c). Not a fault, left alone.
 
 One spot, the church, pretend headset, mean picture brightness 0 to 255: the game's own 28.8, held at EV 6.4 (the shipped setting) 20.4, held at EV 5.0
 26.4 `[measured, n=1 spot]`. It holds and lets go live. EV 6.4 is clearly DARKER than the game there; which number suits is Tefa's eye in the
-headset, in a dark and a bright place. `evp_state.json` shows EV as 0.00 whatever is set: most likely the loader hands decimal numbers back as
-doubles, as it does in fireclip.cpp `[hypothesis]`; the readout is wrong, the setting itself works.
+headset, in a dark and a bright place. `evp_state.json` showed EV as 0.00 whatever is set (mended, section 16): the loader hands decimal numbers back as
+doubles, as it does in fireclip.cpp `[verified-numerically]`; the readout was wrong, the setting itself works.
 
 ## 15. RE8-228 (calm arms), read only
 
 The old `righthand.cpp` did four things: still fingers at the rest pose with a slow sway, only when NOTHING is in the hand; a firm grip kept for a
 moment after a shot; the trigger finger's pull. Rebuild 2 has the still fingers (`fingers.cpp`) and the pull (`trigger.cpp`). Missing: the slow sway and
 the firm grip after a shot `[inferred-static]`.
+
+## 16. Four smaller things (06:30 to 06:50, pretend headset, nobody wore them)
+
+**A decimal number read as 2.0, and the gun kick (RE8-133).** The loader hands a float result back as a double. `fireclip.cpp` asked "is it a float?"
+first, and a float widened to a double leaves its last three bits in the low half, where two of the eight patterns read as the float 2.0 or -2.0
+`[verified-numerically]`. So about one firing-clip frame in four could be read as frame 2 or -2, and the kick, which is laid along those frames, came out
+uneven: the LEMI's furthest point was 5.8 to 9.9 cm from shot to shot in the shelved logs of 25 and 26 December, 8.9 to 10.3 cm over eight shots now
+`[measured]`. Same keys, same size, steadier. `base.h decimal()` asks the double first; `mathtest` reads 4000 numbers both ways. The light's readout uses
+it too: EV 6.40 now, and the game's own EV is 4.00, so switching the steady light off puts back 4.00 (it put back 0 before).
+
+**Calm hands (RE8-228).** With nothing in the hands the fingers of both hands drift slowly, up to 2.5 degrees either way at the middle joints (`fingersway.h`, b178's
+numbers), switch `fingersway`. With a gun in the right hand the free left hand is still, as Tefa asked on 2026-11-09. b178's other half, the just-fired
+grip kept on the gun, was built, measured and taken out again: in rebuild 2 the right fingers stay on the grip by themselves, within 0.5 degrees
+after a shot and while pacing, with it on or off `[measured, LEMI]`; only the index stirs for a moment about 3 s after a shot. `calmround.py` PASS.
+
+**The game's weapon cross (RE8-343, F-705).** The robot can call it up now (`q_dpad.lua`: the pad's D-pad pressed inside the game). In all four directions the
+game changed the gun and no cross was drawn from 0.27 s on; `app.GUIQuickEquip` is up and its layout reads visible = false `[verified-live 2026-12-29, n=5
+presses, pretend headset]`. So the hide works for the D-pad's cross. Tefa DID see a cross on b323 (2026-12-27): either its first quarter second or another way of calling
+it up; that needs one sentence from Tefa on when it shows. The game's own "Reload" line and the ammo count do show for a moment after a change.
+
+**TILT on a hand sphere (F-742, RE8-355):** `tiltlook.py`: a long shape past the left fingertip stands, leans at 45, leans further at 80; TURN goes the
+other way `[verified-live 2026-12-29, one picture each]`. The app's slider writes that same number (`pitch`).

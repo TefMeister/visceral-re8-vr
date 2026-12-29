@@ -121,6 +121,11 @@ bool Call::value(void* self, void* out, size_t size, std::vector<void*> args) {
     return true;
 }
 
+float Call::number(void* self, float dflt) {
+    unsigned char bytes[8]{};
+    return value(self, bytes, sizeof bytes) ? decimal(bytes, dflt) : dflt;
+}
+
 bool Call::set_value(void* self, const void* value) {
     if (self == nullptr || value == nullptr || m_params != 1 || !usable()) return false;
     m_found->call<void>(API::get()->get_vm_context(), self, (void*)value);

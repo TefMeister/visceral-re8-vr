@@ -3,9 +3,14 @@
 
 #include "base.h"
 #include "bridge.h"
+#include "fingersway.h"
 #include "handpose.h"
 #include "jointwriter.h"
+#include "posemath.h"
 #include "ready.h"
+#include "switches.h"
+
+#include <cstdio>
 
 namespace vr8::fingers {
 
@@ -14,6 +19,7 @@ namespace {
 constexpr float REST_STILL_S = 1.0f;       // stood still this long before the rest pose is read
 constexpr float STILL_STEP_M = 0.002f;     // the player moved less than this in a frame: standing still
 constexpr int FINGER_JOINTS = 15;          // per hand
+constexpr float SWAY_EASE_S = 0.5f;        // the sway comes and goes over this long (a gun drawn, a gun put away)
 enum Hand : int { LEFT = 0, RIGHT = 1, HANDS = 2 };
 const char* const HAND_NAME[HANDS] = {"left", "right"};
 
@@ -38,6 +44,8 @@ unsigned g_generation = 0;
 Vec3 g_last_position{};
 bool g_have_position = false;
 float g_still_since = -1.0f;       // when the player last started standing still; < 0 = moving
+
+float g_sway_k = 0.0f, g_last = -1.0f;   // 2026-12-29 (RE8-228): the sway, 0..1
 
 void forget_everything() {
     for (auto& hand : g_hand) hand = HandState{};
@@ -95,6 +103,12 @@ float still_for(MO* transform) {
 }
 } // namespace
 
+std::string state_json() {
+    char b[60];
+    std::snprintf(b, sizeof b, ",\"fingers\":{\"sway\":%.2f}", g_sway_k);
+    return b;
+}
+
 void pose() {
     const auto& player = ready::now();
     if (player.generation != g_generation) {
@@ -107,6 +121,9 @@ void pose() {
     const char* stand_down = nullptr;
     if (!player.hands_are_players) stand_down = "a cutscene, a resting controller, or no bridge";
     else if (bridge::flag(bridge::S_GAME_ARMS)) stand_down = "the game's own arms";
+    const float now = now_s(), dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, now - g_last);
+    g_last = now;
+    g_sway_k = posemath::toward(g_sway_k, stand_down == nullptr && !bridge::flag(bridge::S_WEAPON) && !switches::off("fingersway") ? 1.0f : 0.0f, dt, SWAY_EASE_S);
 
     for (int s = 0; s < HANDS; ++s) {
         const Hand side = (Hand)s;
@@ -120,7 +137,8 @@ void pose() {
             if (still_s < REST_STILL_S || !read_rest(side)) continue;
         }
         for (int i = 0; i < FINGER_JOINTS; ++i)
-            jointwriter::ask_local_rotation(jointwriter::Owner::FingersRest, hand.joints[i], hand.rest[i]);
+            jointwriter::ask_local_rotation(jointwriter::Owner::FingersRest, hand.joints[i],
+                                            posemath::qnorm(posemath::qmul(hand.rest[i], posemath::axis_turn({0, 0, 1}, fingersway::deg(now, side, i) * posemath::smooth(g_sway_k)))));
         set_holding(side, true, "the hand is empty");
     }
 }

@@ -54,7 +54,7 @@ MO* main_camera() {
 void set_auto_exposure(int v) { static Call c("via.render.ToneMapping", "setAutoExposure", 1); c.ptr(g_tone, {(void*)(uintptr_t)v}); }
 int auto_exposure() { static Call c("via.render.ToneMapping", "getAutoExposure", 0); int v = -1; return c.value(g_tone, &v, sizeof v) ? v : -1; }
 void set_ev(float v) { static Call c("via.render.ToneMapping", "set_EV", 1); c.set_float(g_tone, v); }
-float ev() { static Call c("via.render.ToneMapping", "get_EV", 0); float v = 0.0f; return c.value(g_tone, &v, sizeof v) ? v : 0.0f; }
+float ev() { static Call c("via.render.ToneMapping", "get_EV", 0); return c.number(g_tone, 0.0f); }
 void set_contrast(float v) { static Call c("via.render.ToneMapping", "set_Contrast", 1); c.set_float(g_tone, v); }
 
 void grading(bool on) {

@@ -1,6 +1,7 @@
 // mathtest.cpp -- rebuild 2: the frame's own maths, checked against sums built another way (the SHIPPED base.cpp
 // is compiled in, not a copy). Run by tools/build.sh --test. 2026-11-26.
 #include "../src/base.h"
+#include "../src/fingersway.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -40,6 +41,25 @@ int main() {
         near_eq("rotate against the matrix", rotate(q, v), by_matrix(q, v));
         near_eq("there and back", rotate(conjugate(q), rotate(q, v)), v);
     }
+    // 2026-12-29: a decimal result, handed back as a float or as a double (base.h decimal())
+    for (int i = 0; i < 4000; ++i) {
+        const float want = i < 8 ? 6.4f + i * 4.7683716e-7f : i < 16 ? (float)(i - 11) : ((float)std::rand() / RAND_MAX - 0.5f) * 400.0f;
+        unsigned char as_double[8]{}, as_float[8]{};
+        const double d = want;
+        std::memcpy(as_double, &d, 8);
+        std::memcpy(as_float, &want, 4);
+        if (decimal(as_double, -99.0f) != want || decimal(as_float, -99.0f) != want) { if (g_bad++ < 5) std::printf("decimal: %.7f read as %.7f (double), %.7f (float)\n", want, decimal(as_double, -99.0f), decimal(as_float, -99.0f)); }
+    }
+    // 2026-12-29 (RE8-228): the empty hand's sway stays small, moves slowly, and never the two hands alike
+    float widest = 0.0f, fastest = 0.0f, alike = 0.0f;
+    for (int i = 0; i < 60000; ++i)
+        for (int j = 0; j < 15; ++j) {
+            const float t = i * 0.0139f, a = fingersway::deg(t, 0, j);
+            widest = std::fmax(widest, std::fabs(a));
+            fastest = std::fmax(fastest, std::fabs(fingersway::deg(t + 0.0139f, 0, j) - a));
+            alike = std::fmax(alike, std::fabs(a - fingersway::deg(t, 1, j)));
+        }
+    if (!(widest <= fingersway::WIDEST_DEG && widest > 2.0f && fastest < 0.03f && alike > 1.0f)) { ++g_bad; std::printf("sway: widest %.2f deg, fastest %.3f deg a frame, apart %.2f\n", widest, fastest, alike); }
     std::printf(g_bad == 0 ? "mathtest: all checks pass\n" : "mathtest: %d FAILED\n", g_bad);
     return g_bad == 0 ? 0 : 1;
 }

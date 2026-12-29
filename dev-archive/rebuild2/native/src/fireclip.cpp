@@ -87,17 +87,7 @@ MO* layer(MO* motion, unsigned i) {
 unsigned id_of(MO* l) { unsigned id = 0; return (l != nullptr && motion_id().value(l, &id, sizeof id)) ? id : 0; }
 // a float result comes back as a DOUBLE in this loader (2026-12-09: get_EndFrame read 0 as a float, 42 through Lua; rec.cpp
 // saw both kinds): the eight bytes are read, the float taken when it is a real number, else the double
-float floatish(Call& c, MO* l, float dflt) {
-    unsigned char bytes[8]{};
-    if (l == nullptr || !c.value(l, bytes, sizeof bytes)) return dflt;
-    float f = 0.0f;
-    double d = 0.0;
-    std::memcpy(&f, bytes, sizeof f);
-    std::memcpy(&d, bytes, sizeof d);
-    if (std::isfinite(f) && f != 0.0f && std::fabs(f) > 1.0e-6f && std::fabs(f) < 1.0e6f) return f;
-    if (std::isfinite(d) && std::fabs(d) < 1.0e6) return (float)d;
-    return dflt;
-}
+float floatish(Call& c, MO* l, float dflt) { return c.number(l, dflt); }   // 2026-12-29: base.h decimal(), the double first
 float end_of(MO* l) { return floatish(end_frame(), l, 0.0f); }
 float speed_of(MO* l) { const float s = floatish(get_speed(), l, 1.0f); return s > 0.01f ? s : 1.0f; }   // never give back a stopped clip
 

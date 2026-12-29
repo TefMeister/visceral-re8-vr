@@ -9,11 +9,16 @@
 // It stands down by itself for a cutscene, the game's own arms (Rose), a resting controller, and for the right
 // hand while it holds a weapon. A new player object starts from nothing (rule 7).
 //
+// 2026-12-29 (RE8-228): with nothing in the hands at all the fingers drift slowly (fingersway.h; switch fingersway). b178's other half, the grip of a
+// shot just fired kept on the gun, is not here: measured, the fingers on a gun stay put by themselves, after a shot and while walking.
+//
 // It writes no joint itself (rule 3) and makes nothing (rule 4). Its switch in off.txt: fingers.
 #pragma once
+#include <string>
 
 namespace vr8::fingers {
 
 void pose();      // post-PrepareRendering, before the joint writer's flush
+std::string state_json();   // ,"fingers":{...}: how far the sway is in, 0..1
 
 } // namespace vr8::fingers

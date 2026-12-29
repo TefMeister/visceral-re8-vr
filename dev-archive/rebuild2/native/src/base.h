@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -57,6 +58,8 @@ public:
     MO* ptr(void* self, std::vector<void*> args = {});
     // a value-type result copied out of the return bytes (Vec3, Quat); false on any failure
     bool value(void* self, void* out, size_t size, std::vector<void*> args = {});
+    // a decimal number: this loader hands a float back as a DOUBLE on most calls (fireclip.cpp 2026-12-09, steadylight 2026-12-29)
+    float number(void* self, float dflt);
     // a call with no result that takes ONE value type by pointer (the x64 ABI passes value types that way):
     // via.Joint.set_LocalRotation and the like. Works on native objects (joints, transforms) too.
     bool set_value(void* self, const void* value);
@@ -76,6 +79,19 @@ private:
     float m_rest_until = 0.0f;
     int m_rests = 0;
 };
+
+// eight result bytes as the decimal number they are, a float or a double. The DOUBLE is asked first: a float widened to a double leaves its last three
+// bits in the low half, and two of those eight patterns read as the float 2.0 or -2.0 (fireclip.cpp asked the float first until 2026-12-29: one
+// number in four could come out as 2). A true float has an empty upper half, so as a double it is next to nothing.
+inline float decimal(const unsigned char (&bytes)[8], float dflt) {
+    float f = 0.0f;
+    double d = 0.0;
+    std::memcpy(&f, bytes, sizeof f);
+    std::memcpy(&d, bytes, sizeof d);
+    if (std::isfinite(d) && std::fabs(d) > 1.0e-6 && std::fabs(d) < 1.0e6) return (float)d;
+    if (std::isfinite(f) && std::fabs(f) > 1.0e-6f && std::fabs(f) < 1.0e6f) return std::fabs(f) == 2.0f && bytes[7] != 0 ? dflt : f;
+    return d == 0.0 || std::fabs(d) < 1.0e-6 ? 0.0f : dflt;
+}
 
 MO* component(MO* game_object, const char* type);   // getComponent(System.Type), nullptr when absent or stale
 
