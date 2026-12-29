@@ -53,7 +53,7 @@ does not jump from eye to eye.
 - **The scope release v1.1.5 with no settings file starts by itself** ("1 1920 clone") when the rifle `ri3042...` comes into the hand `[inferred-static]`.
 - `scope_try.py in | out` (scratch, not committed) puts that release's files beside rebuild 2 without its four `re8_vrz_*` scripts and takes them out by list; NOT RUN.
 
-## Steps 1 and 2 done, 06:50 to 07:10 (pretend headset, church save, nobody wore it)
+## Steps 1 and 2 done, 06:50 to 07:03 (pretend headset, church save, nobody wore it)
 
 The release v1.1.5's own files (without its four `re8_vrz_*` scripts) stood beside rebuild 2 for two runs and were taken out again; the game folder is clean.
 

@@ -9,7 +9,7 @@ steer.*, visceral_re8_steer.lua            -> steerround F2 M1897 LEMI; steerrou
 leftgrip.*, nodock.*, griprules.h          -> steerround F2 M1897 LEMI; steerround F2:mag; maground LEMI F2; rackround LEMI empty; pumpround W870; boltrightround; spareround M1911; gripround
 smoothgate.*, smoothmath.h, visceral_re8_smooth.lua -> accround; steerround F2
 accuracy.*, accuracymath.h                 -> accround
-reload.*, reloadstate.h, reloadpose.*, reloadhook.*, magrelease.*, floormag.*, magrounds.*, ammo.* -> spareround M1911; rackround LEMI empty; maground LEMI F2; potround swap
+reload.*, reloadstate.h, reloadparts.h, reloadpose.*, reloadhook.*, magrelease.*, floormag.*, magrounds.*, ammo.* -> magseen LEMI M1911 SYG-12; spareround M1911; rackround LEMI empty; maground LEMI F2; potround swap
 rack.*, partmove.*, eject.*                -> rackround LEMI empty; rackround SYG-12 empty; pumpround W870; boltrightround; caseround M1897
 boltright.*                                -> boltrightround; steerround F2
 shells.*, shellrules.h                     -> caseround M1897; pumpround W870
@@ -25,3 +25,11 @@ gunsounds*.*, gunfoley.*, dryclick.*       -> soundround
 # 2026-12-29: the zones and the hand's drawn pose at the LEMI's magazine (F-726)
 handpose.*, zones.json                      -> gripround; maground LEMI F2
 CMakeLists.txt, build.sh, files.txt, install.sh, keepcheck.py, *test.lua, *test.cpp -> none
+# 2026-12-29: the DRAWN magazine is looked at (magseen, note 2026-12-29a section 13); the calm hands, the light, TILT, the cross, the kick
+fingers.*, fingersway.h                       -> calmround
+fingerwall.*, fingermath.h                    -> tiltlook __pycache__/tilt.png
+crosshide.*                                   -> crossround
+steadylight.*                                 -> none
+fireclip.*, kick.*, base.cpp, base.h          -> accround; magseen LEMI
+jointwriter.*, puppet.*, switches.*           -> magseen LEMI; playround trip
+scopelens.*                                   -> none
