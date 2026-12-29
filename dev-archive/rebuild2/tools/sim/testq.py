@@ -22,7 +22,7 @@ IDs: RT-001, RT-002 ... ; a number is never used twice (testq-next.txt). Rows: t
     python testq.py drop RT-007 "<why>"               a row that is not needed after all: out, with the reason
 A check is "<script without .py> <arguments>", exactly what reloadsuite.sh's run lines hold.
 """
-import datetime, fnmatch, os, subprocess, sys
+import datetime, fnmatch, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUEUE, DONE, NEXT, MAP = (os.path.join(HERE, n) for n in ("testq.tsv", "testq-done.tsv", "testq-next.txt", "testmap.txt"))
@@ -95,7 +95,8 @@ def run():
         out = subprocess.run([sys.executable, "-u", os.path.join(HERE, a[0] + ".py")] + a[1:], capture_output=True, text=True, errors="replace").stdout
         keep = os.path.join(HERE, "__pycache__", "testq"); os.makedirs(keep, exist_ok=True)
         open(os.path.join(keep, r[0] + ".txt"), "w", encoding="utf-8").write(out)
-        verdict = [l for l in out.split("\n") if l.startswith(("PASS", "FAIL")) or " pass" in l]
+        lines = [re.sub(r"^[A-Z]{5,} (?=PASS |FAIL )", "", l) for l in out.split("\n")]   # "MAGSEEN PASS (0 fail)" is a verdict too (2026-12-29)
+        verdict = [l for l in lines if l.startswith(("PASS", "FAIL")) or " pass" in l]
         last = (verdict[-1] if verdict else (out.strip().split("\n") or ["no output"])[-1])[:200]
         bad = any(l.startswith("FAIL") for l in verdict) or not verdict
         print("%s  %s  %s: %s" % (r[0], "FAIL" if bad else "PASS", r[2], last))

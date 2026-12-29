@@ -183,3 +183,27 @@ it up; that needs one sentence from Tefa on when it shows. The game's own "Reloa
 
 **TILT on a hand sphere (F-742, RE8-355):** `tiltlook.py`: a long shape past the left fingertip stands, leans at 45, leans further at 80; TURN goes the
 other way `[verified-live 2026-12-29, one picture each]`. The app's slider writes that same number (`pitch`).
+
+## 17. The full round on the last build, and the fault it found (F-766), 07:06 to 08:35
+
+The full suite and tonight's extra checks ran once on the build with scopelens: 34 of 39 lines passed. The five that did not, and why:
+
+| check | cause |
+| --- | --- |
+| maground 2 of 10 | **F-766, a real fault, mine of the same night** (below) |
+| gripround, steerround (its LEMI), playround bhold | order only: `magseen` left the LEMI's magazine on the floor and these start from a loaded pistol. `magseen` puts a fresh one in at its end now |
+| playround bombhip | order only: it has to run first after a fresh start (its own note says so). First after a fresh start: PASS |
+
+**F-766 `[measured, fixed, robot-checked 2026-12-29]`.** With the APP's own hand on (Enhanced VR Presence, HAND ON; all of maground's hand), a magazine pulled out went home again
+by itself 0.15 s after it came into the hand. The 0.12 s hand-over glide of RE8-353 (`reloadpose.cpp`) went from the pulled place to the CONTROLLER, and the app's hand is
+somewhere else: the drawn hand and its magazine flew 34 cm aside for a frame, that counted as "out of the well", and coming back counted as "brought home". On a head the controller
+IS the hand, so a wear would not have met it `[inferred-static]`. It was hidden until 06:29 because the glide was dead before F-764 was fixed (RT-017 had passed at 05:45).
+Fix: the app's hand is read before the glides (`pose()`), and nothing arms the well while the hand glides (`gliding()`).
+
+New check `slowpull.py [worn] [guns]`: the magazine pulled out 1 cm at a time, by the app's hand or by the pretend controller (`worn`), must stay out and go home when brought
+back. All ten guns PASS both ways. After the fix: maground 10 of 10, gripround 24 of 24, steerround 3 of 3, bhold, bombhip, magseen, spareround M1911, rackround LEMI, potround swap PASS.
+
+Worth knowing: on the five pistols with their well 12.5 cm under the grip, and on the LEMI with its 16 cm well, a magazine only counts as "brought back" after it has been about
+19 to 25 cm away. Pulled out less far and pushed up again, it stays in the hand until the hand goes further down once. That is how those wells were tuned, not tonight's change.
+
+`testq.py` booked "MAGSEEN PASS" as a fail (it only knew lines starting with PASS or FAIL): fixed.

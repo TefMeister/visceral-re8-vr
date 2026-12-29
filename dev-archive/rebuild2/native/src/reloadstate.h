@@ -92,6 +92,8 @@ inline float eased(float now) {         // 0 at the start .. 1 done (and the gli
     if (t >= 1.0f || t < 0.0f) { g_ease_t0 = -1.0f; return 1.0f; }
     return t * t * (3.0f - 2.0f * t);
 }
+// F-766: while the hand glides (and one frame on: frame() reads the hand as last drawn) the magazine's place is not the player's doing
+inline bool gliding(float now) { return g_ease_t0 >= 0.0f && now >= g_ease_t0 && now - g_ease_t0 < HAND_EASE_S + 0.04f; }
 inline Pose g_extra_fall; inline float g_extra_fall_t0 = -1.0f; inline Vec3 g_extra_fall_v{};   // the old magazine let go: falls for FALL_S; RE8-293: thrown with the hand's swing
 inline int g_extra_fall_rounds = 0;
 

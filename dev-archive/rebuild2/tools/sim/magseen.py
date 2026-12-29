@@ -4,6 +4,7 @@
 Per gun: the magazine out (a pistol by B, a long gun by LG + LT on it), a fresh one from the pouch, the hand held 30 cm and more off the gun:
   hand    the magazine JOINT is near the hand and away from the gun
   floor   let go, it falls and LIES on the floor (the plugin's floormag line)
+Then a fresh one goes in, so that the next check starts from a gun with its magazine (2026-12-29: four checks after this one failed on that alone).
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi) and evp.py run; the app closed."""
 import atexit, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +29,8 @@ def one(name):
     P.check(s.get("mag") == 2 and near < NEAR_HAND_M and off > OFF_GUN_M, "%s: DRAWN in the hand: state %s, %.1f cm from the hand, %.1f cm from the gun's well (drawing: %s)" % (name, s.get("mag"), near * 100, off * 100, s.get("magdraw")))
     n0 = P.log_len(); R.pup("set", "lg=0"); time.sleep(2.2)
     P.check(bool(P.log_since(n0, "lies on the floor")), "%s: let go, it lies on the floor" % name)
+    R.glide([-0.20, 1.08, -0.02], 0.4); R.pup("set", "lg=1"); time.sleep(0.9); P.into_well(m); R.pup("set", "lg=0"); R.pup("hold", "village"); time.sleep(0.8)
+    print("  %s: %s" % (name, "a fresh magazine is in again" if evp.fresh_state().get("mag") == 0 else "NO magazine in it now (state %s): the next check needs one" % evp.fresh_state().get("mag")))
 
 if __name__ == "__main__":
     atexit.register(M.put_learned_back, M.keep_learned())

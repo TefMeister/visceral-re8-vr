@@ -234,7 +234,7 @@ void frame() {
         }
         break;
     case St::IN_HAND:
-        if (!g_puppet && !g_armed && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;   // a move on the slider is its own way in
+        if (!g_puppet && !g_armed && !gliding(now) && d_well > g_well_r + ARM_EXTRA_M) g_armed = true;   // a move on the slider is its own way in
         if (!lg) {
             drop_mag(in_hand, "left grip let go: it drops");
         } else if (g_armed && in_well) {

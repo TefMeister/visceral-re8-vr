@@ -75,3 +75,9 @@ So the target the scope reads is most likely never drawn into `[hypothesis]`. Ne
    that are not the main one: read `on_pre_scene_layer_update`, `on_pre_overlay_layer_draw`, the scene-layer hooks in VR.cpp / Hooks.cpp).
 3. Try the scope's other targets (`movie_2560_1440.rtex`, the PrepareOutput copy: its tool word `clonehdr 0`).
 The steady light changes the scope's brightness sum too (tuned at the game's EV 4.0, held at 6.4 it is 2.4 stops darker): the scope's exposure has to follow our EV.
+
+**Read while the tests ran (both versions' VR.cpp, credit praydog) `[inferred-static]`:** nothing in the present version skips a camera that is not the main one, so the
+black target is not a deliberate skip on REFramework's side. One real difference: its fix against temporal smear keeps ONE set of last-frame matrices
+for every scene layer (`m_scene_layer_data`, an array of five), where the DLSS branch kept a set per layer and left strange cameras alone. With two cameras drawing,
+the rifle's and the main one's matrices can be handed to each other: expect smearing in the scope or, worse, in the main view, once the picture is there.
+Look for it at step 3; the cure would be ours (put the right last-frame matrix back for the scope's layer), not a setting (the only switch turns the fix off for all).

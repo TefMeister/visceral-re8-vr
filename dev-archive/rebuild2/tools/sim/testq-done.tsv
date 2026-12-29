@@ -30,3 +30,10 @@ RT-025	2026-12-29 05:23	2026-12-29 05:54	steerround F2	re8_vr.lua; visceral_re8_
 RT-026	2026-12-29 05:23	2026-12-29 05:57	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	checked by hand	accround PASS 2026-12-29: slide, magazine and single from the queue's run; the two revolvers 6 of 6 shots once loaded (they were empty: the check's fault)
 RT-030	2026-12-29 05:23	2026-12-29 05:57	seconds left_shoulder	holstermath.h; holsters.cpp	pass	PASS
 RT-031	2026-12-29 05:23	2026-12-29 06:28	rackround SYG-12 empty	partmove.cpp; rack.cpp	pass	PASS (kept 10, the part shut after the rack: True)
+RT-033	2026-12-29 08:05	2026-12-29 08:28	magseen LEMI M1911 SYG-12	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (0 fail)
+RT-034	2026-12-29 08:05	2026-12-29 08:29	spareround M1911	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS
+RT-035	2026-12-29 08:05	2026-12-29 08:30	rackround LEMI empty	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (kept 10, the part shut after the rack: True)
+RT-036	2026-12-29 08:05	2026-12-29 08:30	maground LEMI F2	reload.cpp; reloadpose.cpp; reloadstate.h	pass	2 of 2 pass
+RT-037	2026-12-29 08:05	2026-12-29 08:31	slowpull LEMI F2	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-038	2026-12-29 08:05	2026-12-29 08:33	slowpull worn LEMI F2	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-039	2026-12-29 08:05	2026-12-29 08:35	potround swap	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS: every sum stayed
