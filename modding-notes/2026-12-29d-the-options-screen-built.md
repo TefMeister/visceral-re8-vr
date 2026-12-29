@@ -57,3 +57,10 @@ held at EV 6.4, about five times darker for a thing that shines by itself. Same 
 - How sharp the small words are in the real headset (the simulator's window shows about 19 points a degree, a Quest 3 about 25).
 - A wall nearer than 75 cm hides part of it, as it does the weapon cards. No cure built.
 - Whether the plates' 1.5 mm steps flicker in the headset (not seen in the pictures).
+
+## 6. The end of the run (13:07 to 13:20, build b325 = library b319)
+
+- The queue: bhold, tabletpick, trip, steerround F2, accround, optround (65 checks), magseen LEMI: all PASS `[verified-live 2026-12-29, simulator, n=1 each]`.
+- With "bare hands" on, the drawn hands wander 0.41 / 0.44 mm instead of 1.31 / 1.43 mm under the robot's 2 mm, 6 Hz tremble (strength 4) `[measured, n=1]`.
+- Game closed by its own quit, probe out, robot and VR Bench off, the save slots unchanged (only the game's system file, as at every start), the settings files put back.
+- Not worn by Tefa: look 9 of RE8-285's row. The full suite was not run (one change of a central part, bbutton: its own checks and the reload's drawn magazine were).

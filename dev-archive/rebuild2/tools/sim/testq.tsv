@@ -1,7 +1,0 @@
-RT-040	2026-12-29 12:52	playround bhold	tablets.txt; bbutton.cpp; poolshow.cpp; poolshow.h; roomscreen.h; tablets.cpp	open
-RT-041	2026-12-29 12:52	playround tabletpick	tablets.txt; bbutton.cpp; poolshow.cpp; poolshow.h; roomscreen.h; tablets.cpp	open
-RT-042	2026-12-29 12:52	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; puppet.cpp	open
-RT-043	2026-12-29 12:52	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; visceral_re8_smooth.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	open
-RT-044	2026-12-29 12:52	accround	re8_vr.lua; visceral_re8_bridge.lua; visceral_re8_smooth.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	open
-RT-045	2026-12-29 12:52	optround	visceral_re8_smooth.lua; options.mdf2.19; options.mesh.2101050001; options.tex.30; options.cpp; options.h; optionsfile.cpp; optionsfile.h; optionslist.h; optionsmath.h; smoothgate.cpp; smoothgate.h; smoothmath.h	open
-RT-046	2026-12-29 12:52	magseen LEMI	puppet.cpp	open

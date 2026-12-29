@@ -37,3 +37,10 @@ RT-036	2026-12-29 08:05	2026-12-29 08:30	maground LEMI F2	reload.cpp; reloadpose
 RT-037	2026-12-29 08:05	2026-12-29 08:31	slowpull LEMI F2	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
 RT-038	2026-12-29 08:05	2026-12-29 08:33	slowpull worn LEMI F2	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
 RT-039	2026-12-29 08:05	2026-12-29 08:35	potround swap	reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS: every sum stayed
+RT-040	2026-12-29 12:52	2026-12-29 13:09	playround bhold	tablets.txt; bbutton.cpp; poolshow.cpp; poolshow.h; roomscreen.h; tablets.cpp	pass	PASS
+RT-041	2026-12-29 12:52	2026-12-29 13:10	playround tabletpick	tablets.txt; bbutton.cpp; poolshow.cpp; poolshow.h; roomscreen.h; tablets.cpp	pass	PASS
+RT-042	2026-12-29 12:52	2026-12-29 13:11	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; puppet.cpp	pass	PASS
+RT-043	2026-12-29 12:52	2026-12-29 13:12	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; visceral_re8_smooth.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	pass	1 of 1 pass
+RT-044	2026-12-29 12:52	2026-12-29 13:13	accround	re8_vr.lua; visceral_re8_bridge.lua; visceral_re8_smooth.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	pass	PASS (0 fail)
+RT-045	2026-12-29 12:52	2026-12-29 13:16	optround	visceral_re8_smooth.lua; options.mdf2.19; options.mesh.2101050001; options.tex.30; options.cpp; options.h; optionsfile.cpp; optionsfile.h; optionslist.h; optionsmath.h; smoothgate.cpp; smoothgate.h; smoothmath.h	pass	PASS
+RT-046	2026-12-29 12:52	2026-12-29 13:16	magseen LEMI	puppet.cpp	pass	PASS (0 fail)
