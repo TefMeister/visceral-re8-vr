@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-29):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 324 answers all six faults from the last evening in the headset: the left hand takes a pistol's magazine and stays on it into the gun, the M1897 shotgun loads and pumps only by hand, a long press at a holster spot gives the knife, bomb, mine or medicine kept there, also with a gun in hand, and medicine is drunk only by the trigger. Checked by the robot on the pretend headset, not worn yet. The rifle scope is next: its camera has the right lens again, but its glass still shows black.
+**Newest (2026-12-29):** Started again from the plain game, rebuilt piece by piece as Tefa plays. New in build 325: a VR options screen. Y in the pause menu opens it in the room, in the Duke's Emporium colours, with 11 settings: hand smoothing (now also for the knife, throwables and bare hands, off unless you switch it on), rumble and brightness. The left hand also stays on a pistol's magazine into the gun, the M1897 shotgun loads and pumps only by hand, and a long press at a holster spot gives the item kept there. All checked by the robot on the pretend headset, not worn yet. The rifle scope is next: its camera has the right lens again, but its glass still shows black.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
