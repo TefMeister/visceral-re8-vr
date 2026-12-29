@@ -37,6 +37,7 @@ add_library(visceral_re8 SHARED
     src/haptics.cpp
     src/ammo.cpp
     src/reload.cpp
+    src/reloadpose.cpp
     src/reloadhook.cpp
     src/rack.cpp
     src/boltright.cpp
