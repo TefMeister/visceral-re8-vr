@@ -1,10 +1,10 @@
 """seconds.py -- RE8-270 (2026-12-25): A SECOND THING IN THREE HOLSTERS, AND THE TWO SPOTS ON THE BACK, by the robot's right hand.
 Bombs, mines and a med drink are put in the case first (the throwaway church save; nothing is ever saved).
 
-    python seconds.py hip | shoulder | knife        right hip = pipe bomb, right shoulder = mine, left shoulder = knife (second_items.txt):
-        a tap = the main weapon (and puts it away again); an empty hand's hold = the second thing, RG kept down 2 s: it is neither aimed nor thrown; put away by a tap, drawn by a
-        hold, put away by a hold; RG and at once a pull out of the spot = the main weapon
-    python seconds.py back [picture folder]          RG at the right back spot: the med drink (hurt, then at full health); the left back spot
+    python seconds.py right_hip | right_shoulder | left_shoulder      what second_items.txt gives there. With the spot's own gun in the hand a
+        long press gives the second thing at once (F-729); RG kept down 2 s: it is neither aimed nor thrown; a short press swaps it for the
+        spot's gun, a long one puts it away; an empty hand's long press gives it too; RG and at once a pull out of the spot = the main weapon
+    python seconds.py back [picture folder]          the left back spot (the right one, the med: medround.py)
         by each hand: the map / journal screen comes up and goes away again
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi, probe.py in) and evp.py run. About a minute each.
 """
@@ -13,7 +13,16 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import evp, gameshot, playround as T, probe, rackround as R
 
 BOMB, MINE, MED = 1042576120, 3213662355, 1429493426
-SPOT = {"shoulder": (0, "mine", MINE), "hip": (1, "pipebomb", BOMB), "knife": (3, "knife", 0)}
+KEYS = ["right_shoulder", "right_hip", "left_hip", "left_shoulder"]
+ITEM = {"mine": MINE, "pipebomb": BOMB, "knife": 0}
+
+
+def second_of(key):
+    """what second_items.txt in the game folder gives at that spot"""
+    for l in open(os.path.join(evp.DATA, "second_items.txt"), encoding="utf-8"):
+        w = l.split("#")[0].split()
+        if len(w) == 2 and w[0] == key: return w[1]
+    sys.exit("second_items.txt gives nothing at " + key)
 
 
 def give(item, n):
@@ -41,21 +50,20 @@ def empty_hand(spots):
     T.right(T.HOLD_R); return T.name()
 
 
-def holster(which):
-    i, thing, item = SPOT[which]; spots = T.spots(); spot = spots[i]
+def holster(key):
+    i, thing = KEYS.index(key), second_of(key); item = ITEM[thing]; spots = T.spots(); spot = spots[i]
     if item and int(float(count(item) or 0)) < 2: give(item, 3)
-    T.gun(97158149, 1.5); s = evp.fresh_state(); print("      the spots' second things:", s["holsters"].get("second"), "| in hand", T.name())
-    main, w = press(spot, 0.12); print("      a tap: '%s' | %s" % (main, w))
-    if main == "": main, w = press(spot, 0.12); print("      again: '%s' | %s" % (main, w))
+    T.gun(97158149, 1.0); empty_hand(spots)
     is_second = lambda n: ("Throwable" in n or "ri3051" in n) if item else "nife" in n
-    T.check(main != "" and (not is_second(main) or not item), "a tap gives the main weapon: '%s'" % main)
-    n, w = press(spot, 0.8); T.check(n == "", "with it in the hand a hold there only puts it away (in hand '%s')" % n)   # then the hand is empty: a hold can mean the second
-    n0 = T.log_len(); T.right(spot); R.pup("set", "rg=1"); time.sleep(1.4); got = T.name(); ok, how = T.stays(got, 1.6)
-    T.check(is_second(got), "a hold gives the second thing (%s): '%s' | %s" % (thing, got, words(n0))); T.check(ok, "RG still down: it stays in the hand: %s" % how)
-    R.pup("set", "rg=0"); ok, how = T.stays(got, 1.5); T.check(ok, "RG let go: it stays: %s" % how)
-    T.right(T.HOLD_R); ok, how = T.stays(got, 1.0); T.check(ok, "the hand in front again: it stays: %s" % how)
-    n, w = press(spot, 0.12); T.check(n == "", "a tap there puts it away (in hand '%s')" % n)
-    n, w = press(spot, 0.8); T.check(is_second(n), "a hold draws it again: '%s' | %s" % (n, w)); n, w = press(spot, 0.8); T.check(n == "", "a hold puts it away (in hand '%s')" % n)
+    main, w = press(spot, 0.12); print("      a short press: '%s' | %s" % (main, w))
+    if main:
+        n, w = press(spot, 0.8); T.check(is_second(n), "that gun in the hand, a LONG press: the second thing (%s): '%s' | %s" % (thing, n, w))
+        n, w = press(spot, 0.12); T.check(n == main, "a short press swaps it for the spot's gun: '%s'" % n); n, w = press(spot, 0.12); T.check(n == "", "and a short one puts the gun away: '%s'" % n)
+    n0 = T.log_len(); T.right(spot); R.pup("set", "rg=1"); time.sleep(1.2); got = T.name(); ok, how = T.stays(got, 1.4)
+    T.check(is_second(got), "an empty hand's long press gives it: '%s' | %s" % (got, words(n0))); T.check(ok, "RG still down: it stays in the hand: %s" % how)
+    R.pup("set", "rg=0"); ok, how = T.stays(got, 1.2); T.check(ok, "RG let go: it stays: %s" % how)
+    T.right(T.HOLD_R); ok, how = T.stays(got, 0.8); T.check(ok, "the hand in front again: it stays: %s" % how)
+    n, w = press(spot, 0.8); T.check(n == "", "a long press puts it away (in hand '%s')" % n)
     n0 = T.log_len(); T.right(spot); R.pup("set", "rg=1"); time.sleep(0.08); T.right(T.HOLD_R, 0.25); time.sleep(0.4); R.pup("set", "rg=0"); time.sleep(1.2)
     T.check(T.name() == main, "RG and a quick pull: the main weapon '%s' | %s" % (T.name(), words(n0)))
 
@@ -71,10 +79,8 @@ def screen(): return probe.run('return "UP " .. tostring(sdk.get_managed_singlet
 def back(folder):
     v = [float(x) for x in open(os.path.join(evp.DATA, "backspots.txt")).read().split()[:8]] if os.path.exists(os.path.join(evp.DATA, "backspots.txt")) else [22, -62, -30, 15, -22, -62, -30, 15]
     at = [[v[4 * i] / 100, 1.7 + v[4 * i + 1] / 100, -v[4 * i + 2] / 100] for i in range(2)]
-    if int(float(count(MED) or 0)) < 2: give(MED, 2)
     if folder: os.makedirs(folder, exist_ok=True)
-    T.gun(97158149, 1.5); a = count(MED); n0 = T.log_len(); T.right(at[0], 0.8); print("      the hand is in:", evp.fresh_state()["holsters"]); R.pup("set", "rg=1"); time.sleep(0.2); R.pup("set", "rg=0"); T.right(T.HOLD_R); time.sleep(6.0)
-    print("      right back: meds %s then %s, in hand '%s' | %s" % (a, count(MED), T.name(), words(n0)))
+    T.gun(97158149, 1.5)
     for hand, key in (("right", "rg"), ("left", "lg")):      # the screen: a map first, then its Files page by itself (journal.cpp); X (the left controller's) shuts it
         n0 = T.log_len(); R.pup("glide", hand, "%.3f,%.3f,%.3f" % tuple(at[1]), "0.8"); time.sleep(1.3); R.pup("set", key + "=1"); time.sleep(0.2); R.pup("set", key + "=0")
         for i in range(8 if folder else 1): time.sleep(0.4); folder and gameshot.grab()[0].save(os.path.join(folder, "by-the-%s-%d.png" % (hand, i)))
@@ -86,7 +92,7 @@ def back(folder):
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    if what not in ("hip", "shoulder", "knife", "back"): sys.exit(__doc__)
+    if what not in KEYS + ["back"] or what == "left_hip": sys.exit(__doc__)
     try: back(sys.argv[2] if len(sys.argv) > 2 else None) if what == "back" else holster(what)
     finally: R.pup("set", "rg=0", "lg=0", "rt=0"); R.pup("hold", "village")
     print("PASS" if not T.bad else "FAIL: %d of the checks" % len(T.bad))

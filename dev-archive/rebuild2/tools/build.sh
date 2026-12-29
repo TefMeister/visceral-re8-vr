@@ -26,8 +26,8 @@ if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FA
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
-rm -f "$DLL" "$BUILD"/Release/{mathtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --target visceral_re8 mathtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{mathtest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --target visceral_re8 mathtest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -49,6 +49,8 @@ done
 "$BUILD/Release/cardnumstest.exe" || { echo "cardnumstest FAILED"; exit 1; }
 # what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game
 "$BUILD/Release/holstertest.exe" || { echo "holstertest FAILED"; exit 1; }
+# the med bottle in the hand (F-728), the M1897's hammer and carrier (F-725): the shipped src/medrules.h and src/pumpparts.h, no game
+"$BUILD/Release/medtest.exe" || { echo "MED / PUMP PARTS TEST FAILED"; exit 1; }
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game
 "$BUILD/Release/journaltest.exe" || { echo "journaltest FAILED"; exit 1; }
 # when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game

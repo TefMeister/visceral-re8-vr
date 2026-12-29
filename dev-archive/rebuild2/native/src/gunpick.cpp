@@ -3,6 +3,7 @@
 
 #include "ammo.h"
 #include "gate.h"
+#include "medhand.h"
 #include "ready.h"
 #include "switches.h"
 
@@ -83,16 +84,7 @@ MO* item_core(MO* inv, uint32_t id) {
     return as_item_core(item);
 }
 
-MO* weapon_change() {
-    MO* player = ready::now().player;
-    if (!is_managed(player)) return nullptr;
-    for (const char* t : {"app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001FPS"}) {
-        MO* up = component(player, t);
-        MO* wc = nullptr;
-        if (up != nullptr && call(up, "get_playerWeaponChange", {}, &wc) && is_managed(wc)) return wc;
-    }
-    return nullptr;
-}
+MO* weapon_change() { return player_part("get_playerWeaponChange"); }
 
 // 2026-12-17 (b265, Tefa: "i do need ammo as well though to tune the mag insert, is there a way to spawn one box of ammo
 // with each gun that is summoned?"): with each gun the picker summons, a box of ITS OWN rounds goes into the case, made
@@ -176,6 +168,16 @@ bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr, void* out,
 }
 
 MO* active_inventory() { return inventory_of_game(); }
+MO* player_part(const char* getter) {
+    MO* player = ready::now().player;
+    if (!is_managed(player)) return nullptr;
+    for (const char* t : {"app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001FPS"}) {
+        MO* up = component(player, t);
+        MO* part = nullptr;
+        if (up != nullptr && call(up, getter, {}, &part) && is_managed(part)) return part;
+    }
+    return nullptr;
+}
 MO* player_status() {
     MO* status = nullptr;
     MO* wc = weapon_change();
@@ -196,6 +198,7 @@ MO* as_item_core(MO* item) {
 bool equip_item(MO* item, const char* who) {
     MO* wc = weapon_change();
     if (wc == nullptr) { LOGW("%s gunpick: %s: no player or no weapon change part (PlayerUpdaterFPS): nothing asked", TAG, who); return false; }
+    medhand::leave();                      // 2026-12-29 (F-728): the med bottle leaves the hand first
     if (!call(wc, "set_RequestedItem", {item})) { LOGW("%s gunpick: %s: set_RequestedItem refused", TAG, who); return false; }
     const bool equip = call(wc, "equipWeapon", {item, arg_bool(true)});
     LOGI("%s gunpick: %s: asked the weapon change for it (%s, equipWeapon %s)", TAG, who, type_name(item).c_str(), equip ? "called" : "missing or threw");

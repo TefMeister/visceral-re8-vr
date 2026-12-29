@@ -42,11 +42,8 @@ if __name__ == "__main__":
     if row is None: sys.exit("no pump row")
     was_due = bool((s.get("rack") or {}).get("pump"))   # a run may start with the pump already due: then shot 1 is refused too
     if not was_due and (s.get("shells") or {}).get("loaded") == 0:   # given empty: the game loads a shotgun by itself on a dry pull
-        R.pup("tap", "rt", "0.3")
-        for _ in range(20):   # until its rounds stop going up
-            n = (evp.fresh_state(0.8).get("shells") or {}).get("loaded")
-            if n and n == (evp.fresh_state(1.2).get("shells") or {}).get("loaded"): break
-        was_due = bool((evp.fresh_state().get("rack") or {}).get("pump")); print("0 an empty gun: the game loaded", n, "shells; due", was_due)
+        n = R.load(5); time.sleep(0.8)   # since F-724 an empty shotgun no longer loads itself on a dry pull
+        was_due = bool((evp.fresh_state().get("rack") or {}).get("pump")); print("0 an empty gun: loaded by the robot", n, "; due", was_due)
     R.pup("tap", "rt", "0.3"); time.sleep(2.0)
     a = shots(n0); s = evp.fresh_state(); print("1 RT: shots so far", a, "rack", s.get("rack"), "(the pump was already due)" if was_due else "")
     R.pup("tap", "rt", "0.3"); time.sleep(2.0)

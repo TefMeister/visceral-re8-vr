@@ -9,6 +9,7 @@
 #include "gate.h"
 #include "gun.h"
 #include "partmove.h"
+#include "shells.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -105,7 +106,9 @@ void pump_frame(const gun::Now& g, bool new_gun) {
             LOGI("%s rack: the %s is %s: it fires again", TAG, g.kind->name, g.kind->pump ? "PUMPED" : "BOLTED");
         }
     }
-    partmove::keep_shut(owed);   // no run of the bolt or the pump by itself after the shot (pump guns too: Tefa 2026-12-22 "yes")
+    // no run of the bolt or the pump by itself after the shot (pump guns too: Tefa 2026-12-22 "yes"). 2026-12-29 (F-725): a pump gun loaded by
+    // hand never has it moved by the game at all: its after-shot motion ran the pump after the LAST shot, and after a pump quicker than it
+    partmove::keep_shut(owed || (g.kind->pump && shells::by_hand_only()));
     bridge::write(bridge::S_BLOCK_FIRE, owed || boltright::active() ? 1.0f : 0.0f);   // ... and none while the right hand is on the bolt
 }
 

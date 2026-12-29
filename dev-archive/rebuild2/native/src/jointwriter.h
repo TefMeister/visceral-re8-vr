@@ -36,6 +36,7 @@ enum class Owner : int {
     Puppet,              // puppet.cpp: the left hand on a move's pose while the app says so (2026-12-05, RE8-107)
     Wall,                // wall.cpp: a hand held out of the other hand and the other forearm (2026-12-02, RE8-104)
     Pool,                // pool.cpp: the pool's own objects (spheres, the second magazine) (2026-12-02)
+    HeldItem,            // medhand.cpp: the med bottle's own turn in the right hand (2026-12-29, F-728)
     Kick,                // kick.cpp: the gun hand's target pushed by the recoil kick (2026-12-11, RE8-133); moved at once, see below
     BodyPoser,           // bodyposer.cpp: the body's own sizes: bone lengths, thickness, the hands' size (2026-12-11, RE8-112)
     ArmStretch,          // armstretch.cpp: the arms' joints moved out along their bones past the arm's reach (2026-12-06)
@@ -57,6 +58,9 @@ void ask_joint_scale(Owner owner, MO* joint, const Vec3& scale);
 void ask_local_position(Owner owner, MO* joint, const Vec3& position);
 // one of our OWN objects (pool.h): its transform's place, turn and size in the world
 void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);
+// 2026-12-29 (medhand.h, F-728): THE ONE GAME OBJECT TURNED HERE: the med bottle the game itself has hung on the hand's joint: its turn on
+// that joint, as praydog's loader writes it for his own gesture. Its place stays the game's.
+void ask_item_turn(Owner owner, MO* transform, const Quat& local_rotation);
 // 2026-12-20 (F-488): one of our OWN objects placed NOW, after flush() (pool::pose_late()): a shape asked from the gun
 // and hands as drawn lands on the same frame. Never a game joint or transform: the pool's objects only.
 bool place_own_object_now(MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale);

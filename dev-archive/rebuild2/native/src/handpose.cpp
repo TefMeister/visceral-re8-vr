@@ -15,6 +15,7 @@
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "leftgrip.h"
+#include "medhand.h"
 #include "partmove.h"
 #include "puppet.h"
 #include "ready.h"
@@ -423,9 +424,11 @@ void pose() {
     std::string shown;
     if (g.transform == nullptr) {   // no gun out: each hand's own "empty hand" pose ("no gun @ empty hand", then "any gun @ ...")
         for (int s = 0; s < HANDS; ++s) {
-            g_at[s] = "empty hand";
-            const std::string spot = puppet::show_spot(s, shown) ? shown : "empty hand";
-            run_hand((Hand)s, "no gun", {spot}, spot, "", player.transform);
+            const bool med = s == RIGHT && medhand::held();   // 2026-12-29 (F-728): "no gun @ med bottle", until it is made the empty hand's
+            g_at[s] = med ? "med bottle" : "empty hand";
+            if (puppet::show_spot(s, shown)) run_hand((Hand)s, "no gun", {shown}, shown, "", player.transform);
+            else if (med) run_hand(RIGHT, "no gun", {"med bottle", "empty hand"}, "med bottle", "", player.transform);
+            else run_hand((Hand)s, "no gun", {"empty hand"}, "empty hand", "", player.transform);
         }
         return;
     }

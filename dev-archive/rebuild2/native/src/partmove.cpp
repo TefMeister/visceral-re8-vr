@@ -3,11 +3,14 @@
 
 #include "boltright.h"
 #include "bridge.h"
+#include "eject.h"
 #include "gun.h"
 #include "jointwriter.h"
+#include "pumpparts.h"
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "switches.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,6 +52,10 @@ unsigned g_generation = ~0u;
 MO* g_joint = nullptr;           // the part's joint on the gun in hand
 MO* g_parent = nullptr;          // its parent joint (the travel is in its axes)
 MO* g_follow = nullptr;
+MO* g_hammer = nullptr;          // 2026-12-29 (F-725, pumpparts.h): the M1897's hammer and carrier, turned as far as the pump is pulled
+MO* g_carrier = nullptr;
+pumpparts::Hammer g_hammer_at;
+bool g_hammer_new = true;
 std::string g_joint_name;
 Vec3 g_rest{}, g_follow_rest{};  // local places at rest
 bool g_rest_ok = false, g_rest_from_bind = false;
@@ -156,7 +163,8 @@ const char* spot_of(leftgrip::Part part) {   // handpose.cpp's names for the lef
 
 // a new gun in hand: its part's joint, the joint's rest, its travel
 void look(const gun::Now& g) {
-    g_joint = g_parent = g_follow = nullptr;
+    g_joint = g_parent = g_follow = g_hammer = g_carrier = nullptr;
+    g_hammer_new = true;
     g_joint_name.clear();
     g_rest_ok = g_rest_from_bind = g_driving = g_wrote = g_pulling = false;
     g_p = g_game_p = 0.0f;
@@ -175,7 +183,13 @@ void look(const gun::Now& g) {
     if (g_joint == nullptr) { say("this gun has none of the part joints the table names: no move for it"); return; }
     g_parent = joint_parent().ptr(g_joint);
     for (const auto& f : FOLLOW)
-        if (g.id == f.gun) g_follow = jointwriter::joint_by_name(g.transform, f.joint);
+        if (g.id == f.gun) {
+            g_follow = jointwriter::joint_by_name(g.transform, f.joint);
+            if (switches::off("pumpparts")) continue;
+            g_hammer = jointwriter::joint_by_name(g.transform, L"Hammer");
+            g_carrier = jointwriter::joint_by_name(g.transform, L"Carrier");
+            say(g_hammer != nullptr && g_carrier != nullptr ? "the hammer and the shell carrier go with the pump" : "the hammer or the shell carrier was NOT FOUND: the game moves it");
+        }
     g_travel = pump ? PUMP_TRAVEL : SLIDE_TRAVEL;
     if (g.kind->bolt) {
         g_rest_rot_ok = jointwriter::read_local_rotation(g_joint, g_rest_rot);
@@ -214,7 +228,7 @@ Vec3 travel_for(const char* move) {
 float pulled() { return g_p; }
 void close_now() { g_closed = true; }
 void keep_shut(bool on) {
-    if (on != g_keep_shut) say(on ? "the part (bolt or pump) is due: kept shut until a hand works it" : "the part is no longer kept shut");
+    if (on != g_keep_shut) say(on ? "the part (bolt or pump) is kept shut until a hand works it" : "the part is no longer kept shut");
     g_keep_shut = on;
 }
 bool by_someone() { return g_by[0] == 'h' && g_by[1] == 'a' || g_by[0] == 'a'; }   // "hand" or "app", not "home" / "none"
@@ -330,6 +344,13 @@ void pose() {
     } else if (g.kind->bolt && g_rest_rot_ok) jointwriter::ask_joint_local(jointwriter::Owner::PartMove, g_joint, want, g_rest_rot);   // down: the game's motion lifts it too
     else jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_joint, want);
     if (g_follow != nullptr) jointwriter::ask_local_position(jointwriter::Owner::PartMove, g_follow, g_follow_rest + scaled(tr, g_p));
+    if (g_hammer != nullptr || g_carrier != nullptr) {
+        g_hammer_at.step(eject::case_in(), g_hammer_new, g_p);
+        g_hammer_new = false;
+        const auto about_x = [](float deg) { const float h = deg * 3.14159265f / 360.0f; return Quat{std::sin(h), 0.0f, 0.0f, std::cos(h)}; };
+        if (g_hammer != nullptr) jointwriter::ask_local_rotation(jointwriter::Owner::PartMove, g_hammer, about_x(g_hammer_at.deg()));
+        if (g_carrier != nullptr) jointwriter::ask_local_rotation(jointwriter::Owner::PartMove, g_carrier, about_x(pumpparts::carrier_deg(g_p)));
+    }
     g_written = want;
     g_wrote = true;
     if (have_read) g_lag_local = want - read;

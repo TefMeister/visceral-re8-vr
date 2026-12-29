@@ -6,6 +6,7 @@
 #include "heal.h"
 #include "journal.h"
 #include "leftgrip.h"
+#include "medhand.h"
 #include "pool.h"
 #include "puppet.h"
 #include "ready.h"
@@ -72,7 +73,7 @@ void frame() {
     }
     if (rg && !g_rg_was && g_right == RIGHT_BACK) {
         ++g_drinks;
-        heal::ask("RG in the right back spot");
+        medhand::ask("RG in the right back spot");   // 2026-12-29 (F-728): into the hand; RT drinks it
     } else if (rg && !g_rg_was && g_right == LEFT_BACK) {
         bridge::pulse(1, 0.6f);
         open_journal("RG");
@@ -98,7 +99,7 @@ std::string state_json() {
     char t[160];
     std::snprintf(t, sizeof t, ",\"backspots\":{\"right_hand\":\"%s\",\"left_hand\":\"%s\",\"drinks\":%u,\"journals\":%u}", g_right >= 0 ? TABLE[g_right].key : "",
                   g_left_in ? TABLE[LEFT_BACK].key : "", g_drinks, g_journals);
-    return t + heal::state_json() + journal::state_json();
+    return t + heal::state_json() + medhand::state_json() + journal::state_json();
 }
 
 } // namespace vr8::backspots

@@ -32,7 +32,7 @@ local S_L_X, S_L_Y, S_R_A, S_R_B = 44, 45, 46, 47
 local S_L_GRIP_AXIS, S_R_GRIP_AXIS = 48, 49
 local S_LEFT_TURN, S_RIGHT_TURN = 50, 54
 local S_R_STICK_CLICK = 58
-local S_COUNT = 74   -- 2026-12-27: 69..72 = the left hand steers a long gun (on, its socket), 73 = the left hand's smoothing; 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due); 2026-12-25: 67 = a button pressed for the player; 2026-12-26: 68 = the gun hand's smoothing
+local S_COUNT = 75   -- 2026-12-29: 74 = the med bottle is the plugin's (medhand.h); 2026-12-27: 69..72 = the left hand steers a long gun (on, its socket), 73 = the left hand's smoothing; 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due); 2026-12-25: 67 = a button pressed for the player; 2026-12-26: 68 = the gun hand's smoothing
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
 -- off.txt when `scriptbody` is asked for: the loader's own placing and its own slide stand then.
@@ -129,6 +129,8 @@ re.on_pre_application_entry("UpdateHID", function()
         rawset(_G, "__visceral_press", press ~= nil and math.floor(press + 0.5) or 0)
         local smooth = arr:read_float(ARRAY_DATA_AT + 68 * 4)   -- 2026-12-26 (RE8-227, smoothgate.h): the gun hand's smoothing strength, 0 = raw
         rawset(_G, "__visceral_smooth_r", smooth ~= nil and smooth or 0)
+        local own_med = arr:read_float(ARRAY_DATA_AT + 74 * 4)  -- 2026-12-29 (F-728, medhand.h): praydog's heal gesture stays off
+        rawset(_G, "__visceral_own_med", own_med ~= nil and own_med > 0.5)
         do   -- 2026-12-27 (RE8-346, steer.h; RE8-344): the left hand steers a long gun: on, the socket, the left hand's smoothing
             local st = rawget(_G, "__visceral_steer")
             if st == nil then st = {} rawset(_G, "__visceral_steer", st) end

@@ -14,7 +14,10 @@ rack.*, partmove.*, eject.*                -> rackround LEMI empty; rackround SY
 boltright.*                                -> boltrightround; steerround F2
 shells.*, shellrules.h                     -> caseround M1897; pumpround W870
 breech.*, breechmath.h, gateload.*, gunrounds.* -> breechround handcannon; breechround gm79; breechround wolfsbane
-holsters.*, holstermath.h, backspots.*, heal.*, thingslist.h -> playround bombhip 1042576120; playround holsters; potround swap
+medhand.*, medrules.h, heal.*, backspots.*  -> medround; healgrab
+pumpparts.h, partmove.*, rack.*              -> hammerround; pumpround W870; caseround M1897
+gunpick.*                                   -> playround trip; medround
+holsters.*, holstermath.h, thingslist.h -> seconds right_hip; seconds left_shoulder; playround bombhip 1042576120; playround holsters; potround swap
 tablets.*, tabletmath.h, cardnums.*, bbutton.*, poolshow.* -> playround bhold; playround tabletpick
 menubutton.*, padpress.*, journal*.*       -> playround menus; playround menubutton 12
 bridge.h, visceral_re8_bridge.lua, re8_vr.lua, plugin.cpp -> playround trip; steerround F2; accround

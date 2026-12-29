@@ -1605,7 +1605,18 @@ elseif is_re8 then
 end
 
 local function update_player_gestures()
-    re8vr:update_player_gestures()
+    -- VISCERAL 2026-12-29 (F-728, native/src/medhand.h): his HEAL gesture off, his BLOCK gesture kept. One call does both, and the heal half
+    -- stands down when it is given no inventory (RE8VR.cpp, update_heal_gesture's first lines), so it gets none for this call only.
+    -- With a med in the case RG near the head took whatever the hand held away and put a bottle there. "medhand" in off.txt: his is back.
+    if rawget(_G, "__visceral_own_med") ~= true then
+        re8vr:update_player_gestures()
+        return
+    end
+    local inventory = re8vr.inventory
+    re8vr.inventory = nil
+    local ok, err = pcall(function() re8vr:update_player_gestures() end)
+    re8vr.inventory = inventory
+    if not ok then error(err) end
 end
 
 local should_reset_view_no_player = false

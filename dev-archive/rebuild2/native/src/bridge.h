@@ -61,7 +61,8 @@ enum Slot : int {
     S_STEER_ON = 69,       // 2026-12-27 (RE8-346, steer.h), WRITTEN BY THE PLUGIN: 1 = the left hand steers the long gun in hand
     S_STEER_SOCKET = 70,   // 70..72 the docked left hand's target in the right hand target's frame (the line the gun is turned by)
     S_SMOOTH_L = 73,       // 2026-12-27 (RE8-344, smoothgate.h), WRITTEN BY THE PLUGIN: the left hand's smoothing strength while it steers, 0 = raw
-    S_COUNT = 74,          // the array's length
+    S_OWN_MED = 74,        // 2026-12-29 (F-728, medhand.h), WRITTEN BY THE PLUGIN: 1 = the med bottle is ours: praydog's heal gesture stays off
+    S_COUNT = 75,          // the array's length
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go

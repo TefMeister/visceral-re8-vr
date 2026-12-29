@@ -14,7 +14,7 @@ namespace vr8::jointwriter {
 namespace {
 constexpr float REPORT_EVERY_S = 60.0f;      // one line a minute: how many joints were written, how many refused
 
-enum class What : int { LocalRotation, JointWorld, JointLocal, JointScale, Transform, LocalPosition };
+enum class What : int { LocalRotation, JointWorld, JointLocal, JointScale, Transform, LocalPosition, ItemTurn };
 struct Ask {
     Owner owner;
     What what;
@@ -64,6 +64,7 @@ bool write(const Ask& ask) {
     case What::JointLocal: return joint_set_local_position().set_value(ask.target, &ask.position) && set_local_rotation().set_value(ask.target, &ask.rotation);
     case What::JointScale: return joint_set_local_scale().set_value(ask.target, &ask.scale);
     case What::LocalPosition: return joint_set_local_position().set_value(ask.target, &ask.position);
+    case What::ItemTurn: return transform_set_local_rotation().set_value(ask.target, &ask.rotation);
     case What::Transform:
         return target_set_position().set_value(ask.target, &ask.position) && target_set_rotation().set_value(ask.target, &ask.rotation) &&
                transform_set_local_scale().set_value(ask.target, &ask.scale);
@@ -88,6 +89,7 @@ const char* owner_name(Owner owner) {
     case Owner::Puppet: return "puppet";
     case Owner::Wall: return "wall";
     case Owner::Pool: return "pool";
+    case Owner::HeldItem: return "held-item";
     case Owner::Kick: return "kick";
     case Owner::BodyPoser: return "body-poser";
     case Owner::ArmStretch: return "arm-stretch";
@@ -163,6 +165,11 @@ bool asked_hand_target(MO* ik, Vec3& position) {
 void ask_transform(Owner owner, MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale) {
     if (transform == nullptr || !finite3(position) || !finite4(rotation) || !finite3(scale)) return;
     g_asks.push_back({owner, What::Transform, transform, position, rotation, scale});
+}
+
+void ask_item_turn(Owner owner, MO* transform, const Quat& local_rotation) {
+    if (transform == nullptr || !finite4(local_rotation)) return;
+    g_asks.push_back({owner, What::ItemTurn, transform, {}, local_rotation, {}});
 }
 
 bool place_own_object_now(MO* transform, const Vec3& position, const Quat& rotation, const Vec3& scale) {

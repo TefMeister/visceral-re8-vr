@@ -13,14 +13,14 @@ the game folder). Tefa's words are in note 2026-12-27c.
 | F-724 / RE8-347, B and the last shot start the M1897's own reload | `reload.cpp` hands `reloadhook::block` a yes only for magazine guns and for the guns that open to load; the pump shotguns (rounds, pump) are never in it. Log: last shot 23:04:42, "the game's own reload plays" 23:04:46 | `[measured 2026-12-29, the code and the log]` |
 | F-728 / RE8-351, the med drinks itself | the RG press at the right back spot presses the game's heal button at once (`heal::ask`); it is the press, not the letting go. Log 23:08:16.377 pressed, 23:08:21.392 "drunk: 1 before, 0 now" | `[measured 2026-12-29, the code and the log]` |
 | F-729 / RE8-352, a long press with a gun in hand only puts it away | `holsters.cpp` `means_of()` answers "one meaning" when the spot's own gun is in hand, so the gun goes away at the press and the hold is never waited for | `[measured 2026-12-29, the code and the log]` |
-| F-725 / RE8-348, the M1897's "hammer mechanism" | the hand's pull IS read (pump back 86 to 100 % in the log). The gun has the joints Reload_Slider, Bolt, Carrier, Hammer (child of Carrier), Trigger. We move the first two, by place only; Carrier and Hammer are left to the game's after-shot motion. Tefa said "hammer mechanism", the board row had turned it into "pump" | `[hypothesis]`: needs the joints' numbers over the game's own pump motion |
+| F-725 / RE8-348, the M1897's "hammer mechanism" | the hand's pull moved the slide and the bolt only. The game's own after-shot motion also drops the hammer at the shot, cocks it again and tips the shell carrier, on its own clock: section 5 | `[measured 2026-12-29, every joint of the gun through one shot, 166 frames]` |
 | F-726 / RE8-349, the left hand will not dock at the LEMI | the magazine's zone stood 7 cm beside the gun, where b178 had put it for the CONTROLLER; zones are measured from the drawn palm since F-504 and nobody moved it: see section 2 | `[measured 2026-12-29, the walk file of the run]` |
 
 "Only a med bottle at both shoulders": the log has no med at a shoulder. **Drawn with EMPTY hands the knife comes out and is gone again after
 one frame** `[measured 2026-12-29, 3 of 3, the walk file: the weapon flag is up for 13 ms at 23:07:15.137, 23:07:20.674 and 23:07:58.662, each
-18 ms after the holster asked for it]`. Drawn over something already in the hand (the shotgun, the mine) it stays, from the same spot with the
-same held grip `[measured, the wear's other draws from 23:17:41 on]`; a mine drawn with empty hands and the grip held stays too. What takes the
-knife away again is not known yet: section 3.
+18 ms after the holster asked for it]`. **It was praydog's own heal gesture, and the bottle at both shoulders was it too: section 3.** Drawn over something already in the hand (the shotgun, the mine) it stays, from the same spot with the
+same held grip `[measured, the wear's other draws from 23:17:41 on]`; a mine drawn with empty hands and the grip held stays too. The
+difference was not the empty hand but the med in the case.
 
 ## 2. F-726, the cause and the fix
 
@@ -41,7 +41,47 @@ and stays on when LG is held, else it glides back. Of the 46 recorded presses th
 searching presses far from the gun. The old behaviour: `magfollow` in off.txt. Pose for Tefa to make: "LEMI @ front grip" (until then the
 "magazine" one is worn there).
 
-## 3. The knife out of empty hands: open
+## 3. The knife that vanished, and "only a med bottle at both shoulders": praydog's heal gesture
 
-To be measured on the pretend headset: the same draw with the grip kept shut and let go, with the aim handed to the game and held back, and what
-the weapon change holds in the frames after it.
+REFramework carries a heal gesture of its own (`RE8VR.cpp`, `update_heal_gesture`, public source, read tonight): **RG pressed with the right hand
+within 35 cm of the head and a little behind it, while the case holds a med**, puts away whatever the hand holds and hangs the med's bottle in it,
+again every frame for half a second; RT then drinks it, RG let go puts it back. Our two shoulder spots lie inside that ring.
+
+- Tefa's wear `[measured 2026-12-29, the walk file]`: all eight knife draws at the left shoulder were 20 to 23 cm from the head. The three that vanished
+  (23:07:15 to 23:07:58) came while a med was in the case; the five that stayed came after 23:08:21, when the last one had been drunk. 8 of 8 fit.
+- The robot `[measured 2026-12-29, healgrab.py on tonight's build before the fix]`: with a med in the case and RG behind the head on the LEFT, where no spot
+  of ours is, the LEMI left the hand and our log said nothing. In front of the face it stayed.
+- Disproved on the way: "drawn with empty hands" as the cause (`knifeempty.py` 3 of 3 and `knifetwice.py` 4 of 4 stayed at the right hip, outside the ring).
+
+**The fix** `[compile-verified 2026-12-29]`: his gesture gets no inventory while our bottle part is on (`lua/re8_vr.lua`, `update_player_gestures`;
+that is its own first way out); his block gesture, in the same call, is kept.
+
+## 4. F-728, the med bottle: into the hand, only RT drinks it
+
+The game's own bottle object is used (med item `setActive`, the weapon change's `removeWeaponWithNoAction`, the equip controller's `equipObject`; to drink
+`requestUseItem(item, false, false)`) `[measured 2026-12-29, n=1 by hand on the pretend headset: in the hand and drawn; 4 meds then 3, the health full]`.
+RG at the right back spot (or the med's card) takes it; it stays with RG let go; the same spot again puts it back; a weapon drawn sends it away; RT at
+full health is refused and it stays. `medhand.*`, rules in `medrules.h` (self-test `medtest`). Switch `medhand` in off.txt: as in b323, and praydog's
+gesture is back. For Tefa to make in Hand Poser: "no gun @ med bottle", right hand (until then the empty hand's pose).
+Its model, should it ever be shown as one of our own pieces: `Character/It/it04/000/it04_000_AntisepticSolution_Medium` `[measured, the running game]`.
+
+## 5. F-725, the hammer and the shell carrier
+
+One shot recorded, every joint of the M1897 (`tools/sim/q_shotrec.lua`) `[measured 2026-12-29]`: the hammer falls 86 degrees at the shot; from 0.5 s after it
+the game runs the pump (103 mm) and the bolt (94 mm), cocks the hammer in the first sixth of the way back and tips the carrier 20 degrees and down again;
+all of it is over 0.85 s after the shot. During a hand pump hammer and carrier did not move at all. So that is what Tefa saw.
+**The fix** `[compile-verified 2026-12-29]`: both are turned by how far the hand has the pump (`pumpparts.h`; the recorded numbers are its self-test); the
+hammer falls at the shot and stays down until the pump; and a pump gun that is loaded by hand never has its pump moved by the game at all, so nothing
+runs by itself after the LAST shot or after a pump quicker than the game's own. Switch `pumpparts`.
+
+## 6. F-724, checked by the robot
+
+`[measured 2026-12-29, pretend headset]`: an empty M1897 with 40 shells carried: the trigger and B each leave it empty; fired 3, 2, 1, 0 with a pump between, still
+empty 4 s after the last shot; a pull without a pump is refused. (Setting the gun's round number directly, instead of by its own `reload(n)`, left it frozen
+in its after-shot motion: a trap for test scripts only.) The robot's pump checks used the game's own dry-pull reload to fill the gun; they load by `reload(n)` now.
+
+## 7. The game's own option for the weapon cross (RE8-343)
+
+It is **HUD: On / Off** (`app.GameOptionDefineNames.HUD`, key 2026914405, On 3916196921, Off 2759152103) `[measured 2026-12-29]`. It is all or nothing: every one
+of the game's 22 HUD screens answers yes to `app.GUIManager.isOptionHUDTarget`. So switching it off from the mod would take the ammo count and everything
+else with it: not done, Tefa's to decide. The cross alone still needs our own hide.

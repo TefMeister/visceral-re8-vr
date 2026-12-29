@@ -23,6 +23,11 @@ def qrot(q, v):
     tx, ty, tz = 2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])
     return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)]
 
+def load(n):
+    """n rounds into the gun in hand by the gun's own reload(n), out of the carried ones (0 = emptied); q_load.lua"""
+    import probe
+    return probe.run(open(os.path.join(HERE, "q_load.lua"), encoding="utf-8").read().replace("0 --[[N]]", str(n))).strip().split("LOADED ")[-1]
+
 def loaded_lines(n0):
     out = []
     with open(LOG, "rb") as f:

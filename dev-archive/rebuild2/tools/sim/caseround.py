@@ -64,11 +64,7 @@ if __name__ == "__main__":
     say_gun(item); m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.5)
     s = evp.fresh_state(); row = ((s.get("partmoves") or [{}])[0]).get("row")
     if row is None: sys.exit("no pump row")
-    if loaded() == 0:
-        R.pup("tap", "rt", "0.3")
-        for _ in range(20):
-            n = loaded(); time.sleep(1.0)
-            if n and n == loaded(): break
+    if (loaded() or 0) < 4: print("   loaded by the robot:", R.load(5)); time.sleep(0.8)   # since F-724 an empty shotgun no longer loads itself on a dry pull
     pump, bad = Pump(m, row), []
     def check(say, n0, want):
         got = cases(n0); print("%s: %d case(s) thrown (expected %d), %s left in the gun" % (say, got, want, loaded()), flush=True)

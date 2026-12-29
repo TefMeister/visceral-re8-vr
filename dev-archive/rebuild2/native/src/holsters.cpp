@@ -8,7 +8,7 @@
 #include "gate.h"
 #include "gun.h"
 #include "gunpick.h"
-#include "heal.h"
+#include "medhand.h"
 #include "holstermath.h"
 #include "leftgrip.h"
 #include "paths.h"
@@ -184,7 +184,7 @@ void draw_thing(Thing t, const std::string& who) {
     draw_item(item, who.c_str());
 }
 void ask_thing(Thing t, const std::string& who) {
-    if (t == Thing::MED) { heal::ask(who.c_str()); return; }   // drunk, not drawn; it asks the gate itself
+    if (t == Thing::MED) { medhand::ask(who.c_str()); return; }   // into the hand, RT drinks it (medhand.h); it asks the gate itself
     gate::ask(gate::Kind::GunPick, [t, who]() { draw_thing(t, who); });
 }
 

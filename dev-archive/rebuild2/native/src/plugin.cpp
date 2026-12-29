@@ -104,6 +104,7 @@
 #include "gunpick.h"
 #include "backspots.h"
 #include "heal.h"
+#include "medhand.h"
 #include "holsters.h"
 #include "padpress.h"
 #include "crosshide.h"
@@ -163,6 +164,7 @@ void on_update() {
     if (!switches::off("shells") && !switches::off("leftgrip")) shells::frame();   // 2026-12-19 (RE8-207): shells into a pump shotgun by hand
     breech::frame();                               // 2026-12-25 (RE8-224): the guns that open to load; after rack (its word on firing stands for them)
     gateload::frame();                             // ... the Wolfsbane, loaded by the right hand
+    medhand::frame();                              // 2026-12-29 (F-728): the med bottle in the hand; after gateload: it holds RT back too
     gunsounds::frame();                            // 2026-12-25 (RE8-226): the handling sounds; after every part that moves something on the gun
     gunfoley::frame();                             // ... the game's own ones quiet where the hand makes them now
     dryclick::frame();                             // ... the empty click; last: it reads this frame's word on firing
@@ -206,6 +208,7 @@ void on_prepare_rendering() {
     breech::hands();                                   // 2026-12-25 (RE8-224): a round or a case in the left hand ...
     gateload::hands();                                 // ... or the right one
     gunrounds::pose();                                 // ... and the gun's own rounds drawn there, after both have asked
+    medhand::pose();                                   // 2026-12-29 (F-728): the med bottle's turn in the hand
     floormag::pose();                                  // 2026-12-22 (RE8-222): the magazines lying on the floor, before the pool places them
     if (!switches::off("pool")) { tablets::pose(); poolshow::pose(); }   // 2026-12-22 (RE8-246): the tablets where they stand
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be

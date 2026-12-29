@@ -25,6 +25,7 @@ add_library(visceral_re8 SHARED
     src/things.cpp
     src/backspots.cpp
     src/heal.cpp
+    src/medhand.cpp
     src/journal.cpp
     src/padpress.cpp
     src/cardnums.cpp
@@ -167,6 +168,12 @@ endif()
 add_executable(holstertest EXCLUDE_FROM_ALL tests/holstertest.cpp)
 if(MSVC)
     target_compile_options(holstertest PRIVATE /utf-8 /W4)
+endif()
+
+# the med bottle in the hand (F-728) and the M1897's hammer and carrier (F-725): the shipped src/medrules.h and src/pumpparts.h, no game
+add_executable(medtest EXCLUDE_FROM_ALL tests/medtest.cpp)
+if(MSVC)
+    target_compile_options(medtest PRIVATE /utf-8 /W4)
 endif()
 
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game
