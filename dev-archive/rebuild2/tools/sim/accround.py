@@ -1,6 +1,6 @@
 """accround.py -- 2026-12-27: the robot's check of Tefa's three answers of that day (RE8-230, RE8-227), about three minutes:
     python accround.py revolver [wolfsbane|handcannon]   a revolver in one hand, standing: ruled at 75 %, three shots inside the cone.
-                                    It must hold rounds: an empty one only clicks. `breechround.py handcannon` (or wolfsbane) loads it first.
+                                    It is given 4 rounds first (rackround.load): an empty one only clicks.
     python accround.py slide        the LEMI: a left hand on the SLIDE is one hand's 75 %; on the MAGAZINE it is both hands' 100 %
     python accround.py single       smooth.txt "single 0": a pistol's hand RAW, a shotgun's smoothed; the file put back after
     python accround.py              all three
@@ -33,6 +33,7 @@ def revolver(only=None):
         if only and only not in name.lower(): continue
         P.gun(item); s = evp.fresh_state(1.0)
         if not P.check(s.get("gun") == number, "%s is in the hand (%s)" % (name, s.get("gun"))): continue
+        print("      loaded for the check: " + R.load(4), flush=True)   # 2026-12-29: the church save's revolvers are empty: three pulls only clicked
         R.pup("set", "lg=0"); time.sleep(1.5); a = acc()
         if not P.check(a.get("on") is True and a.get("hold") == 0 and a.get("pct") == 75, "%s, one hand, standing: ruled, 75 %% (on %s, hold %s, %s %%)" % (name, a.get("on"), a.get("hold"), a.get("pct"))): continue
         shots(3, 75, name)

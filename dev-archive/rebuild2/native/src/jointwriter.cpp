@@ -35,6 +35,7 @@ struct BoneAsk { Owner owner; MO* joint; Vec3 position; MO* ik; };
 std::vector<BoneAsk> g_bone_asks;
 std::set<MO*> g_solve_pending;     // arms whose target was moved at once this frame (move_hand_target_now)
 unsigned long long g_written = 0, g_refused = 0;
+struct Watch { int asks = 0, wrote = 0; Vec3 asked{}, before{}, after{}; } g_watch, g_watch_last;   // the magazine's writes last flush (state_json)
 float g_last_report = 0.0f;
 
 Call& set_local_rotation() { static Call c("via.Joint", "set_LocalRotation", 1); return c; }
@@ -277,8 +278,15 @@ void flush() {
                 continue;
             }
         }
-        if (write(ask)) ++g_written;
+        const bool watched = ask.owner == Owner::Reload && ask.what == What::JointWorld;
+        static Call at("via.Joint", "get_Position", 0);
+        if (watched) { ++g_watch.asks; g_watch.asked = ask.position; at.value(ask.target, &g_watch.before, sizeof(Vec3)); }
+        const bool ok = write(ask);
+        if (ok) ++g_written;
+        if (watched) { g_watch.wrote += ok ? 1 : 0; at.value(ask.target, &g_watch.after, sizeof(Vec3)); }
     }
+    g_watch_last = g_watch;
+    g_watch = Watch{};
     g_asks.clear();
     // extra turns on joints nobody asked for: what the joint holds now x extra (not twice on a frame drawn twice)
     for (const auto& [joint, extra] : g_extra) {
@@ -305,6 +313,14 @@ void flush() {
         g_written = g_refused = 0;
         g_last_report = now;
     }
+}
+
+std::string state_json() {
+    const auto& w = g_watch_last;
+    char b[260];
+    std::snprintf(b, sizeof b, ",\"magwrite\":{\"asks\":%d,\"wrote\":%d,\"asked\":[%.3f,%.3f,%.3f],\"before\":[%.3f,%.3f,%.3f],\"after\":[%.3f,%.3f,%.3f]}", w.asks, w.wrote, w.asked.x, w.asked.y,
+                  w.asked.z, w.before.x, w.before.y, w.before.z, w.after.x, w.after.y, w.after.z);
+    return b;
 }
 
 bool place_gui_now(MO* gui_element, float x, float y) {

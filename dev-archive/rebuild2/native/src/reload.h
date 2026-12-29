@@ -45,6 +45,7 @@ int rounds_out();      // 2026-12-25 (RE8-225, magrounds.h): the rounds in the m
 bool well(Vec3& centre_world, float& radius_m);   // where a magazine goes in, for the Grip Zones window and its sphere
 // while a magazine is in the left hand: how far IT is from the well's middle, metres (what the well goes by; the hand
 // itself is a hand's width away from the magazine it holds); -1 = no magazine in the hand
+const char* draw_word();   // did pose() draw the magazine last frame ("yes"), or why not
 float well_dist();
 // 2026-12-05 (puppet.h, RE8-107): a move on the app's slider.
 //   mag_hand_target: where the left hand IK's target must be for the hand to hold this gun's magazine `off` metres from

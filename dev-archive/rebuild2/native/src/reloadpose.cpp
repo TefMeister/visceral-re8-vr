@@ -7,12 +7,14 @@ namespace vr8::reload {
 using namespace own;
 
 void pose() {
+    g_draw = !managed() ? "not a magazine gun now" : !g_rest_ok ? "the seat is not known" : "no gun place";
     if (!managed() || !g_rest_ok) return;
     using jointwriter::Owner;
     const auto& g = gun::now();
     const float now = now_s();
     Pose gun_pose{}, hand{};
     if (!gun_world(gun_pose)) return;
+    g_draw = "yes";
     bool have_hand = hand_world(hand);             // the hand as praydog's layer placed it this frame
     if (have_hand) hand.p = hand.p + armstretch::shift(true, hand.p);   // ... and as the rubber arm will draw it
     const Pose ctl = hand;                         // (the controller's: the glide back after a finished way in ends there)

@@ -26,6 +26,8 @@ if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FA
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
+# 2026-12-29: an anonymous namespace in a header gives every file its own copy of what it declares (reloadparts.h: the magazine stayed drawn on the gun)
+if grep -lE "^[[:space:]]*namespace[[:space:]]*\{" "$HERE"/native/src/*.h; then echo "HEADER WITH AN ANONYMOUS NAMESPACE (above): give it a name"; exit 1; fi
 rm -f "$DLL" "$BUILD"/Release/{mathtest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
 cmake --build "$BUILD" --config Release --target visceral_re8 mathtest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }

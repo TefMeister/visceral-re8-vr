@@ -121,3 +121,43 @@ Two failures were the CHECK's, not the mod's:
 it works!", then contrast up by 0.2): AutoExposure off, EV 6.4, contrast 1.2, the per-area colour grading off, written every frame after the game's own late
 update. `[compile-verified 2026-12-29]`, self-test 10 of 10. That verdict was for b178 on the DLSS branch with both eyes in one frame; this REFramework draws one
 eye a frame, so it is to be looked at afresh. (The older `exposure.cpp` way, UseAutoExposure alone, did not work here: verified live 2026-10-29.)
+
+## 13. The magazine that stayed on the gun (found by RT-031, 06:00; fixed 06:20)
+
+**What was seen:** with the magazine "in the left hand", and even "out", it stayed drawn on the gun, at rest, full size, on the LEMI and the
+SYG-12 alike `[measured; one picture]`. The reload itself worked (states, rounds, sounds), only the drawing did not. Most of the evening's
+checks ask the mod's own word for where the magazine is, so they passed; `rackround SYG-12 empty` steers the hand by the DRAWN magazine and failed.
+
+**Cause: tonight's own split of reload.cpp (97efa1a), so no build Tefa has worn has it** `[measured]`. The types in `reloadparts.h` (`St`, `Extra`,
+`Pose`) sat in an anonymous namespace, which was right while one file included it. After the split two files did, through `reloadstate.h`, and a
+shared `inline St g_st` with a type that is private to each file is itself private to each file: two copies. `frame()` moved one, `pose()` read the
+other, which said "seated" for ever. It compiles without a warning and every self-test passed. Readout that showed it: `magdraw` "yes" (the drawing
+step runs) beside `magwrite` asks 0 (it asks for nothing), with the state at 2.
+
+**Fix:** the types live in the named namespace `vr8::reload::own`, their functions `inline`; `tools/build.sh` now refuses any header with an
+anonymous namespace. Before / after on the pretend headset: magazine to the gun's well 0.1 cm -> LEMI 31.8, M1911 42.9, SYG-12 40.9 cm, 10 to 15 cm from
+the hand; let go, it lies on the floor on all three `[verified-live 2026-12-29, n=1 per gun, pretend headset]`. RT-031 again: PASS (kept 10).
+
+**New for the next hunt:** `tools/sim/magseen.py` (is the magazine really drawn where the mod says it is), `magdraw` and `magwrite` in evp_state.json,
+and `off-live.txt` (switch names, read every second while the file is there: a part off and on with the game running; test only, never shipped).
+
+**The other evening results, for the record:** RT-024 playround trip, RT-025 steerround F2, RT-030 seconds left_shoulder PASS. RT-026 accround failed first
+because the church save's revolvers are empty (a fault of the check, it loads four rounds now), then PASS, 6 of 6 shots inside the 1.25 degree cone.
+RE8-349 and RE8-353 were checked (gripround 24 of 24) in a run where the magazine itself was not drawn: the hands were right, the magazine's own look
+is covered by magseen and by the full suite on the final build.
+
+**The white ovals on the forearms** in this evening's pictures are the hand wall's own shapes: `wall.txt` in the game folder has its last number at 1,
+as Tefa left it (note 2026-12-26c). Not a fault, left alone.
+
+## 14. Steady light (RE8-236): first look
+
+One spot, the church, pretend headset, mean picture brightness 0 to 255: the game's own 28.8, held at EV 6.4 (the shipped setting) 20.4, held at EV 5.0
+26.4 `[measured, n=1 spot]`. It holds and lets go live. EV 6.4 is clearly DARKER than the game there; which number suits is Tefa's eye in the
+headset, in a dark and a bright place. `evp_state.json` shows EV as 0.00 whatever is set: most likely the loader hands decimal numbers back as
+doubles, as it does in fireclip.cpp `[hypothesis]`; the readout is wrong, the setting itself works.
+
+## 15. RE8-228 (calm arms), read only
+
+The old `righthand.cpp` did four things: still fingers at the rest pose with a slow sway, only when NOTHING is in the hand; a firm grip kept for a
+moment after a shot; the trigger finger's pull. Rebuild 2 has the still fingers (`fingers.cpp`) and the pull (`trigger.cpp`). Missing: the slow sway and
+the firm grip after a shot `[inferred-static]`.

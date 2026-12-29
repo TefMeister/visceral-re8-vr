@@ -44,3 +44,11 @@ does not jump from eye to eye.
 5. **Into the mod:** its own part of rebuild 2 (`scope*.cpp`), started when the F2 is drawn, gone when it is put away; the settings keep their numbers
    (zero 12.333 up, 7.886 right; exposure and curve of v1.1.5).
 6. Robot: the glass seen close, a target at three distances, bullet against reticle. Then Tefa's eye.
+
+## Added 06:30: two things the plan above did not have
+
+- **A native hook without a hook in the plugin interface.** REFramework has already put its own jump at the start of the game's lens function. Our plugin can
+  read that jump's target, and swap it (8 bytes, written in one go; the function starts on a 16-byte line) for a jump through a small stub near it to our
+  function, which calls REFramework's first and then puts the rifle camera's own lens back for that one camera `[hypothesis, nothing written]`.
+- **The scope release v1.1.5 with no settings file starts by itself** ("1 1920 clone") when the rifle `ri3042...` comes into the hand `[inferred-static]`.
+- `scope_try.py in | out` (scratch, not committed) puts that release's files beside rebuild 2 without its four `re8_vrz_*` scripts and takes them out by list; NOT RUN.

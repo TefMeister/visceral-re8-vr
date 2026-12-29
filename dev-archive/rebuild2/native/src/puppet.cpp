@@ -432,6 +432,7 @@ void write_state() {
     out += rack::state_json();       // 2026-12-22 (RE8-223): a rack due, the rounds kept for it
     out += partmove::state_json();   // 2026-12-14 (RE8-140): the moving part, how far it is pulled, which rows have a move
     out += gunpick::state_json();    // 2026-12-17 (RE8-174): the known guns the case holds (looked at once a second)
+    out += std::string(",\"magdraw\":\"") + reload::draw_word() + "\"" + jointwriter::state_json();   // 2026-12-29
     out += steadylight::state_json();   // 2026-12-29 (RE8-236)
     out += accuracy::state_json();   // 2026-12-26 (RE8-230): the hold, the speed class, the last shot's angle
     out += holsters::state_json();   // 2026-12-17 (RE8-160): the holster spot the right hand is in

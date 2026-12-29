@@ -43,6 +43,7 @@ enum class Owner : int {
     Count,
 };
 const char* owner_name(Owner owner);
+std::string state_json();   // ,"magwrite":{...}: the magazine's writes last flush: asked, where the joint stood before and after (2026-12-29)
 
 void ask_local_rotation(Owner owner, MO* joint, const Quat& rotation);
 bool read_local_rotation(MO* joint, Quat& out);

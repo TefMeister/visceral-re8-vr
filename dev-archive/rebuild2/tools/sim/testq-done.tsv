@@ -25,3 +25,8 @@ RT-020	2026-12-29 04:53	2026-12-29 05:49	steerround F2 M1897 LEMI	griprules.h; l
 RT-021	2026-12-29 04:53	2026-12-29 05:50	steerround F2:mag	griprules.h; leftgrip.cpp; leftgrip.h	pass	1 of 1 pass
 RT-022	2026-12-29 04:53	2026-12-29 05:51	boltrightround	griprules.h; leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	pass	PASS
 RT-023	2026-12-29 04:53	2026-12-29 05:52	gripround	zones.json; griprules.h; handpose.cpp; leftgrip.cpp; leftgrip.h	pass	PASS: 24 of 24 pass
+RT-024	2026-12-29 05:23	2026-12-29 05:53	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; gunpick.cpp; gunpick.h; plugin.cpp	pass	PASS
+RT-025	2026-12-29 05:23	2026-12-29 05:54	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	pass	1 of 1 pass
+RT-026	2026-12-29 05:23	2026-12-29 05:57	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	checked by hand	accround PASS 2026-12-29: slide, magazine and single from the queue's run; the two revolvers 6 of 6 shots once loaded (they were empty: the check's fault)
+RT-030	2026-12-29 05:23	2026-12-29 05:57	seconds left_shoulder	holstermath.h; holsters.cpp	pass	PASS
+RT-031	2026-12-29 05:23	2026-12-29 06:28	rackround SYG-12 empty	partmove.cpp; rack.cpp	pass	PASS (kept 10, the part shut after the rack: True)

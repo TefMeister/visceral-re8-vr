@@ -132,6 +132,7 @@ constexpr const char* SERIES = "rebuild 2";
 // off.txt's `frame` switches every part off, but not the two readers below and not the recorders: they change
 // nothing in the game, and the bare base must be measurable (the legs' halving test, 2026-11-26).
 void on_update() {
+    switches::live();
     bridge::frame();
     ready::refresh();
     menubutton::frame();                           // 2026-12-25 (RE8-256): the menu press reaches the game with a pad connected too

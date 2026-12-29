@@ -101,6 +101,7 @@ inline MO* g_lhand = nullptr;
 inline bool g_rest_ok = false;
 inline Pose g_rest_local, g_rest2_local, g_seat, g_j2_rel;   // the magazine's own local pose; the second joint's; the seat in the gun's space
 inline bool g_have_j2 = false;
+inline const char* g_draw = "never";   // 2026-12-29: did pose() get to the magazine this frame, or why not (evp_state.json "magdraw")
 inline int g_restore = 0;
 inline bool g_hold_ok = false;
 inline Pose g_hold;                     // the magazine in the left hand joint's frame

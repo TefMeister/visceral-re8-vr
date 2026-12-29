@@ -1,5 +1,0 @@
-RT-024	2026-12-29 05:23	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; gunpick.cpp; gunpick.h; plugin.cpp	open
-RT-025	2026-12-29 05:23	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	open
-RT-026	2026-12-29 05:23	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp	open
-RT-030	2026-12-29 05:23	seconds left_shoulder	holstermath.h; holsters.cpp	open
-RT-031	2026-12-29 05:23	rackround SYG-12 empty	partmove.cpp; rack.cpp	open
