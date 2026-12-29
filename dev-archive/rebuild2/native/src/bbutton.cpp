@@ -14,7 +14,7 @@
 namespace vr8::bbutton {
 
 namespace {
-bool g_managing = false, g_was = false, g_tapped = false, g_held = false, g_hold_told = false;
+bool g_managing = false, g_silent = false, g_wait_up = false, g_was = false, g_tapped = false, g_held = false, g_hold_told = false;
 float g_down_at = 0.0f, g_pulse_until = -1.0f, g_flick_at = -100.0f;
 unsigned g_taps = 0, g_holds = 0;
 int g_mode = 0;   // what S_GAME_B says now
@@ -29,10 +29,12 @@ void frame() {
     const float now = now_s();
     g_tapped = false;
     const bool manage = !switches::off("bbutton") && in_play();
+    g_silent = !switches::off("bbutton") && bridge::live() && (options::has_buttons() || ready::now().screen_open);
     if (manage != g_managing) {
         g_managing = manage;
         LOGI("%s bbutton: %s", TAG, manage ? "B is managed: a tap on letting go, the hold at 0.25 s, the game sees a tap as a pulse" : "B is handed to the game as the controller has it");
         g_was = false; g_held = false; g_pulse_until = -1.0f;
+        g_wait_up = manage && bridge::flag(bridge::S_R_B);   // B was already down as play came back (it shut something): that press is nobody's
     }
     if (!manage) { g_mode = 0; bridge::write(bridge::S_GAME_B, 0.0f); return; }
     if (options::has_buttons()) {   // RE8-234: B shuts that screen. Still MANAGED, only silent: the readers take the raw button when nobody manages it (seen: the magazine dropped)
@@ -40,7 +42,8 @@ void frame() {
         bridge::write(bridge::S_GAME_B, 1.0f);
         return;
     }
-    const bool b = bridge::flag(bridge::S_R_B);
+    if (g_wait_up && !bridge::flag(bridge::S_R_B)) g_wait_up = false;
+    const bool b = bridge::flag(bridge::S_R_B) && !g_wait_up;
     if (b && !g_was) { g_down_at = now; g_hold_told = false; }
     g_held = b && now - g_down_at >= HOLD_S;
     if (g_held && !g_hold_told) { g_hold_told = true; ++g_holds; LOGI("%s bbutton: B held (hold %u)", TAG, g_holds); }
@@ -55,7 +58,7 @@ void frame() {
     bridge::write(bridge::S_GAME_B, (float)g_mode);
 }
 
-bool managing() { return g_managing; }
+bool managing() { return g_managing || g_silent; }
 bool tapped() { return g_tapped; }
 bool held() { return g_held; }
 float held_s() { return g_managing && g_was ? now_s() - g_down_at : 0.0f; }

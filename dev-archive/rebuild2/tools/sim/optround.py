@@ -127,12 +127,15 @@ def pause():
     if st()["open"]: tap("b")
     tap("menu"); up = until(lambda: st()["pause"], 4); time.sleep(0.8); shot("5-pause")
     if not P.check(up, "the menu button: the mod sees the pause menu"): return
-    n0 = P.log_len(); tap("y"); ok = until(lambda: st()["open"], 2); time.sleep(0.6); shot("6-over-the-pause-menu")
+    was_mag = evp.fresh_state()["mag"]; n0 = P.log_len(); tap("y"); ok = until(lambda: st()["open"], 2); time.sleep(0.6); shot("6-over-the-pause-menu")
     P.check(ok, "Y: the screen opens%s" % ("" if ok else " NOT: " + " / ".join(P.log_since(n0, "options:"))[:300]))
     if ok:
         was = st()["row"]; push("rstick", 0, -1); P.check(st()["row"] == was + 1, "the sticks work in the pause (row %d -> %d)" % (was, st()["row"])); push("rstick", 0, 1); push("lstick", 0, -1); time.sleep(0.4); shot("7-pause-second-page"); push("lstick", 0, 1)
         tap("b"); time.sleep(0.5); s = st(); shot("8-shut"); P.check(not s["open"] and s["pause"], "B: shut, the pause menu still there")
+    tap("b"); time.sleep(0.4); mag = evp.fresh_state()["mag"]; P.check(mag == was_mag, "B in the pause menu, twice by now: the magazine is where it was (%s, was %s)" % (mag, was_mag))
     tap("x"); P.check(until(lambda: evp.fresh_state(0.1)["bbutton"]["managing"], 5), "X: back in play")
+    tap("y"); time.sleep(1.5); tap("b"); time.sleep(0.5); mag = evp.fresh_state()["mag"]; tap("x"); time.sleep(0.6); tap("x"); P.check(until(lambda: evp.fresh_state(0.1)["bbutton"]["managing"], 5) and mag == was_mag, "Y in play opens the game's own case, not our screen; B in it (it takes a thing up to move it) drops no magazine (%s)" % mag)
+    P.check(not st()["open"], "... our screen stayed shut")
 
 
 def shake(hand):

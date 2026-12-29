@@ -31,3 +31,29 @@ Off (as they start) = exactly as before. On: that kind of thing in the RIGHT han
 smooths the FREE left hand with the left hand's number. The left hand stays raw while it has anything to do: on the gun, a magazine, a shell or a round
 in it, the rifle or the Wolfsbane carried by it, the game's own reload. The med bottle and anything no list names stay raw. The strength being the hand's
 own slider is my pick, not Tefa's words.
+
+## 4. The robot run (pretend headset, church save, 12:51 on)
+
+`tools/sim/optround.py` (new: play / rows / pause / bare, pictures into a folder). What it found and what was done:
+
+| Seen | Tag | Done |
+| --- | --- | --- |
+| **Y in the pause menu opens it, the pieces draw and the sticks work while the game is paused**: way (a) of the design stands | [verified-live 2026-12-29, simulator, n=4 openings over 3 starts] | the fallback (both sticks) is not needed |
+| All 11 settings: one step and back, the file says it, every other byte stands, **the part's own log line follows** | [verified-live, simulator, n=2 steps each] | |
+| The game's dark pause page is drawn OVER our screen | [verified-live, n=1] | while ours is up `on_pre_gui_draw_element` (re8_vr.lua) draws none of the game's flat pages; the hook still sees "GUIPause" each frame, so we still know the pause is on |
+| B, which shuts it, dropped the magazine | [verified-live, n=2] | see F-777 below |
+| Glow 1 (the weapon cards') = dark grey in the dim room | [measured live: sheet 52 / 76 / 125 / 190 / 232 of 255 at glow 1 / 8 / 30 / 80 / 200] | 60; one line in `options_skin/look.txt` |
+| Melee, a bomb, bare hands: raw with the switch off, smoothed with it on; the free left hand too | [verified-live, n=1 each] | |
+
+**F-777, an old fault found on the way:** B pressed in ANY of the game's screens dropped the magazine behind it. `bbutton::managing()` was false there, and
+its readers (reload, breech, gateload) take the raw button when nobody manages it: DC-005's fix of 2026-12-25 opened that door itself. Now it is "managed and
+silent" while a screen of the game's or ours is up, and a B that was already down as play comes back is nobody's.
+
+**The weapon cards are probably too dim now** `[inferred]`: they have glow 1 and were approved at the game's brightness of EV 4.0; since b324 the brightness is
+held at EV 6.4, about five times darker for a thing that shines by itself. Same cure (card_files.py --glow), Tefa's eye on it: row RE8-246.
+
+## 5. Not established
+
+- How sharp the small words are in the real headset (the simulator's window shows about 19 points a degree, a Quest 3 about 25).
+- A wall nearer than 75 cm hides part of it, as it does the weapon cards. No cure built.
+- Whether the plates' 1.5 mm steps flicker in the headset (not seen in the pictures).

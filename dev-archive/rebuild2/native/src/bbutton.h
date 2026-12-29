@@ -24,7 +24,8 @@ constexpr float FLICK_S = 0.18f;        // the thumb's flick, there and back
 constexpr float FLICK_DEG = 14.0f;      // how far (the sign = which way: + curls in, as the finger bend does)
 
 void frame();           // UpdateBehavior pre, before every part that reads it
-bool managing();        // false = the switch is off or not in play: a reader falls back to B's press
+bool managing();        // false = the switch is off or not in play: a reader falls back to B's press. TRUE and silent (no tap, no hold) while one of the
+                        // game's screens or our options screen is up (2026-12-29: false there made every B in a menu the reload's raw B: the magazine dropped)
 bool tapped();
 bool held();
 float held_s();         // how long B has been down (0 when up)

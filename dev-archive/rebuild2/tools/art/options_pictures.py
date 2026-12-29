@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SKIN = os.path.join(HERE, "op
 OUT = os.path.join(ROOT, "models", "options"); TABLE = os.path.join(ROOT, "native", "src", "optionslist.h")
 MADE = ["options_sheet.tex.30", "options_sheet.mdf2.19", "options.tex.30", "options.mdf2.19", "options.mesh.2101050001"]
 ATLAS, EDGE = 2048, 6                        # the plates' picture, and the room round each plate on it (its own edge colour runs on there: no seam in the small sizes)
-GLOW = 8.0                                   # look.txt's "glow" when it names none: the cards' 1.0 came out dark grey in a dim room, at the held brightness of steadylight.txt (EV 6.4)
+GLOW = 60.0                                  # look.txt's "glow" when it names none. Seen live 2026-12-29 in the dim church room at the held brightness (EV 6.4): 1 dark grey, 8 grey, 30 dull, 80 the approved picture's own colours, 200 burnt out
 TITLE, HELP = "VR options", "left stick: the list      right stick  up / down: the setting   left / right: change it      A: on / off      B: back"
 
 
@@ -54,7 +54,7 @@ LOOK = """# the lettering of the VR options screen (tools/art/options_pictures.p
 ink %s        # the words
 faint %s      # the small words, the scale, the words not chosen
 font georgiai.ttf
-glow %g            # how strongly the whole screen shines by itself: 1 = dark grey in a dim room, 8 = the first look
+glow %g            # how strongly the whole screen shines by itself: 8 = grey in a dim room, 60 = the first look, 200 = burnt out
 """ % ("#%02X%02X%02X" % INK, "#%02X%02X%02X" % FAINT, GLOW)
 
 
