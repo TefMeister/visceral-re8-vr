@@ -5,7 +5,7 @@
 Hands-on VR for Resident Evil Village, on top of praydog's REFramework VR: guns you reload with your own hands,
 holsters on the body, recoil and haptics.
 
-## Where it stands (2026-12-23)
+## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
 **Newest (2026-12-27):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 323 was worn on 27 December: the left hand steers a long gun held at its front and swings back smoothly when it lets go, hand smoothing feels great and stays optional, and the LEMI pistol wants its slide racked after a magazine swap. Six faults came back from that evening and are next, among them: the M1897 shotgun still reloads by itself, its pump does not follow the hand, and some holster spots hand out the wrong item. Steering by the seated magazine has not been tried in the headset yet.
@@ -15,7 +15,7 @@ holsters on the body, recoil and haptics.
   game from the beginning, so each part is made when it is needed and tried in play.
 - **The first version** (October and November 2026) was a C++ port of Andyalpa's "Hands Off" pack, with manual reloads
   added. It is retired as a build; its features are being moved into the new one, one at a time and rewritten.
-- **In the new build (322):** all ten magazine guns reload by hand, spare magazine and dropped magazine included; nine
+- **In the new build so far:** all ten magazine guns reload by hand, spare magazine and dropped magazine included; nine
   guns are racked by hand; both pump guns are pumped by hand; the bolt-action rifle's bolt can be worked by either hand
   while the other carries the rifle; the guns that open to load (both revolvers, the grenade launcher) are loaded by
   hand; handling sounds; hand smoothing for guns only, never melee, with three plain settings; handgun accuracy that
