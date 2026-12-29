@@ -71,6 +71,7 @@ add_library(visceral_re8 SHARED
     src/gunpick.cpp
     src/holsters.cpp
     src/crosshide.cpp
+    src/scopelens.cpp
     src/carryarms.cpp
     src/gamearms.cpp
     src/gate.cpp

@@ -109,6 +109,7 @@
 #include "holsters.h"
 #include "padpress.h"
 #include "crosshide.h"
+#include "scopelens.h"
 #include "reload.h"
 #include "rack.h"
 #include "leanrec.h"
@@ -158,6 +159,7 @@ void on_update() {
     if (!switches::off("nodock") && !switches::off("leftgrip")) { nodock::install(); nodock::frame(); }
     // 2026-12-02 (RE8-105 steps 3 and 4): the magazine by hand, two magazines (needs the left hand on the gun)
     if (!switches::off("reload") && !switches::off("leftgrip")) reload::frame();
+    scopelens::frame();                            // 2026-12-29 (RE8-345): the rifle scope's camera keeps its own lens; asleep with no scope
     eject::frame();                                // 2026-12-22 (RE8-223): a pump / bolt gun's spent case waits for the hand
     if (!switches::off("reload") && !switches::off("leftgrip")) rack::frame();   // 2026-12-22 (RE8-223): an empty gun needs a rack after its magazine
     magrounds::frame();                            // 2026-12-25 (RE8-225): the magazine's look follows its rounds; after reload and rack: their word is this frame's

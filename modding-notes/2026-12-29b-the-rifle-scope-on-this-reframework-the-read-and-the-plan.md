@@ -52,3 +52,26 @@ does not jump from eye to eye.
   function, which calls REFramework's first and then puts the rifle camera's own lens back for that one camera `[hypothesis, nothing written]`.
 - **The scope release v1.1.5 with no settings file starts by itself** ("1 1920 clone") when the rifle `ri3042...` comes into the hand `[inferred-static]`.
 - `scope_try.py in | out` (scratch, not committed) puts that release's files beside rebuild 2 without its four `re8_vrz_*` scripts and takes them out by list; NOT RUN.
+
+## Steps 1 and 2 done, 06:50 to 07:10 (pretend headset, church save, nobody wore it)
+
+The release v1.1.5's own files (without its four `re8_vrz_*` scripts) stood beside rebuild 2 for two runs and were taken out again; the game folder is clean.
+
+**Step 1, the scope as it is.** It loads on this REFramework, starts by itself when the F2 is drawn, makes its camera (`ScopeCam2`, 20 components), its float
+target (1920 wide), and binds the glass: ring, blue edge and cross-hair are drawn on the lens `[verified-live 2026-12-29]`. The prediction about the lens was
+right: `ScopeCam2` asks for 20.00 degrees and its matrix read 0.810 / 0.810, the main camera's 102 degrees `[measured]`. The other half of the prediction was WRONG:
+there is no wide picture on the glass, there is NO picture: black, with the rifle pointed out of the bright window too.
+
+**Step 2, the rifle camera's own lens: WORKS.** `native/src/scopelens.*` (switch `scopelens`): our jump in front of REFramework's in the native lens function, theirs
+called first, then the camera's own lens written for that one camera. `ScopeCam2` reads 3.214 / 5.671 now (20 degrees, 1.765 wide), its eye shift 0, `MainCamera`
+still 0.810; 63,735 answers in the first half minute, no crash in two runs `[verified-live 2026-12-29, n=2 runs]`. Asleep, nothing patched, while no camera
+of that name exists, so it is harmless in a build without the scope.
+
+**What is left before step 3: the black picture.** Ruled out: the bind (the cross-hair is drawn through the same slot), the lens (above), the brightness (steady
+light off, and EV 2.0 with the room washed out: the glass stays black), the wrong target (the plugin says "MIRROR SOURCE latched: 1920x1088 fmt=26 ... raw HDR").
+So the target the scope reads is most likely never drawn into `[hypothesis]`. Next, in this order:
+1. Read the target's own pixels back once a second (mean and highest), so "black source" and "black composite" are told apart by a number.
+2. If it is black: compare how `RenderOutput` is served in the two REFramework versions (this one draws one eye a frame and skips some layers for cameras
+   that are not the main one: read `on_pre_scene_layer_update`, `on_pre_overlay_layer_draw`, the scene-layer hooks in VR.cpp / Hooks.cpp).
+3. Try the scope's other targets (`movie_2560_1440.rtex`, the PrepareOutput copy: its tool word `clonehdr 0`).
+The steady light changes the scope's brightness sum too (tuned at the game's EV 4.0, held at 6.4 it is 2.4 stops darker): the scope's exposure has to follow our EV.

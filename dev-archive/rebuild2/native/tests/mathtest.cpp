@@ -2,6 +2,7 @@
 // is compiled in, not a copy). Run by tools/build.sh --test. 2026-11-26.
 #include "../src/base.h"
 #include "../src/fingersway.h"
+#include "../src/scopelens.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -60,6 +61,14 @@ int main() {
             alike = std::fmax(alike, std::fabs(a - fingersway::deg(t, 1, j)));
         }
     if (!(widest <= fingersway::WIDEST_DEG && widest > 2.0f && fastest < 0.03f && alike > 1.0f)) { ++g_bad; std::printf("sway: widest %.2f deg, fastest %.3f deg a frame, apart %.2f\n", widest, fastest, alike); }
+    // 2026-12-29 (RE8-345): the scope camera's lens over the headset's
+    {
+        float m[16] = {0.81f, 0, 0, 0, 0, 0.81f, 0, 0, 0.12f, -0.05f, 0.001f, -1.0f, 0, 0, 0.02f, 0};
+        const bool ok = scopelens::own_lens(m, 20.0f, 2.0f);
+        if (!ok || std::fabs(m[5] - 5.6713f) > 0.001f || std::fabs(m[0] - 2.8356f) > 0.001f || m[8] != 0.0f || m[9] != 0.0f || m[10] != 0.001f || m[11] != -1.0f || m[14] != 0.02f) { ++g_bad; std::printf("scope lens: wrong\n"); }
+        float n[16] = {0.81f};
+        if (scopelens::own_lens(n, 0.0f, 1.0f) || n[0] != 0.81f) { ++g_bad; std::printf("scope lens: a lens of nothing was written\n"); }
+    }
     std::printf(g_bad == 0 ? "mathtest: all checks pass\n" : "mathtest: %d FAILED\n", g_bad);
     return g_bad == 0 ? 0 : 1;
 }
