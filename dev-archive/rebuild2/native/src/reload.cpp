@@ -3,6 +3,7 @@
 #include "reload.h"
 
 #include "reloadstate.h"   // the state and the small helpers (split off 2026-12-29)
+#include "shells.h"
 
 namespace vr8::reload {
 
@@ -105,7 +106,7 @@ void frame() {
     }
     if (g.generation != g_gun_generation) new_gun();
     const bool ours = managed();
-    reloadhook::block(g.kind != nullptr && ((g.kind->reload == gun::Reload::MAG && g.magazine != nullptr) || breech::works()) && bridge::live() && bridge::flag(bridge::S_ACTIVE));
+    reloadhook::block(g.kind != nullptr && ((g.kind->reload == gun::Reload::MAG && g.magazine != nullptr) || breech::works() || shells::by_hand_only()) && bridge::live() && bridge::flag(bridge::S_ACTIVE));
     const unsigned blocked = reloadhook::blocked();
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;

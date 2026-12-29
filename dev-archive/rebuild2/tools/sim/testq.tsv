@@ -1,0 +1,12 @@
+RT-012	2026-12-29 04:53	playround bombhip 1042576120	holstermath.h; holsters.cpp	open
+RT-013	2026-12-29 04:53	playround holsters	holstermath.h; holsters.cpp	open
+RT-014	2026-12-29 04:53	potround swap	holstermath.h; holsters.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	open
+RT-015	2026-12-29 04:53	spareround M1911	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h	open
+RT-016	2026-12-29 04:53	rackround LEMI empty	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; reloadpose.cpp; reloadstate.h	open
+RT-017	2026-12-29 04:53	maground LEMI F2	reload.cpp; griprules.h; leftgrip.cpp; leftgrip.h; zones.json; handpose.cpp; reloadpose.cpp; reloadstate.h	open
+RT-018	2026-12-29 04:53	caseround M1897	shells.cpp; shells.h	open
+RT-019	2026-12-29 04:53	pumpround W870	shells.cpp; shells.h; griprules.h; leftgrip.cpp; leftgrip.h	open
+RT-020	2026-12-29 04:53	steerround F2 M1897 LEMI	griprules.h; leftgrip.cpp; leftgrip.h	open
+RT-021	2026-12-29 04:53	steerround F2:mag	griprules.h; leftgrip.cpp; leftgrip.h	open
+RT-022	2026-12-29 04:53	boltrightround	griprules.h; leftgrip.cpp; leftgrip.h	open
+RT-023	2026-12-29 04:53	gripround	zones.json; griprules.h; handpose.cpp; leftgrip.cpp; leftgrip.h	open

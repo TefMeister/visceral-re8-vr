@@ -198,7 +198,7 @@ holstermath::Means means(int s) {
     MO* other = second != Thing::MED ? things::in_case(second) : nullptr;
     // RE8-270 b (2026-12-26): with the second thing in hand a short press swaps for the spot's gun, the long one puts it away
     if (switches::off("swappress")) return main != nullptr && in_hand(main) ? Means::ONLY_MAIN : other != nullptr && in_hand(other) ? Means::ONLY_SECOND : Means::TWO;
-    return holstermath::means_of(true, main != nullptr, main != nullptr && in_hand(main), other != nullptr && in_hand(other));
+    return holstermath::means_of(true, main != nullptr, main != nullptr && in_hand(main), other != nullptr && in_hand(other), other != nullptr && !switches::off("holdswap"));
 }
 
 Quat qnorm(Quat q) {

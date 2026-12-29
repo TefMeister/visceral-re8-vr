@@ -6,7 +6,8 @@
 #
 # files.txt: one line per file of ours, "<source, relative to rebuild2/> <target, relative to the game folder>".
 #            A third word "keep" = tuning the mod or Tefa changes in play: put in only when the game folder has
-#            none (a fresh install), never written over.
+#            none (a fresh install), never written over once it IS tuned. 2026-12-29 (F-727): one that still equals an
+#            older default of ours (keepcheck.py asks git) was never tuned: it is backed up and today's default goes in.
 # A file an earlier install put in that files.txt no longer lists is MOVED to the backups folder (kept, never
 # deleted), so the game folder holds only what the list says.
 # base.txt:  the files of the base (REFramework nightly + praydog's VR layer), relative to the game folder.
@@ -61,9 +62,16 @@ while read -r src dst mode; do
     case "$src" in \#*) continue ;; esac
     mkdir -p "$(dirname "$GAME/$dst")"
     if [ "${mode:-}" = "keep" ] && [ -f "$GAME/$dst" ]; then
-        echo "$(sha256sum "$GAME/$dst" | cut -c1-16)  $dst" >> "$LIST.new"
-        echo "kept as it is: $dst"
-        continue
+        state="$(python "$HERE/tools/keepcheck.py" "$src" "$GAME/$dst" "$BACKUPS/keep-defaults.txt" | tr -d '\r')" || state="tuned (keepcheck.py failed)"
+        if [ "$state" != "old-default" ]; then
+            echo "$(sha256sum "$GAME/$dst" | cut -c1-16)  $dst" >> "$LIST.new"
+            echo "kept as it is: $dst (${state:-not compared})"
+            continue
+        fi
+        OLD="$BACKUPS/old-defaults-$(date +%Y-%m-%d-%H%M)"
+        mkdir -p "$OLD"
+        cp "$GAME/$dst" "$OLD/"
+        echo "never tuned, an older default of ours: replaced (the old one is in the backups): $dst"
     fi
     cp "$HERE/$src" "$GAME/$dst"
     echo "$(sha256sum "$GAME/$dst" | cut -c1-16)  $dst" >> "$LIST.new"

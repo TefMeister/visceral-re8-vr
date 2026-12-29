@@ -36,6 +36,10 @@ void pose();           // PrepareRendering post, BEFORE pool::pose(): the shell 
 bool in_hand();        // a shell is in the left hand (or sliding in from it)
 int count_in_hand();   // 2026-12-26 (RE8-296): how many are still in the hand (2 = two, before the first has gone in)
 bool in_pouch();       // the left controller is inside the ammo pouch with a shotgun out
+// 2026-12-29 (F-724, Tefa: "B still automatically reloads the shotgun, so does the last shot"): a pump shotgun is loaded by hand, so the
+// game's own reload is skipped for it as for the magazine guns (reload.cpp hands this to reloadhook.h). "shells" or "shotblock" in
+// off.txt: the game's own reload is back (tools/sim/reloadarm.py needs it). Our rounds go in by another call and are not touched.
+bool by_hand_only();
 bool tube(fingermath::Tube& t);   // the shell as a shape the left fingers close onto (world); false = none
 std::string state_json();         // for evp_state.json: ,"shells":{...}
 

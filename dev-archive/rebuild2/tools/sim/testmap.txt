@@ -6,10 +6,10 @@
 steer.*, visceral_re8_steer.lua            -> steerround F2 M1897 LEMI; steerround F2:mag; pumpround W870; boltrightround
 # 2026-12-27: wide on purpose (the dock is under every reload); a change that only ADDS a reader to leftgrip (dock_socket, RE8-346)
 # needed the steering rows alone: drop the others by hand with the reason, as was done that day (RT-009, RT-010)
-leftgrip.*, nodock.*, griprules.h          -> steerround F2 M1897 LEMI; steerround F2:mag; maground LEMI F2; rackround LEMI empty; pumpround W870; boltrightround; spareround M1911
+leftgrip.*, nodock.*, griprules.h          -> steerround F2 M1897 LEMI; steerround F2:mag; maground LEMI F2; rackround LEMI empty; pumpround W870; boltrightround; spareround M1911; gripround
 smoothgate.*, smoothmath.h, visceral_re8_smooth.lua -> accround; steerround F2
 accuracy.*, accuracymath.h                 -> accround
-reload.*, reloadhook.*, magrelease.*, floormag.*, magrounds.*, ammo.* -> spareround M1911; rackround LEMI empty; maground LEMI F2; potround swap
+reload.*, reloadstate.h, reloadpose.*, reloadhook.*, magrelease.*, floormag.*, magrounds.*, ammo.* -> spareround M1911; rackround LEMI empty; maground LEMI F2; potround swap
 rack.*, partmove.*, eject.*                -> rackround LEMI empty; rackround SYG-12 empty; pumpround W870; boltrightround; caseround M1897
 boltright.*                                -> boltrightround; steerround F2
 shells.*, shellrules.h                     -> caseround M1897; pumpround W870
@@ -19,4 +19,6 @@ tablets.*, tabletmath.h, cardnums.*, bbutton.*, poolshow.* -> playround bhold; p
 menubutton.*, padpress.*, journal*.*       -> playround menus; playround menubutton 12
 bridge.h, visceral_re8_bridge.lua, re8_vr.lua, plugin.cpp -> playround trip; steerround F2; accround
 gunsounds*.*, gunfoley.*, dryclick.*       -> soundround
-CMakeLists.txt, build.sh, files.txt, install.sh, *test.lua, *test.cpp -> none
+# 2026-12-29: the zones and the hand's drawn pose at the LEMI's magazine (F-726)
+handpose.*, zones.json                      -> gripround; maground LEMI F2
+CMakeLists.txt, build.sh, files.txt, install.sh, keepcheck.py, *test.lua, *test.cpp -> none

@@ -372,6 +372,7 @@ void pose() {
 bool in_hand() { return g_st != St::NONE; }
 int count_in_hand() { return g_st == St::NONE ? 0 : g_n - (g_st == St::HAND ? 0 : g_i + (g_st == St::BETWEEN ? 1 : 0)); }
 bool in_pouch() { return g_in_pouch && shotgun(); }
+bool by_hand_only() { return shotgun() && !switches::off("shells") && !switches::off("shotblock"); }
 
 bool tube(fingermath::Tube& t) {
     if (g_st == St::NONE || !g_shell_ok) return false;

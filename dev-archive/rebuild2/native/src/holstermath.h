@@ -56,9 +56,11 @@ struct Press {
 //   second_in_hand  the spot's second thing is what the hand holds
 // With the second thing in hand at its own spot: a short press draws the spot's gun, only the long one puts the thing away. With no
 // gun in the slot there is nothing to swap for, so any press puts it away at once (as before).
-inline Means means_of(bool second, bool main_there, bool main_in_hand, bool second_in_hand) {
+// 2026-12-29 (F-729, Tefa: with a gun in hand a long press only put it away): the spot's own gun in hand AND its second thing in the case
+// (second_there): short = the gun away, long = the second thing. Nothing to swap for: the gun goes away at the press, no waiting.
+inline Means means_of(bool second, bool main_there, bool main_in_hand, bool second_in_hand, bool second_there) {
     if (!second) return Means::ONLY_MAIN;
-    if (main_there && main_in_hand) return Means::ONLY_MAIN;          // the gun goes away; a hold does nothing more
+    if (main_there && main_in_hand) return second_there ? Means::TWO : Means::ONLY_MAIN;
     if (second_in_hand) return main_there ? Means::TWO : Means::ONLY_SECOND;
     return Means::TWO;
 }
