@@ -105,7 +105,7 @@ int main() {
         check(std::fabs(turn_of(me, both, 0, k, 0.015f).along) < 0.05f, "squeezed between two shapes: no way wins, the finger holds");
         check(bend_next(20.0f, -6.0f, 0.06f, turn_of(me, both, 0, k, 0.015f).along, 50.0f, rule) == 20.0f, "and its bend does not move");
     }
-    if (fails == 0) std::printf("fingertest: all checks pass\n");
+
     // 2026-12-18 (RE8-179): an ADDED zone sphere on the other arm counts as one of its shapes. The other hand far away
     // (5 m), one added ball of 1 cm sitting 3 cm above the left middle finger's middle bone: 3 cm less 1 cm less 0.9 cm
     {
@@ -163,5 +163,17 @@ int main() {
         const Knuckle k{{0, 0, 0}, {0, 0, 1}};
         check(toward_of(k, {0.05f, 0, 0}, {0, -1, 0}).along > 0.9f && toward_of(k, {0.05f, 0, 0}, {0, 1, 0}).along < -0.9f, "the bend moves the point up: a gun above = +1, below = -1");
     }
+    {   // F-742: tilt and turn each move an added sphere's line by their whole angle, whatever way the bone lies; none = the line as it was
+        const V lines[] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.6f, 0.0f, 0.8f}, {0.1f, 0.2f, 0.974679f}};
+        const float deg = 3.14159265f / 180.0f;
+        for (const V& d : lines) {
+            check(len(aimed(d, 0, 0) - d) < 1e-5f, "no tilt, no turn: the line stays");
+            check(std::fabs(std::acos(dot(aimed(d, 30 * deg, 0), d)) - 30 * deg) < 1e-3f, "30 degrees of tilt move it 30 degrees");
+            check(std::fabs(std::acos(dot(aimed(d, 0, 30 * deg), d)) - 30 * deg) < 1e-3f, "30 degrees of turn move it 30 degrees");
+            check(std::fabs(dot(aimed(d, 30 * deg, 0) - d, aimed(d, 0, 30 * deg) - d) - (1 - std::cos(30 * deg)) * (1 - std::cos(30 * deg))) < 1e-3f, "... and in two ways square to each other");
+            check(std::fabs(len(aimed(d, 0.7f, -1.1f)) - 1) < 1e-4f, "still a line of length one");
+        }
+    }
+    if (fails == 0) std::printf("fingertest: all checks pass\n");
     return fails == 0 ? 0 : 1;
 }

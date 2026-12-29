@@ -234,4 +234,14 @@ inline Turn toward_of(const Knuckle& k, V at, V out) {
     return {-dot(move * (1.0f / l), out * (1.0f / ol)), l};
 }
 
+// 2026-12-29 (F-742): a line (unit length, the joint's own space) TILTED, then TURNED, each about an axis square to it, so either slider moves
+// it by its whole angle whatever way the bone lies. No tilt and no turn = the line as it was.
+inline V aimed(V d, float tilt, float turn) {
+    V a = std::fabs(d.z) < 0.9f ? V{0, 0, 1} : V{0, 1, 0};
+    a = a - d * dot(a, d);
+    a = a * (1.0f / std::sqrt(dot(a, a)));
+    const V t = d * std::cos(tilt) + cross(a, d) * std::sin(tilt);
+    return t * std::cos(turn) - a * std::sin(turn);
+}
+
 } // namespace vr8::fingermath

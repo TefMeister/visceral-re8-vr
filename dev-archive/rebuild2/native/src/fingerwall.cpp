@@ -272,13 +272,11 @@ void add_handzones(Arm arm[2]) {
         V dir = base.b - base.a;
         const float l = len(dir);
         dir = l > 1e-5f ? dir * (1.0f / l) : V{1, 0, 0};
-        if (h.yaw != 0.0f || h.pitch != 0.0f) {   // the bone's line, turned about the joint's own x (tilt) then y (turn)
-            Vec3 d = rotate(conjugate(q), Vec3{dir.x, dir.y, dir.z});
-            const float cp = std::cos(h.pitch), sp = std::sin(h.pitch), cy = std::cos(h.yaw), sy = std::sin(h.yaw);
-            d = Vec3{d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp};
-            d = Vec3{d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy};
-            d = rotate(q, d);
-            dir = V{d.x, d.y, d.z};
+        if (h.yaw != 0.0f || h.pitch != 0.0f) {   // 2026-12-29 (F-742): about two axes square to the line (it was the joint's own x: on a finger that IS the line, so TILT did nothing)
+            const Vec3 d = rotate(conjugate(q), Vec3{dir.x, dir.y, dir.z});
+            const V t = fingermath::aimed({d.x, d.y, d.z}, h.pitch, h.yaw);
+            const Vec3 w = rotate(q, Vec3{t.x, t.y, t.z});
+            dir = V{w.x, w.y, w.z};
         }
         g_hz_src[h.side][a.extras] = i;
         g_hz_node[h.side][a.extras] = -1;

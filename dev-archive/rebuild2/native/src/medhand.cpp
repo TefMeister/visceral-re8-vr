@@ -38,10 +38,12 @@ MO* transform_of(MO* object) {
     MO* tf = nullptr;
     return is_managed(object) && gunpick::call(object, "get_Transform", {}, &tf) && is_managed(tf) ? tf : nullptr;
 }
+// is it the bottle that hangs in the hand: the object of the mesh the player's mesh controller holds as its weapon
 bool shown(MO* item) {
-    uint8_t v = 0;
-    MO* o = object_of(item);
-    return is_managed(o) && gunpick::call(o, "get_DrawSelf", {}, nullptr, &v, sizeof v) && v != 0;
+    MO* meshes = gunpick::player_part("get_playerMeshController");
+    MO* mesh = meshes != nullptr ? field_obj(meshes, "WeaponMesh") : nullptr;
+    MO* object = nullptr;
+    return is_managed(mesh) && gunpick::call(mesh, "get_GameObject", {}, &object) && object != nullptr && object == object_of(item);
 }
 void refuse(const std::string& who, const char* why) {
     ++g_refused;
@@ -74,6 +76,13 @@ void put_back(const char* why) {
     sleep(g_item);
     g_item = nullptr;
     LOGI("%s med: the bottle is out of the hand (%s)", TAG, why);
+}
+void hang() {
+    MO* object = object_of(g_item);
+    MO* equip = gunpick::player_part("get_equipController");
+    if (!g_bottle.held || !is_managed(object) || equip == nullptr || shown(g_item)) return;
+    const bool ok = gunpick::call(equip, "equipObject", {object});
+    if (static int told = 0; told++ < 20) LOGI("%s med: the game had emptied the hand (the old gun put away late): the bottle is hung there again, try %d (equipObject %s)", TAG, g_bottle.hung, ok ? "called" : "missing or threw");
 }
 void drink() {
     if (!is_managed(g_item)) return;
@@ -132,6 +141,7 @@ void frame() {
         g_pending = true;
         gate::ask(gate::Kind::GunPick, [who = g_who]() { take(who); });
         break;
+    case Act::HANG: gate::ask(gate::Kind::GunPick, []() { hang(); }); break;
     case Act::DRINK: gate::ask(gate::Kind::GunPick, []() { drink(); }); break;
     case Act::BACK:
         if (was_drinking) {

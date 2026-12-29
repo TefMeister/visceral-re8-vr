@@ -37,7 +37,14 @@ int main() {
         Bottle b; In i = at(10.0f); b.took(9.0f); i.ask = true; check(b.step(i) == Act::BACK && !b.held, "asked again: put back");
         b.took(10.0f); i.ask = false; i.weapon = true; i.now = 10.2f; check(b.step(i) == Act::NONE && b.held, "the gun reader is late: not yet");
         i.now = 10.6f; check(b.step(i) == Act::FORGET && !b.held, "a weapon in the hand: forgotten");
-        b.took(11.0f); i.weapon = false; i.shown = false; i.now = 11.6f; check(b.step(i) == Act::FORGET, "the game no longer draws it: forgotten");
+    }
+    {   // the game empties the hand 0.15 s after the bottle was hung there: hung again, and it counts as held all the time; for ever gone: forgotten
+        Bottle b; In i = at(11.0f); b.took(11.0f); i.now = 11.15f; i.shown = false; check(b.step(i) == Act::HANG && b.held, "gone: hung again");
+        i.now = 11.17f; check(b.step(i) == Act::NONE, "not every frame"); i.now = 11.21f; check(b.step(i) == Act::HANG, "again a little later");
+        i.shown = true; i.now = 11.3f; check(b.step(i) == Act::NONE && b.held && b.hung == 0, "it hangs: the count starts again");
+        i.shown = false; int n = 0; Act a = Act::NONE; for (int k = 0; k < 400 && a != Act::FORGET; ++k) { i.now += 0.02f; a = b.step(i); n += a == Act::HANG; }
+        check(a == Act::FORGET && !b.held && n == medrules::HANG_TRIES, "taken away every time: given up after the tries");
+        b.took(20.0f); i.now = 20.1f; i.rt = false; b.step(i); i.rt = true; i.now = 20.2f; check(b.step(i) != Act::DRINK, "RT with no bottle in the hand drinks nothing");
     }
     {   // a menu or a cutscene: nothing is asked of the game; a drink nobody counts ends by the clock
         Bottle b; In i = at(5.0f); b.took(1.0f); i.in_play = false; i.weapon = true; i.ask = true; i.rt = true; check(b.step(i) == Act::NONE && b.held, "not in play: nothing");
