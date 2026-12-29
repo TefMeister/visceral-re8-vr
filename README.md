@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2026-12-27):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 323 was worn on 27 December: the left hand steers a long gun held at its front and swings back smoothly when it lets go, hand smoothing feels great and stays optional, and the LEMI pistol wants its slide racked after a magazine swap. Six faults came back from that evening and are next, among them: the M1897 shotgun still reloads by itself, its pump does not follow the hand, and some holster spots hand out the wrong item. Steering by the seated magazine has not been tried in the headset yet.
+**Newest (2026-12-29):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 324 answers all six faults from the last evening in the headset: the left hand takes a pistol's magazine and stays on it into the gun, the M1897 shotgun loads and pumps only by hand, a long press at a holster spot gives the knife, bomb, mine or medicine kept there, also with a gun in hand, and medicine is drunk only by the trigger. Checked by the robot on the pretend headset, not worn yet. The rifle scope is next: its camera has the right lens again, but its glass still shows black.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
