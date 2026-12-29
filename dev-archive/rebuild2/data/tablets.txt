@@ -20,7 +20,7 @@ gap 16
 flick 14 0.18
 show 0
 # 2026-12-29 (RE8-234): the VR options screen (native/src/options.h). "options 1" = a test: it opens with no pause menu; optionsat = how far away
-# in metres, how far under the eyes in cm, its size against 60 cm across
+# in metres, how far under the eyes in cm, its size against 69 cm across
 options 0
 optionsat 0.75 15 1
 cardmesh vfx/mesh/mesh_primitive/plane.mesh

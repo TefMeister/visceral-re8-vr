@@ -18,7 +18,9 @@ medhand.*, medrules.h, heal.*, backspots.*  -> medround; healgrab
 pumpparts.h, partmove.*, rack.*              -> hammerround; pumpround W870; caseround M1897
 gunpick.*                                   -> playround trip; medround
 holsters.*, holstermath.h, thingslist.h -> seconds right_hip; seconds left_shoulder; playround bombhip 1042576120; playround holsters; potround swap
-options.*, optionslist.h, optionsmath.h, optionsfile.* -> optround
+options.*, options_sheet.*, optionslist.h, optionsmath.h, optionsfile.*, options_pictures.py -> optround
+# 2026-12-29 (RE8-360): the skin's pictures are looked at in the maker's preview; the model writer is checked by reading back what it wrote
+made_from.txt, preview_*.jpg, *.cmd, *.png, look.txt, number_model.py -> none
 tablets.*, tabletmath.h, cardnums.*, bbutton.*, poolshow.*, roomscreen.h -> playround bhold; playround tabletpick
 menubutton.*, padpress.*, journal*.*       -> playround menus; playround menubutton 12
 bridge.h, visceral_re8_bridge.lua, re8_vr.lua, plugin.cpp -> playround trip; steerround F2; accround

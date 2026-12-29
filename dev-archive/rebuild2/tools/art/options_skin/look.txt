@@ -2,3 +2,4 @@
 ink #302014        # the words
 faint #68543C      # the small words, the scale, the words not chosen
 font georgiai.ttf
+glow 8            # how strongly the whole screen shines by itself: 1 = dark grey in a dim room, 8 = the first look

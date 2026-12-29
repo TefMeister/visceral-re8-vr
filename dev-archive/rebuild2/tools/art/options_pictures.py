@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SKIN = os.path.join(HERE, "op
 OUT = os.path.join(ROOT, "models", "options"); TABLE = os.path.join(ROOT, "native", "src", "optionslist.h")
 MADE = ["options_sheet.tex.30", "options_sheet.mdf2.19", "options.tex.30", "options.mdf2.19", "options.mesh.2101050001"]
 ATLAS, EDGE = 2048, 6                        # the plates' picture, and the room round each plate on it (its own edge colour runs on there: no seam in the small sizes)
-GLOW = 1.0                                   # as the weapon cards
+GLOW = 8.0                                   # look.txt's "glow" when it names none: the cards' 1.0 came out dark grey in a dim room, at the held brightness of steadylight.txt (EV 6.4)
 TITLE, HELP = "VR options", "left stick: the list      right stick  up / down: the setting   left / right: change it      A: on / off      B: back"
 
 
@@ -54,7 +54,8 @@ LOOK = """# the lettering of the VR options screen (tools/art/options_pictures.p
 ink %s        # the words
 faint %s      # the small words, the scale, the words not chosen
 font georgiai.ttf
-""" % ("#%02X%02X%02X" % INK, "#%02X%02X%02X" % FAINT)
+glow %g            # how strongly the whole screen shines by itself: 1 = dark grey in a dim room, 8 = the first look
+""" % ("#%02X%02X%02X" % INK, "#%02X%02X%02X" % FAINT, GLOW)
 
 
 def look():
@@ -65,6 +66,8 @@ def look():
         v = got.get(k, ""); ok = re.fullmatch(r"#[0-9a-fA-F]{6}", v)
         if not ok: print("look.txt: '%s' is not a colour like #302014: the first look's is used" % (k + " " + v))
         out[k] = tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) if ok else d
+    try: out["glow"] = min(100.0, max(0.1, float(got.get("glow", GLOW))))
+    except ValueError: print("look.txt: 'glow %s' is not a number: %g is used" % (got["glow"], GLOW)); out["glow"] = GLOW
     out["font"] = got.get("font", "georgiai.ttf")
     try: font(out, 20)
     except OSError: print("look.txt: there is no font %s: Georgia Italic is used" % out["font"]); out["font"] = "georgiai.ttf"
@@ -132,8 +135,8 @@ def strip(n, look_, base, row, chosen=0, boxes=None):
     def words(at, text, f, fill, anchor):                                                          # noqa: E306
         d.text(at, text, font=f, fill=fill, anchor=anchor)
         if boxes is not None: boxes.append(d.textbbox(at, text, font=f, anchor=anchor))
-    words((40, y - 14), row["label"], fitted(d, row["label"], look_, 42, room), ink, "lm")
-    words((42, y + 32), row["note"], fitted(d, row["note"], look_, 25, room), faint, "lm")
+    words((40, y - 17), row["label"], fitted(d, row["label"], look_, 42, room), ink, "lm")
+    words((42, y + 30), row["note"], fitted(d, row["note"], look_, 31, room), faint, "lm")
     if row["kind"] == "SLIDER":
         d.line((x0, y, x1, y), fill=faint, width=4)
         for i in range(row["steps"] + 1):
@@ -146,7 +149,7 @@ def strip(n, look_, base, row, chosen=0, boxes=None):
 
 def sheet_words(look_, im, boxes=None):
     im = im.copy(); d = ImageDraw.Draw(im); w, h = im.size
-    for at, text, f, fill in (((w / 2, 86), TITLE, font(look_, 62), look_["ink"]), ((w / 2, h - 62), HELP, fitted(d, HELP, look_, 30, w - 160), look_["faint"])):
+    for at, text, f, fill in (((w / 2, 86), TITLE, font(look_, 62), look_["ink"]), ((w / 2, h - 62), HELP, fitted(d, HELP, look_, 35, w - 160), look_["faint"])):
         d.text(at, text, font=f, fill=fill, anchor="mm")
         if boxes is not None: boxes.append(d.textbbox(at, text, font=f, anchor="mm"))
     return im
@@ -309,7 +312,7 @@ def make():
     with tempfile.TemporaryDirectory() as work:
         for name, im in (("options", atlas), ("options_sheet", sheet)): im.save(os.path.join(work, name + ".png"))
         files = os.path.join(work, "files")
-        run = subprocess.run([sys.executable, os.path.join(HERE, "card_files.py"), "--out", files, "--size", str(ATLAS), "--glow", str(GLOW)] + ["%s=%s" % (x, os.path.join(work, x + ".png")) for x in ("options", "options_sheet")], capture_output=True, text=True)
+        run = subprocess.run([sys.executable, os.path.join(HERE, "card_files.py"), "--out", files, "--size", str(ATLAS), "--glow", str(look_["glow"])] + ["%s=%s" % (x, os.path.join(work, x + ".png")) for x in ("options", "options_sheet")], capture_output=True, text=True)
         print(run.stdout.strip())
         if run.returncode != 0: raise SystemExit("the game's picture files were not made:\n" + run.stderr[-1500:])
         model = write_model(shapes(pics, at, s["knob"], first), os.path.join(files, MADE[4]))

@@ -2682,6 +2682,7 @@ re.on_pre_gui_draw_element(function(element, context)
 
     --log.info("drawing element: " .. name)
     if name == "GUIPause" then rawset(_G, "__visceral_pause_drawn", os.clock()) end   -- VISCERAL 2026-12-29 (RE8-234): the pause menu is up (options.h)
+    if rawget(_G, "__visceral_options") == true then return false end   -- ... our options screen is up: none of the game's own flat pages is drawn (its dark pause page lay over ours)
 
     if reticle_names[name] then
         if cfg.disable_crosshair and vrmod:is_using_controllers() then

@@ -21,7 +21,7 @@ int g_mode = 0;   // what S_GAME_B says now
 
 bool in_play() {
     return bridge::live() && bridge::flag(bridge::S_ACTIVE) && !bridge::flag(bridge::S_CUTSCENE) && bridge::flag(bridge::S_CAN_USE_HANDS)
-        && ready::now().transform != nullptr && !options::has_buttons() /* RE8-234: B shuts that screen */ && !ready::now().screen_open;   // DC-005: a B tap in the case dropped the magazine behind it
+        && ready::now().transform != nullptr && !ready::now().screen_open;   // DC-005: a B tap in the case dropped the magazine behind it
 }
 } // namespace
 
@@ -35,6 +35,11 @@ void frame() {
         g_was = false; g_held = false; g_pulse_until = -1.0f;
     }
     if (!manage) { g_mode = 0; bridge::write(bridge::S_GAME_B, 0.0f); return; }
+    if (options::has_buttons()) {   // RE8-234: B shuts that screen. Still MANAGED, only silent: the readers take the raw button when nobody manages it (seen: the magazine dropped)
+        g_was = false; g_held = false; g_pulse_until = -1.0f; g_mode = 1;
+        bridge::write(bridge::S_GAME_B, 1.0f);
+        return;
+    }
     const bool b = bridge::flag(bridge::S_R_B);
     if (b && !g_was) { g_down_at = now; g_hold_told = false; }
     g_held = b && now - g_down_at >= HOLD_S;
