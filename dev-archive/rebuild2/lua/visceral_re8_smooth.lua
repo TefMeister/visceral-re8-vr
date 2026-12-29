@@ -16,8 +16,10 @@
 -- so everything after it (the grip, the reload, the muzzle, the bullet) sees the steadier hand.
 -- NEW IN REBUILD 2: right AFTER the solve the offsets are put back. Nobody else ever sees ours, so the aim script
 -- (visceral_re8_aim.lua), which treats any value it did not write as "the base now", cannot pile them up.
--- The RIGHT hand only: in rebuild 2 a left hand on the gun is placed by the plugin in the gun's own frame and rides the
--- smoothed gun; a free left hand stays raw (the torch lesson of b134: "the left hand feels a bit sluggish").
+-- In rebuild 2 a left hand on the gun is placed by the plugin in the gun's own frame and rides the smoothed gun: nothing here
+-- touches it. A FREE left hand is raw (the torch lesson of b134: "the left hand feels a bit sluggish") unless the player has
+-- switched "bare hands" on (2026-12-29, RE8-359, Tefa: "melee, throwables and also bare hands, all with a saparate on/off"):
+-- then the plugin hands over a second number and the left hand's own two offsets are swapped the same way, by the same code.
 --
 -- THE FILTER: One Euro (Casiez, Roussel, Vogel 2012) on the controller's place and turn, in the tracking space. Its
 -- numbers are b178's, as Tefa wore them. The speed is the CONTROLLER's own (b178's first build took it from the gap to the
@@ -108,28 +110,48 @@ end
 -- ---- the game's half: nothing below runs outside the game ---------------------------------------------------------------
 if rawget(_G, "sdk") == nil or rawget(_G, "re") == nil then return M end
 
-local state = M.new()
-local frame, stepped_frame, last_clock = 0, -1, nil
-local held_q, held_p = nil, nil          -- the offsets as they stood before this solve (put back right after it)
-local told, fails = nil, 0
-local put_back_checked = false
-local sum_raw, sum_smooth, n_sum, report_at = 0.0, 0.0, 0, 0.0
-local prev_raw, prev_smooth = nil, nil
-
+local frame = 0
 re.on_frame(function() frame = frame + 1 end)
 
-local function strength_now()
-    local v = rawget(_G, "__visceral_smooth_r")
+-- one hand's worth: which controller, which two offsets of praydog's table, which of the plugin's numbers; and its filter
+local function hand(name, list_at, rot, pos, number)
+    return { name = name, list_at = list_at, rot = rot, pos = pos, number = number, state = M.new(), stepped_frame = -1, last_clock = nil,
+             held_q = nil, held_p = nil,          -- the offsets as they stood before this solve (put back right after it)
+             told = nil, fails = 0, put_back_checked = false, sum_raw = 0.0, sum_smooth = 0.0, n_sum = 0, report_at = 0.0, prev_raw = nil, prev_smooth = nil }
+end
+local RIGHT = hand("the right hand", 2, "right_hand_rotation_offset", "right_hand_position_offset", "__visceral_smooth_r")
+local LEFT = hand("the free left hand", 1, "left_hand_rotation_offset", "left_hand_position_offset", "__visceral_smooth_free_l")
+
+local function strength_now(h)
+    -- a left hand that steers a long gun is that part's (visceral_re8_steer.lua reads the left hand's offset and has its own filter)
+    if h == LEFT then local st = rawget(_G, "__visceral_steer") if type(st) == "table" and st.on == true then return 0 end end
+    local v = rawget(_G, h.number)
     if type(v) ~= "number" or v ~= v or v <= 0 then return 0 end
     return v > 10 and 10 or v
 end
 
--- right before a hand solve (re8_vr.lua update_hand_ik)
-function M.before()
-    held_q, held_p = nil, nil
-    local strength = strength_now()
-    if strength <= 0 or fails >= 3 then
-        if told ~= false then told = false log.info("[visceral_re8] smooth: paused (no gun in hand, or the plugin says raw)") end
+-- the offsets as they stood
+local function put_back(h)
+    if h.held_q == nil then return end
+    local v = rawget(_G, "re8vr")
+    if v ~= nil then
+        v[h.rot], v[h.pos] = h.held_q, h.held_p
+        if not h.put_back_checked then   -- once a run: read back what was put back (the b319 fault would have shown here)
+            h.put_back_checked = true
+            local p = v[h.pos]
+            local off = math.abs(p.x - h.held_p.x) + math.abs(p.y - h.held_p.y) + math.abs(p.z - h.held_p.z)
+            if off < 1e-6 then log.info("[visceral_re8] smooth: " .. h.name .. ": the put-back holds (the VR mode's offsets read back as they stood)")
+            else h.fails = 3 log.info(string.format("[visceral_re8] smooth: FAILED: %s: the put-back does not hold (%.6f off): off for this run", h.name, off)) end
+        end
+    end
+    h.held_q, h.held_p = nil, nil
+end
+
+local function lay_on(h)
+    h.held_q, h.held_p = nil, nil
+    local state, strength = h.state, strength_now(h)
+    if strength <= 0 or h.fails >= 3 then
+        if h.told == true or (h.told == nil and h == RIGHT) then h.told = false log.info("[visceral_re8] smooth: " .. h.name .. ": paused (the plugin says raw)") end
         state.have = false
         return
     end
@@ -138,66 +160,53 @@ function M.before()
         local vrmod = rawget(_G, "vrmod")
         if v == nil or vrmod == nil then return end
         local list = vrmod:get_controllers()
-        if list == nil or list[2] == nil then state.have = false return end
-        local cp, cq = vrmod:get_position(list[2]), vrmod:get_rotation(list[2]):to_quat()
+        if list == nil or list[h.list_at] == nil then state.have = false return end
+        local cp, cq = vrmod:get_position(list[h.list_at]), vrmod:get_rotation(list[h.list_at]):to_quat()
         local pc, rc = { x = cp.x, y = cp.y, z = cp.z }, qnorm({ x = cq.x, y = cq.y, z = cq.z, w = cq.w })
         if pc.x == 0 and pc.y == 0 and pc.z == 0 then state.have = false return end   -- asleep: never glide toward the origin
-        if stepped_frame ~= frame then   -- the filter steps once a frame; the offsets are laid on at every solve
-            stepped_frame = frame
+        if h.stepped_frame ~= frame then   -- the filter steps once a frame; the offsets are laid on at every solve
+            h.stepped_frame = frame
             local now = os.clock()
-            local dt = last_clock and (now - last_clock) or (1.0 / 90.0)
-            last_clock = now
+            local dt = h.last_clock and (now - h.last_clock) or (1.0 / 90.0)
+            h.last_clock = now
             M.step(state, pc, rc, strength, dt)
             -- the proof line: the frame-to-frame turn of the controller against the smoothed one, while the hand is nearly still
-            if prev_raw ~= nil and state.have then
-                local a = qangle(prev_raw, rc)
-                if a / math.max(dt, 0.001) < 0.35 then sum_raw, sum_smooth, n_sum = sum_raw + a, sum_smooth + qangle(prev_smooth, state.q), n_sum + 1 end
+            if h.prev_raw ~= nil and state.have then
+                local a = qangle(h.prev_raw, rc)
+                if a / math.max(dt, 0.001) < 0.35 then h.sum_raw, h.sum_smooth, h.n_sum = h.sum_raw + a, h.sum_smooth + qangle(h.prev_smooth, state.q), h.n_sum + 1 end
             end
-            prev_raw, prev_smooth = rc, state.q
-            if now - report_at > 10.0 then
-                if n_sum > 50 and sum_raw > 0 then
-                    log.info(string.format("[visceral_re8] smooth: strength %.1f: the controller turned %.4f deg a frame while held still, the smoothed hand %.4f: %.0f %% of the shake taken out (%d frames)",
-                        strength, math.deg(sum_raw / n_sum), math.deg(sum_smooth / n_sum), (1.0 - sum_smooth / sum_raw) * 100.0, n_sum))
+            h.prev_raw, h.prev_smooth = rc, state.q
+            if now - h.report_at > 10.0 then
+                if h.n_sum > 50 and h.sum_raw > 0 then
+                    log.info(string.format("[visceral_re8] smooth: %s: strength %.1f: the controller turned %.4f deg a frame while held still, the smoothed hand %.4f: %.0f %% of the shake taken out (%d frames)",
+                        h.name, strength, math.deg(h.sum_raw / h.n_sum), math.deg(h.sum_smooth / h.n_sum), (1.0 - h.sum_smooth / h.sum_raw) * 100.0, h.n_sum))
                 end
-                sum_raw, sum_smooth, n_sum, report_at = 0.0, 0.0, 0, now
+                h.sum_raw, h.sum_smooth, h.n_sum, h.report_at = 0.0, 0.0, 0, now
             end
         end
         if not state.have then return end
-        local q0, p0 = v.right_hand_rotation_offset, v.right_hand_position_offset
+        local q0, p0 = v[h.rot], v[h.pos]
         if q0 == nil or p0 == nil then return end
         local q, p = M.offsets(rc, pc, state.q, state.p, { x = q0.x, y = q0.y, z = q0.z, w = q0.w }, { x = p0.x, y = p0.y, z = p0.z })
         -- COPIES: what the VR mode hands out is a view of its own numbers, not a copy; kept as it came, the put-back wrote the
         -- swapped offsets over themselves and the aim script took them for a new base every frame (seen 2026-12-26, b319: the
         -- gun hand a metre off after 15 minutes)
-        held_q, held_p = Quaternion.new(q0.w, q0.x, q0.y, q0.z), Vector4f.new(p0.x, p0.y, p0.z, p0.w)
-        v.right_hand_rotation_offset = Quaternion.new(q.w, q.x, q.y, q.z)
-        v.right_hand_position_offset = Vector4f.new(p.x, p.y, p.z, p0.w)
-        if told ~= true then told = true log.info(string.format("[visceral_re8] smooth: working: a gun is in hand, strength %.1f", strength)) end
+        h.held_q, h.held_p = Quaternion.new(q0.w, q0.x, q0.y, q0.z), Vector4f.new(p0.x, p0.y, p0.z, p0.w)
+        v[h.rot] = Quaternion.new(q.w, q.x, q.y, q.z)
+        v[h.pos] = Vector4f.new(p.x, p.y, p.z, p0.w)
+        if h.told ~= true then h.told = true log.info(string.format("[visceral_re8] smooth: %s: working, strength %.1f", h.name, strength)) end
     end)
     if not ok then
-        fails = fails + 1
-        log.info("[visceral_re8] smooth: FAILED (" .. tostring(err) .. ")" .. (fails >= 3 and ": three times: off for this run" or ""))
-        M.after()
+        h.fails = h.fails + 1
+        log.info("[visceral_re8] smooth: FAILED: " .. h.name .. " (" .. tostring(err) .. ")" .. (h.fails >= 3 and ": three times: off for this run" or ""))
+        put_back(h)
     end
 end
 
--- right after it: the offsets as they stood
-function M.after()
-    if held_q == nil then return end
-    local v = rawget(_G, "re8vr")
-    if v ~= nil then
-        v.right_hand_rotation_offset, v.right_hand_position_offset = held_q, held_p
-        if not put_back_checked then   -- once a run: read back what was put back (the b319 fault would have shown here)
-            put_back_checked = true
-            local p = v.right_hand_position_offset
-            local off = math.abs(p.x - held_p.x) + math.abs(p.y - held_p.y) + math.abs(p.z - held_p.z)
-            if off < 1e-6 then log.info("[visceral_re8] smooth: the put-back holds (the VR mode's offsets read back as they stood)")
-            else fails = 3 log.info(string.format("[visceral_re8] smooth: FAILED: the put-back does not hold (%.6f off): off for this run", off)) end
-        end
-    end
-    held_q, held_p = nil, nil
-end
+-- right before a hand solve (re8_vr.lua update_hand_ik), and right after it
+function M.before() lay_on(RIGHT) lay_on(LEFT) end
+function M.after() put_back(LEFT) put_back(RIGHT) end
 
 rawset(_G, "__visceral_re8_smooth", M)
-log.info("[visceral_re8] smooth: loaded (the gun hand's smoothing; the plugin says when)")
+log.info("[visceral_re8] smooth: loaded (the hands' smoothing; the plugin says when)")
 return M

@@ -30,11 +30,14 @@ namespace vr8::poolshow {
 
 constexpr int CARDS = 24;                                                    // different weapons with a card in one run (the game has 22)
 constexpr int NUMBERS = 8;                                                   // cards that show a number at once
+constexpr int OPTIONS = 29;                                                  // RE8-234 (options.cpp): 8 lines of the list, 7 strips, 7 bars, 7 knobs or marks
 enum Panel : int { BACKDROP = 0, TABLET_FIRST = 1, PANELS = 5,               // the sheet behind, four tablets (T4 lights a tablet by moving it)
                    SHELL_EXPLOSIVE = PANELS, SHELL_FLASH,                    // 2026-12-25 (RE8-224): the GM 79's spent shell, gold or blue band
                    CARD_FIRST, NUMBERS_FIRST = CARD_FIRST + CARDS,           // T3: a weapon's own card; its ammo in digits (cardnums.h)
                    MORE_FIRST = NUMBERS_FIRST + NUMBERS,                     // RE8-270: the pieces of cards 5 to 8 (more())
-                   PIECES = MORE_FIRST + 4 };
+                   OPTIONS_SHEET = MORE_FIRST + 4,                           // 2026-12-29 (RE8-234): the VR options screen: its sheet, then its plates: all
+                   OPTIONS_FIRST,                                            // of ONE model, each piece shows one of its parts (options.h)
+                   PIECES = OPTIONS_FIRST + OPTIONS };
 
 void frame();                 // UpdateBehavior pre, after pool::frame(): the settings file, the making steps, show / hide
 void pose();                  // PrepareRendering post, before jointwriter::flush(): the places

@@ -113,3 +113,10 @@ models/cards/card_injector.mdf2.19 natives/stm/visceral/card_injector.mdf2.19
 models/cards/cardnums.tex.30 natives/stm/visceral/cardnums.tex.30
 models/cards/cardnums.mdf2.19 natives/stm/visceral/cardnums.mdf2.19
 models/cards/cardnums.mesh.2101050001 natives/stm/visceral/cardnums.mesh.2101050001
+# 2026-12-29 (RE8-234, RE8-360): the VR options screen: its background, its plates (one picture, one model), made by tools/art/options_pictures.py
+# from the pictures in tools/art/options_skin. Loose files as the cards: there BEFORE the game starts
+models/options/options_sheet.tex.30 natives/stm/visceral/options_sheet.tex.30
+models/options/options_sheet.mdf2.19 natives/stm/visceral/options_sheet.mdf2.19
+models/options/options.tex.30 natives/stm/visceral/options.tex.30
+models/options/options.mdf2.19 natives/stm/visceral/options.mdf2.19
+models/options/options.mesh.2101050001 natives/stm/visceral/options.mesh.2101050001

@@ -4,6 +4,7 @@
 #include "../src/magrelease.h"
 #include "../src/smoothmath.h"
 #include <cstdio>
+#include <initializer_list>
 #include <cstring>
 
 using namespace vr8::griprules;
@@ -62,13 +63,51 @@ int main() {
         using vr8::smoothmath::Now;
         using vr8::smoothmath::strength;
         using vr8::smoothmath::Settings;
-        const Now rifle{true, true, false, false, false, false};
+        using vr8::smoothmath::Held;
+        const Now rifle{Held::GUN, true, false, false, false, false};
         const Settings four;   // right 4, left 4, the single-hand guns on
         Settings ten = four; ten.right = 10.0f;
         check(four.right == 4.0f && four.left == 4.0f && four.single, "with no file: right 4, left 4, the single-hand guns on");
         check(strength(rifle, four) == 4.0f, "a gun in hand, in play: the right hand's strength");
-        Now knife = rifle; knife.gun = false;
-        check(strength(knife, four) == 0.0f && strength(knife, ten) == 0.0f, "NO GUN (the knife, a bomb, bare hands): raw, whatever the strength (Tefa: never melee)");
+        Now knife = rifle, bomb = rifle, bare = rifle, bottle = rifle;
+        knife.held = Held::MELEE; bomb.held = Held::THROWN; bare.held = Held::BARE; bottle.held = Held::OTHER;
+        for (const Now& n : {knife, bomb, bare, bottle})
+            check(strength(n, four) == 0.0f && strength(n, ten) == 0.0f, "NO GUN (the knife, a bomb, bare hands, the med bottle): raw, whatever the strength (Tefa: never melee)");
+        // RE8-359 (Tefa 2026-12-29: "melee, throwables and also bare hands, all with a saparate on/off")
+        check(!four.melee && !four.thrown && !four.bare, "with no file the three are OFF");
+        {
+            struct { bool Settings::* on; const Now* is; const char* what; } const kinds[] = {{&Settings::melee, &knife, "melee"}, {&Settings::thrown, &bomb, "throwables"}, {&Settings::bare, &bare, "bare hands"}};
+            for (const auto& k : kinds) {
+                Settings one = four; one.right = 6.0f; one.*k.on = true;
+                char say[120];
+                for (const Now* n : {&knife, &bomb, &bare}) {
+                    std::snprintf(say, sizeof say, "%s ON alone: that one gets the right hand's strength, the other two stay raw", k.what);
+                    check(strength(*n, one) == (n == k.is ? 6.0f : 0.0f), say);
+                }
+                std::snprintf(say, sizeof say, "%s ON: the med bottle stays raw, a rifle is what it was", k.what);
+                check(strength(bottle, one) == 0.0f && strength(rifle, one) == 6.0f, say);
+                Now out = *k.is; out.in_play = false;
+                Now sleeping = *k.is; sleeping.asleep = true;
+                Now placed = *k.is; placed.puppet = true;
+                std::snprintf(say, sizeof say, "%s ON: still raw in a film, asleep, or placed by the app", k.what);
+                check(strength(out, one) == 0.0f && strength(sleeping, one) == 0.0f && strength(placed, one) == 0.0f, say);
+                one.right = 0.0f;
+                std::snprintf(say, sizeof say, "%s ON with the right hand's slider at 0: raw", k.what);
+                check(strength(*k.is, one) == 0.0f, say);
+            }
+            using vr8::smoothmath::Left;
+            using vr8::smoothmath::left_free;
+            const Left free{true, false, false, false};
+            Settings on = four; on.bare = true; on.left = 7.0f;
+            check(left_free(free, four) == 0.0f, "the free left hand: raw with bare hands OFF (Tefa 2026-12-27)");
+            check(left_free(free, on) == 7.0f, "... ON: the LEFT hand's own strength");
+            check(left_free({true, false, false, true}, on) == 0.0f, "... busy (on the gun, a magazine, a shell): raw");
+            check(left_free({false, false, false, false}, on) == 0.0f && left_free({true, true, false, false}, on) == 0.0f && left_free({true, false, true, false}, on) == 0.0f, "... not in play, asleep, placed by the app: raw");
+            Settings others = four; others.melee = others.thrown = true;
+            check(left_free(free, others) == 0.0f, "melee and throwables ON do not touch the left hand");
+            on.left = 40.0f; check(left_free(free, on) == 10.0f, "... more than 10 is 10");
+            on.left = -1.0f; check(left_free(free, on) == 0.0f, "... less than 0 is raw");
+        }
         Now film = rifle; film.in_play = false;
         check(strength(film, four) == 0.0f, "not in play: raw");
         Now asleep = rifle; asleep.asleep = true;

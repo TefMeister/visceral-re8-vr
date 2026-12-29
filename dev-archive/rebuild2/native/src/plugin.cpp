@@ -114,6 +114,7 @@
 #include "rack.h"
 #include "leanrec.h"
 #include "menubutton.h"
+#include "options.h"
 #include "ready.h"
 #include "rec.h"
 #include "sleephands.h"
@@ -150,6 +151,7 @@ void on_update() {
     gate::run();                                   // what the parts asked for last frame is made here, only here
     padpress::frame();                             // 2026-12-25 (RE8-270): a button of the game's own pressed for the player, as the gate said
     tablets::frame();                              // 2026-12-22 (RE8-246): the weapon tablets: open on B held, where they stand
+    options::frame();                              // 2026-12-29 (RE8-234): the VR options screen: Y in the pause menu
     if (!switches::off("pool")) poolshow::frame(); // ... and their pieces' making steps, show / hide (rule 4, as the pool's)
     if (!switches::off("pool")) pool::frame();     // 2026-12-02: THE OBJECT POOL's making steps and show / hide (rule 4)
     if (!switches::off("doorsounds")) doorsounds::frame();
@@ -215,7 +217,7 @@ void on_prepare_rendering() {
     gunrounds::pose();                                 // ... and the gun's own rounds drawn there, after both have asked
     medhand::pose();                                   // 2026-12-29 (F-728): the med bottle's turn in the hand
     floormag::pose();                                  // 2026-12-22 (RE8-222): the magazines lying on the floor, before the pool places them
-    if (!switches::off("pool")) { tablets::pose(); poolshow::pose(); }   // 2026-12-22 (RE8-246): the tablets where they stand
+    if (!switches::off("pool")) { tablets::pose(); options::pose(); poolshow::pose(); }   // 2026-12-22 (RE8-246): the tablets where they stand
     if (!switches::off("pool")) pool::pose();           // 2026-12-02: the pool's objects, where they were asked to be
     if (!switches::off("bodyposer")) bodyposer::pose();     // 2026-12-11 (RE8-112): the body's own sizes, before the rubber arms read them
     if (!switches::off("armstretch")) armstretch::pose();   // 2026-12-06: last: the rubber arms, from every target asked

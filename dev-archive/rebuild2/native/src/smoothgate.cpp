@@ -3,14 +3,21 @@
 #include "smoothgate.h"
 
 #include "base.h"
+#include "boltright.h"
+#include "breech.h"
 #include "bridge.h"
+#include "gateload.h"
 #include "gun.h"
 #include "leftgrip.h"
+#include "medhand.h"
 #include "paths.h"
 #include "puppet.h"
 #include "ready.h"
+#include "reload.h"
+#include "shells.h"
 #include "smoothmath.h"
 #include "switches.h"
+#include "thingslist.h"
 
 #include <cmath>
 #include <cstdio>
@@ -24,8 +31,9 @@ namespace {
 constexpr float FILE_EVERY_S = 2.0f;
 smoothmath::Settings g_set;
 float g_read_at = -100.0f;
-float g_said = -1.0f;
+float g_said = -1.0f, g_said_left = -1.0f;
 std::string g_said_gun;
+smoothmath::Held g_said_held = smoothmath::Held::GUN;
 bool g_said_old = false;
 
 void read_file() {
@@ -44,6 +52,9 @@ void read_file() {
                 if (std::strcmp(word, "right") == 0) { set.right = a; continue; }
                 if (std::strcmp(word, "left") == 0) { set.left = a; continue; }
                 if (std::strcmp(word, "single") == 0) { set.single = a > 0.5f; continue; }
+                if (std::strcmp(word, "melee") == 0) { set.melee = a > 0.5f; continue; }
+                if (std::strcmp(word, "throw") == 0) { set.thrown = a > 0.5f; continue; }
+                if (std::strcmp(word, "bare") == 0) { set.bare = a > 0.5f; continue; }
                 if (std::strncmp(word, "ri", 2) == 0) { ++old_lines; continue; }   // 2026-12-26's number per gun: gone (Tefa 2026-12-27)
             }
             // 2026-12-26's first line, "<on 0|1> <strength>": read as the right hand's strength
@@ -52,21 +63,46 @@ void read_file() {
         std::fclose(f);
     }
     if (!(set == g_set) || !g_said_old)
-        LOGI("%s smoothgate: smooth.txt: the right hand %.1f, the left hand %.1f (while it steers a long gun held at its front), the single-hand guns %s", TAG, set.right, set.left, set.single ? "smoothed too" : "RAW");
+        LOGI("%s smoothgate: smooth.txt: the right hand %.1f, the left hand %.1f (while it steers a long gun held at its front), the single-hand guns %s; melee %s, throwables %s, bare hands %s", TAG,
+             set.right, set.left, set.single ? "smoothed too" : "RAW", set.melee ? "ON" : "off", set.thrown ? "ON" : "off", set.bare ? "ON" : "off");
     if (old_lines != 0 && !g_said_old) LOGW("%s smoothgate: smooth.txt holds %d line(s) of the old form (a number per gun is not read any more: right / left / single)", TAG, old_lines);
     g_said_old = true;
     g_set = set;
 }
+
+// what the right hand holds. A real gun has a gun core; the knife and the throwables have a transform and none; the med bottle and
+// anything no list names is OTHER (raw)
+smoothmath::Held held_now(const gun::Now& g) {
+    using smoothmath::Held;
+    using things::Thing;
+    if (medhand::held()) return Held::OTHER;
+    if (g.transform == nullptr) return bridge::flag(bridge::S_WEAPON) ? Held::OTHER : Held::BARE;   // the script sees a weapon the plugin does not: not bare
+    if (g.core != nullptr) return Held::GUN;
+    const things::Copy* c = things::of_object(g.id.c_str());
+    return c == nullptr ? Held::OTHER : c->thing == Thing::KNIFE ? Held::MELEE : things::throwable(c->thing) ? Held::THROWN : Held::OTHER;
+}
+
+const char* held_word(smoothmath::Held h) {
+    using smoothmath::Held;
+    return h == Held::GUN ? "a gun" : h == Held::MELEE ? "a melee weapon" : h == Held::THROWN ? "a throwable" : h == Held::BARE ? "bare hands" : "a thing with no smoothing";
+}
+
+// the left hand has something to do that is not "empty": on the gun, a magazine, a shell, a round, the rifle or the Wolfsbane carried by it
+bool left_busy() {
+    const int mag = reload::state_code() % 10;   // 2 in the hand, 5 going in, 6 pushed along its path
+    return leftgrip::docked() != leftgrip::Part::NONE || mag == 2 || mag == 5 || mag == 6 || shells::in_hand() || breech::round_in_hand()
+        || breech::hand_busy() || boltright::active() || gateload::active() || gun::game_reloads();
+}
 } // namespace
 
 void frame() {
-    if (switches::off("handsmooth") || !bridge::live()) { bridge::write(bridge::S_SMOOTH_R, 0.0f); bridge::write(bridge::S_SMOOTH_L, 0.0f); return; }
+    if (switches::off("handsmooth") || !bridge::live()) { bridge::write(bridge::S_SMOOTH_R, 0.0f); bridge::write(bridge::S_SMOOTH_L, 0.0f); bridge::write(bridge::S_SMOOTH_FREE_L, 0.0f); return; }
     read_file();
     // RE8-344: the left hand's number: the filter on the left controller a long gun is pointed at (lua/visceral_re8_steer.lua)
-    bridge::write(bridge::S_SMOOTH_L, std::isfinite(g_set.left) && g_set.left > 0.0f ? (g_set.left > smoothmath::MAX_STRENGTH ? smoothmath::MAX_STRENGTH : g_set.left) : 0.0f);
+    bridge::write(bridge::S_SMOOTH_L, smoothmath::clamped(g_set.left));
     const auto& g = gun::now();
     smoothmath::Now n;
-    n.gun = g.transform != nullptr && g.core != nullptr;   // the knife and the throwables have a transform and NO gun core
+    n.held = held_now(g);
     n.in_play = ready::now().hands_are_players;
     n.asleep = bridge::flag(bridge::S_RIGHT_ASLEEP);
     n.puppet = puppet::on();
@@ -75,10 +111,22 @@ void frame() {
     const std::string id = g.id.substr(0, g.id.find('_'));
     const float s = smoothmath::strength(n, g_set);
     bridge::write(bridge::S_SMOOTH_R, s);
-    if (s != g_said || (s > 0.0f && id != g_said_gun)) {   // one line when it changes: the guns-only proof is this pair of lines
-        g_said = s; g_said_gun = id;
-        if (s > 0.0f) LOGI("%s smoothgate: the gun hand is smoothed, strength %.1f (%s%s)", TAG, s, g.kind != nullptr ? g.kind->name : id.c_str(), n.pistol && n.left_on_gun ? ", both hands on the pistol: a quarter" : "");
-        else LOGI("%s smoothgate: the gun hand is RAW (%s)", TAG, !n.gun ? "no gun in hand: the knife, a throwable or bare hands" : !n.in_play ? "not in play" : n.asleep ? "the controller is asleep" : n.puppet ? "the app places a hand" : n.pistol && !g_set.single ? "a single-hand gun, and those are switched off in smooth.txt" : "the right hand's strength is 0");
+    // RE8-359: the left hand with nothing in it, "bare hands" ON
+    smoothmath::Left l;
+    l.in_play = n.in_play; l.puppet = n.puppet;
+    l.asleep = bridge::flag(bridge::S_LEFT_ASLEEP);
+    l.busy = left_busy();
+    const float left = smoothmath::left_free(l, g_set);
+    bridge::write(bridge::S_SMOOTH_FREE_L, left);
+    if (left != g_said_left) {
+        if (g_said_left >= 0.0f || left > 0.0f) LOGI("%s smoothgate: the free left hand is %s (strength %.1f)", TAG, left > 0.0f ? "smoothed" : "RAW", left);
+        g_said_left = left;
+    }
+    if (s != g_said || n.held != g_said_held || (s > 0.0f && id != g_said_gun)) {   // one line when it changes: the guns-only proof is this pair of lines
+        g_said = s; g_said_gun = id; g_said_held = n.held;
+        if (s > 0.0f && n.held != smoothmath::Held::GUN) LOGI("%s smoothgate: the right hand is smoothed, strength %.1f (%s, switched on in smooth.txt)", TAG, s, held_word(n.held));
+        else if (s > 0.0f) LOGI("%s smoothgate: the gun hand is smoothed, strength %.1f (%s%s)", TAG, s, g.kind != nullptr ? g.kind->name : id.c_str(), n.pistol && n.left_on_gun ? ", both hands on the pistol: a quarter" : "");
+        else LOGI("%s smoothgate: the gun hand is RAW (%s)", TAG, n.held != smoothmath::Held::GUN ? (std::string("no gun in hand: ") + held_word(n.held)).c_str() : !n.in_play ? "not in play" : n.asleep ? "the controller is asleep" : n.puppet ? "the app places a hand" : n.pistol && !g_set.single ? "a single-hand gun, and those are switched off in smooth.txt" : "the right hand's strength is 0");
     }
 }
 

@@ -272,6 +272,16 @@ local function update_pad_device(device)
         is_inventory_open = (os.clock() - last_inventory_open_time) < 0.25
     end
 
+    -- VISCERAL 2026-12-29 (RE8-234, native/src/options.h): our VR options screen is up: it has the sticks and the buttons, the game none of them
+    if rawget(_G, "__visceral_options") == true then
+        local still = Vector2f.new(0, 0)
+        device:call("set_AxisL", still)
+        device:call("set_RawAxisR", still)
+        device:call("set_AxisR", still)
+        re8vr.is_holding_left_grip = false
+        return
+    end
+
     local vr_left_stick_axis = vrmod:get_left_stick_axis()
     local vr_right_stick_axis = vrmod:get_right_stick_axis()
 
@@ -2671,6 +2681,7 @@ re.on_pre_gui_draw_element(function(element, context)
     local name = game_object:call("get_Name")
 
     --log.info("drawing element: " .. name)
+    if name == "GUIPause" then rawset(_G, "__visceral_pause_drawn", os.clock()) end   -- VISCERAL 2026-12-29 (RE8-234): the pause menu is up (options.h)
 
     if reticle_names[name] then
         if cfg.disable_crosshair and vrmod:is_using_controllers() then

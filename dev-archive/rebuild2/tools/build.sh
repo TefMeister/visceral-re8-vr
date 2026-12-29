@@ -22,14 +22,16 @@ for f in "$SRC"/*.cpp "$SRC"/*.h; do
     n=$(wc -l < "$f"); [ "$n" -le 800 ] || { echo "SCAN FAILED (size): $(basename "$f") has $n lines"; fail=1; }
 done
 if grep -n '"BeginRendering"' "$HERE"/lua/visceral_re8_*.lua; then echo "SCAN FAILED (rule 11): one of our scripts hooks BeginRendering"; fail=1; fi
+# RE8-234: the options screen's pictures are baked from its table: a row added without them would show another row's words
+python "$HERE/tools/art/options_pictures.py" check || fail=1
 [ "$fail" = 0 ] || exit 1
 echo "scans: clean"
 
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
 # 2026-12-29: an anonymous namespace in a header gives every file its own copy of what it declares (reloadparts.h: the magazine stayed drawn on the gun)
 if grep -lE "^[[:space:]]*namespace[[:space:]]*\{" "$HERE"/native/src/*.h; then echo "HEADER WITH AN ANONYMOUS NAMESPACE (above): give it a name"; exit 1; fi
-rm -f "$DLL" "$BUILD"/Release/{mathtest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --target visceral_re8 mathtest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{mathtest,optionstest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --target visceral_re8 mathtest optionstest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -52,6 +54,7 @@ done
 # what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game
 "$BUILD/Release/holstertest.exe" || { echo "holstertest FAILED"; exit 1; }
 # the med bottle in the hand (F-728), the M1897's hammer and carrier (F-725): the shipped src/medrules.h and src/pumpparts.h, no game
+"$BUILD/Release/optionstest.exe" || { echo "OPTIONS TEST FAILED"; exit 1; }   # RE8-234: the VR options screen's table, sticks and files
 "$BUILD/Release/lighttest.exe" || { echo "STEADY LIGHT TEST FAILED"; exit 1; }   # RE8-236
 "$BUILD/Release/medtest.exe" || { echo "MED / PUMP PARTS TEST FAILED"; exit 1; }
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game

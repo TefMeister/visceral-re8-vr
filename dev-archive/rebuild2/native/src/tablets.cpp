@@ -8,9 +8,9 @@
 #include "cardnums.h"
 #include "gateload.h"
 #include "holsters.h"
-#include "leftgrip.h"
 #include "poolshow.h"
 #include "ready.h"
+#include "roomscreen.h"
 #include "switches.h"
 #include "tabletmath.h"
 #include "things.h"
@@ -24,6 +24,9 @@ namespace vr8::tablets {
 namespace {
 constexpr float DEG = 3.14159265f / 180.0f;
 constexpr float SLOTS_EVERY_S = 1.0f;      // T3: the slots looked at this often while closed, so their cards are made ahead of the hold
+using roomscreen::cross;
+using roomscreen::scaled;
+using roomscreen::unit;
 using tabletmath::GUNS;
 using tabletmath::MOST;
 using things::Thing;
@@ -43,23 +46,9 @@ tabletmath::Place g_place[MOST] = {};      // each card's middle from the middle
 float g_slots_at = -1000.0f;
 int g_taken = -1, g_takes = 0;             // the last one taken (for the state file)
 
-Vec3 scaled(Vec3 v, float k) { return {v.x * k, v.y * k, v.z * k}; }
-Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-Vec3 unit(Vec3 v) { const float n = length(v); return n > 1e-6f ? scaled(v, 1.0f / n) : Vec3{0, 0, 1}; }
 Quat qmul(Quat a, Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
-}
-// the turn whose x, y and z axes are the three unit vectors (a right-handed set)
-Quat from_axes(Vec3 x, Vec3 y, Vec3 z) {
-    const float t = x.x + y.y + z.z;
-    Quat q{};
-    if (t > 0.0f) { const float s = std::sqrt(t + 1.0f) * 2.0f; q = {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s}; }
-    else if (x.x > y.y && x.x > z.z) { const float s = std::sqrt(1.0f + x.x - y.y - z.z) * 2.0f; q = {0.25f * s, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s}; }
-    else if (y.y > z.z) { const float s = std::sqrt(1.0f + y.y - x.x - z.z) * 2.0f; q = {(y.x + x.y) / s, 0.25f * s, (z.y + y.z) / s, (z.x - x.z) / s}; }
-    else { const float s = std::sqrt(1.0f + z.z - x.x - y.y) * 2.0f; q = {(z.x + x.z) / s, (z.y + y.z) / s, 0.25f * s, (x.y - y.x) / s}; }
-    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-    return n > 1e-6f ? Quat{q.x / n, q.y / n, q.z / n, q.w / n} : Quat{0, 0, 0, 1};
 }
 Quat about(Vec3 axis, float deg) { const float h = deg * DEG * 0.5f; return {axis.x * std::sin(h), axis.y * std::sin(h), axis.z * std::sin(h), std::cos(h)}; }
 
@@ -123,15 +112,6 @@ bool take_anchor() {
     g_anchor = hand + scaled(away, PUSH_M);
     g_hand0 = hand;
     return true;
-}
-
-// a room point and the room's axes there, in the world (the room may be turned and moved against the world)
-bool to_world(const Vec3& room, const Vec3& right, const Vec3& toward, Vec3& at, Quat& turn) {
-    Vec3 wx{}, wy{}, wz{};
-    if (!leftgrip::room_to_world(room, at) || !leftgrip::room_to_world(room + right, wx) ||
-        !leftgrip::room_to_world(room + Vec3{0, 1, 0}, wy) || !leftgrip::room_to_world(room + toward, wz)) return false;
-    turn = from_axes(unit(wx - at), unit(wy - at), unit(wz - at));
-    return std::isfinite(turn.w);
 }
 } // namespace
 
@@ -211,7 +191,7 @@ void pose() {
     }
     Vec3 at{};
     Quat face{};
-    if (!to_world(g_anchor, g_right, g_toward, at, face)) return;
+    if (!roomscreen::to_world(g_anchor, g_right, {0, 1, 0}, g_toward, at, face)) return;
     // the model's own turn, about the tablet's axes: y, then x, then z
     const Quat own = qmul(qmul(about({0, 1, 0}, turn_deg[1]), about({1, 0, 0}, turn_deg[0])), about({0, 0, 1}, turn_deg[2]));
     const Quat turn = qmul(face, own);

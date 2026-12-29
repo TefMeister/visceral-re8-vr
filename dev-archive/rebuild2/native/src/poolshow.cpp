@@ -37,7 +37,8 @@ struct Model {                 // one model of the game's files and its material
 };
 // 0 the tablet's, 1 the backdrop's; then our own two (RE8-224), loose files of this mod: the GM 79's spent shells
 constexpr int OWN_FIRST = 2, NUMBERS_MODEL = 4, CARD_MODEL_FIRST = 5;   // 4: the digits on the cards (cardnums.h)
-Model g_model[CARD_MODEL_FIRST + CARDS] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"},
+constexpr int OPTIONS_SHEET_MODEL = CARD_MODEL_FIRST + CARDS, OPTIONS_MODEL = OPTIONS_SHEET_MODEL + 1;   // RE8-234: named below, as the card models' places come first
+Model g_model[OPTIONS_MODEL + 1] = {{}, {}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_explosive.mdf2"}, {"visceral/gm79_spent_shell.mesh", "visceral/gm79_shell_flash.mdf2"},
                                      {"visceral/cardnums.mesh", "visceral/cardnums.mdf2"}};
 unsigned g_version = 0;        // one counter for all: a stamp never means two things
 uint32_t g_card_of[CARDS] = {};   // T3: the weapon whose card stands at CARD_FIRST + i, 0 = still free
@@ -67,8 +68,8 @@ float g_file_at = -1000.0f, g_steady_since = -1.0f, g_step_at = -1000.0f, g_vali
 unsigned g_frame = 1, g_generation = ~0u;
 int g_logged = 0;
 
-int g_more[PIECES - MORE_FIRST] = {};   // the model of each piece from MORE_FIRST on: a card's, 0 = the plain tablet's
-int model_of(int piece) { return piece >= MORE_FIRST ? g_more[piece - MORE_FIRST] : piece >= NUMBERS_FIRST ? NUMBERS_MODEL : piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
+int g_more[OPTIONS_SHEET - MORE_FIRST] = {};   // the model of each piece from MORE_FIRST on: a card's, 0 = the plain tablet's
+int model_of(int piece) { return piece >= OPTIONS_FIRST ? OPTIONS_MODEL : piece == OPTIONS_SHEET ? OPTIONS_SHEET_MODEL : piece >= MORE_FIRST ? g_more[piece - MORE_FIRST] : piece >= NUMBERS_FIRST ? NUMBERS_MODEL : piece >= CARD_FIRST ? CARD_MODEL_FIRST + piece - CARD_FIRST : piece >= PANELS ? OWN_FIRST + piece - PANELS : piece == BACKDROP && !g_model[1].mesh.empty() ? 1 : 0; }
 
 // a changed path: the old pieces are let go by their version, new ones are made on ask
 bool set_model(Model& m, const std::string& mesh, const std::string& mat) {
@@ -214,6 +215,10 @@ int numbers(const char* key, float* out, int n) {
 void frame() {
     ++g_frame;
     const float now = now_s();
+    if (g_model[OPTIONS_MODEL].mesh.empty()) {           // RE8-234: loose files of this mod (tools/art/options_pictures.py makes them)
+        set_model(g_model[OPTIONS_SHEET_MODEL], "vfx/mesh/mesh_primitive/plane.mesh", "visceral/options_sheet.mdf2");
+        set_model(g_model[OPTIONS_MODEL], "visceral/options.mesh", "visceral/options.mdf2");
+    }
     const int first = first_piece();
     if (first == 0) read_file(now);
     const auto& player = ready::now();

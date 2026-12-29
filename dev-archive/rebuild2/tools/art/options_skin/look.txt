@@ -1,0 +1,4 @@
+# the lettering of the VR options screen (tools/art/options_pictures.py). Colours as #RRGGBB; the font by its file name in Windows' Fonts folder.
+ink #302014        # the words
+faint #68543C      # the small words, the scale, the words not chosen
+font georgiai.ttf

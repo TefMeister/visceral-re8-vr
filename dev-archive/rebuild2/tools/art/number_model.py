@@ -81,15 +81,15 @@ def writer():
 
 
 def build(F, P, parts, path):
-    """parts: number -> (points, picture places); every one a mesh part with that number, all of one material, flat, facing +z"""
+    """parts: number -> (points, picture places[, triangles]); every one a mesh part with that number, all of one material, flat, facing +z"""
     m = P.ParsedREMesh(); m.materialNameList = ["lambert1"]; m.nameList = ["lambert1"]
     m.bufferHasPosition = m.bufferHasNorTan = m.bufferHasUV = True
     lod = P.LODLevel(); lod.lodDistance = 500.0; every = []                     # plane.mesh's own distance
     for num in sorted(parts):
-        pts, uvs = parts[num]; every += pts
+        pts, uvs = parts[num][:2]; every += pts
         g = P.VisconGroup(); g.visconGroupNum = num; s = P.SubMesh(); s.materialIndex = 0
-        s.vertexPosList = pts; s.uvList = uvs; s.uv2List = None; s.colorList = None; s.faceList = [[0, 1, 2], [0, 3, 1]]
-        s.normalList = [[0.0, 0.0, 1.0]] * 4; s.tangentList = [[127, 0, 0, 127]] * 4          # (the writer takes these as bytes)
+        s.vertexPosList = pts; s.uvList = uvs; s.uv2List = None; s.colorList = None; s.faceList = parts[num][2] if len(parts[num]) > 2 else [[0, 1, 2], [0, 3, 1]]
+        s.normalList = [[0.0, 0.0, 1.0]] * len(pts); s.tangentList = [[127, 0, 0, 127]] * len(pts)          # (the writer takes these as bytes)
         g.subMeshList.append(s); lod.visconGroupList.append(g)
     m.mainMeshLODList = [lod]
     lo = [min(p[i] for p in every) for i in range(3)]; hi = [max(p[i] for p in every) for i in range(3)]; c = [(a + b) / 2 for a, b in zip(lo, hi)]

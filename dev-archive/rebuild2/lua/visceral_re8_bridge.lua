@@ -32,7 +32,9 @@ local S_L_X, S_L_Y, S_R_A, S_R_B = 44, 45, 46, 47
 local S_L_GRIP_AXIS, S_R_GRIP_AXIS = 48, 49
 local S_LEFT_TURN, S_RIGHT_TURN = 50, 54
 local S_R_STICK_CLICK = 58
-local S_COUNT = 75   -- 2026-12-29: 74 = the med bottle is the plugin's (medhand.h); 2026-12-27: 69..72 = the left hand steers a long gun (on, its socket), 73 = the left hand's smoothing; 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due); 2026-12-25: 67 = a button pressed for the player; 2026-12-26: 68 = the gun hand's smoothing
+local S_OPTIONS, S_RAW_LX, S_RAW_RX = 76, 77, 79   -- 2026-12-29 (RE8-234, options.h): the VR options screen is up; both sticks as the controllers have them
+local S_PAUSE_UP = 81
+local S_COUNT = 82   -- 2026-12-29: 75 = the free left hand's smoothing (RE8-359); 74 = the med bottle is the plugin's (medhand.h); 2026-12-27: 69..72 = the left hand steers a long gun (on, its socket), 73 = the left hand's smoothing; 2026-12-22: slot 64 = the plugin's "no shot now" (a pump is due); 2026-12-25: 67 = a button pressed for the player; 2026-12-26: 68 = the gun hand's smoothing
 -- THE SCRIPT HALF'S OWN SWITCH (2026-11-26, the legs' halving test). off.txt's `frame` switches the plugin off, but
 -- the body's place and the steps live in this script and stayed on. tools/legs-test.sh writes this file beside
 -- off.txt when `scriptbody` is asked for: the loader's own placing and its own slide stand then.
@@ -114,6 +116,12 @@ re.on_pre_application_entry("UpdateHID", function()
     -- the guns' controls (b178's bridge, the same calls): all 0 (the grip axes -1) when not active
     for s = S_L_GRIP, S_R_B do w(s, 0.0) end
     w(S_L_GRIP_AXIS, -1.0) w(S_R_GRIP_AXIS, -1.0) w(S_R_STICK_CLICK, 0.0)
+    for s = S_RAW_LX, S_RAW_RX + 1 do w(s, 0.0) end
+    wb(S_PAUSE_UP, os.clock() - (rawget(_G, "__visceral_pause_drawn") or -10.0) < 0.25)   -- re8_vr.lua: the pause menu was drawn just now
+    if active then pcall(function()
+        local l, r = vrmod:get_left_stick_axis(), vrmod:get_right_stick_axis()
+        w(S_RAW_LX, l.x) w(S_RAW_LX + 1, l.y) w(S_RAW_RX, r.x) w(S_RAW_RX + 1, r.y)
+    end) end
     -- RUMBLE (2026-12-22, RE8-221, native/src/haptics.h): what the plugin says, for re8_vr.lua's forward; and its handling
     -- pulses, fired here and taken off the array
     do
@@ -138,7 +146,10 @@ re.on_pre_application_entry("UpdateHID", function()
             st.on = on ~= nil and on > 0.5
             st.x, st.y, st.z = arr:read_float(ARRAY_DATA_AT + 70 * 4) or 0, arr:read_float(ARRAY_DATA_AT + 71 * 4) or 0, arr:read_float(ARRAY_DATA_AT + 72 * 4) or 0
             rawset(_G, "__visceral_smooth_l", arr:read_float(ARRAY_DATA_AT + 73 * 4) or 0)
+            rawset(_G, "__visceral_smooth_free_l", arr:read_float(ARRAY_DATA_AT + 75 * 4) or 0)   -- 2026-12-29 (RE8-359): "bare hands" on
         end
+        local screen = arr:read_float(ARRAY_DATA_AT + S_OPTIONS * 4)   -- 2026-12-29 (RE8-234, options.h): our options screen has the sticks and the buttons
+        rawset(_G, "__visceral_options", active and screen ~= nil and screen > 0.5)
         rawset(_G, "__visceral_rumble_scale", (scale ~= nil and scale >= 1.0) and (scale - 1.0) or nil)
         for hand = 0, 1 do
             local amp = arr:read_float(ARRAY_DATA_AT + (61 + hand) * 4)

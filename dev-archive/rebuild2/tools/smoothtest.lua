@@ -96,5 +96,47 @@ end
 -- 6. the still cut-off is b178's: strength 4 = 12 * 0.65^4 = 2.14 Hz
 check(math.abs(M.CUTOFF_TOP_HZ * M.CUTOFF_STEP ^ 4 - 2.142) < 0.001, "strength 4 cuts off at 2.1 Hz when still, as Tefa wore it")
 
+-- 7. THE GAME'S HALF, both hands (2026-12-29, RE8-359), with stand-ins for the loader's objects: which hand is swapped when, and that
+--    every offset is back after the solve
+do
+    local on_frame
+    local function vec(x, y, z, w) return { x = x, y = y, z = z, w = w } end
+    local at = { { x = -0.2, y = 1.2, z = -0.4 }, { x = 0.2, y = 1.2, z = -0.4 } }   -- the controllers: left, right
+    rawset(_G, "sdk", {})
+    rawset(_G, "re", { on_frame = function(f) on_frame = f end })
+    rawset(_G, "log", { info = function() end })
+    rawset(_G, "Quaternion", { new = function(w, x, y, z) return vec(x, y, z, w) end })
+    rawset(_G, "Vector4f", { new = vec })
+    rawset(_G, "vrmod", { get_controllers = function() return { 1, 2 } end, get_position = function(_, i) return at[i] end,
+                          get_rotation = function() return { to_quat = function() return vec(0, 0, 0, 1) end } end })
+    local base = { right_hand_rotation_offset = vec(0, 0, 0, 1), right_hand_position_offset = vec(0.01, 0.02, 0.03, 0),
+                   left_hand_rotation_offset = vec(0, 0, 0, 1), left_hand_position_offset = vec(-0.01, 0.02, 0.03, 0) }
+    local v = {}
+    for k, q in pairs(base) do v[k] = q end
+    rawset(_G, "re8vr", v)
+    local G = dofile(here .. "/../lua/visceral_re8_smooth.lua")
+    -- the controllers jump 1 cm to the side after a while: a smoothed hand's offset leans back against the jump, a raw one's stays
+    local function run(r, l, steer)
+        rawset(_G, "__visceral_smooth_r", r) rawset(_G, "__visceral_smooth_free_l", l) rawset(_G, "__visceral_steer", { on = steer == true })
+        at[1].x, at[2].x = -0.2, 0.2
+        for _ = 1, 5 do on_frame() G.before() G.after() end
+        at[1].x, at[2].x = -0.19, 0.21
+        on_frame() G.before()
+        local right, left = v.right_hand_position_offset.x - 0.01, v.left_hand_position_offset.x + 0.01
+        G.after()
+        local back = true
+        for k, q in pairs(base) do back = back and v[k].x == q.x and v[k].y == q.y and v[k].z == q.z and v[k].w == q.w end
+        G.before() G.after()                        -- a second solve in the same frame
+        return right < -0.001, left < -0.001, back
+    end
+    local function same(what, want_r, want_l, ...) local r, l, back = run(...) check(r == want_r and l == want_l, what) check(back, what .. ": both hands' offsets are back after the solve") end
+    same("nothing on: both raw", false, false, 0, 0)
+    same("the right hand alone", true, false, 6, 0)
+    same("the free left hand alone", false, true, 0, 6)
+    same("bare hands: both", true, true, 6, 6)
+    same("the left hand steers a long gun: its offset is left alone", true, false, 6, 6, true)
+    same("off again: both raw", false, false, 0, 0)
+end
+
 print(string.format("smoothtest: %d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

@@ -22,6 +22,8 @@ add_library(visceral_re8 SHARED
     src/poolmake.cpp
     src/poolshow.cpp
     src/tablets.cpp
+    src/options.cpp
+    src/optionsfile.cpp
     src/things.cpp
     src/backspots.cpp
     src/heal.cpp
@@ -180,6 +182,12 @@ if(MSVC)
 endif()
 
 # the automatic brightness held (RE8-236): the shipped src/steadylight_file.cpp, no game
+add_executable(optionstest EXCLUDE_FROM_ALL tests/optionstest.cpp src/optionsfile.cpp src/steadylight_file.cpp)   # RE8-234: the VR options screen's table, sticks and files
+target_compile_definitions(optionstest PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+if(MSVC)
+    target_compile_options(optionstest PRIVATE /utf-8 /W4)
+endif()
+
 add_executable(lighttest EXCLUDE_FROM_ALL tests/lighttest.cpp src/steadylight_file.cpp)
 if(MSVC)
     target_compile_options(lighttest PRIVATE /utf-8 /W4)
