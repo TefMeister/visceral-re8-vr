@@ -174,3 +174,44 @@ MODEL: OPUS for steps 1 to 7 (code from a settled plan); FABLE only if step 5's 
 2. The way in: out of the pause menu with Y (game stopped), or in play with both sticks pressed in?
 3. Steering by the sticks as b178 had it: fine for the first build?
 4. The two tabs' names and rows as in the pictures: anything to add or rename before the pictures are baked?
+
+## 7. Tefa's answers the same day, and the design changed by them (2026-12-29 11:5x; this section wins over 3.1, 3.3, 3.4, 3.6 and the pictures named at the top)
+
+Tefa, word for word: "2 looks really good! 6 please add those as options too, melee, throwables and also bare hands, all with a
+saparate on/off 9 yes 10 yes Y please 11 can you change the design to be like the game's own options menu, things listed on the left
+and settings on the right, no 3 tabs and all that, just made to look like the Duke's emporium colours and font. that will give us much
+more flexibility to add what is needed with plenty of space for everything. the desing, please make it so that the design itself can be
+changed, i mean the Duke's emporium style background, i think i wanna mess around with it a little more to add more little details and
+engravings and stuff to it to make it look even more exquisite."
+
+New pictures: `pictures/2026-12-29c-options-mock2-smoothing.jpg`, `pictures/2026-12-29c-options-mock2-brightness.jpg` (the first two
+are taken out).
+
+- **The plan: yes.** **The way in: Y in the pause menu** (still to be proven by plan step 5; way (b) stays the fallback).
+- **The layout: a list on the left, its settings on the right, no tabs.** Each list entry is a small plate of its own (lit = forward,
+  like a row); the right side shows the lit entry's rows, at most seven; an entry with more is two entries. A new group of settings is
+  one more line in the list, a new setting one more strip: nothing else moves. About 60 x 37 cm, still wider than tall.
+- **Steering for it:** left stick up / down = the list; right stick up / down = the setting, left / right = change it; A = on / off;
+  B = back to the pause menu. (No "step into the right side" needed: each stick owns one side.) Tefa did not answer the sticks
+  question in so many words; this is the same idea carried to his layout, to be judged in his wear.
+- **RE8-359, three more smoothing rows, each on / off: melee weapons, throwables, bare hands.** They start OFF (raw), which is how
+  the mod behaves today and what Tefa's rule of 2026-11-02 says; ON is the player's own choice. This is a change in the smoothing
+  itself, not only on the screen: smoothmath.h answers 0 with no real gun in hand, and the left hand has no filter at all when it is
+  free. To build: smooth.txt lines `melee 0|1`, `throw 0|1`, `bare 0|1`; Settings and Now get the three kinds; with one ON the right
+  hand's strength is used for the right hand and the left hand's for a free left hand (bare hands = both hands, so the left
+  controller needs its filter outside steering too: lua/visceral_re8_steer.lua has it only while steering). `[inferred-static]`
+  My pick, not Tefa's words: the strength is the hand's own slider, no separate number; the PREFERENCES note "melee gets light
+  smoothing" (said for SH2) is not carried here unasked.
+- **RE8-360, the look is picture files Tefa can paint on.** Folder `dev-archive/rebuild2/tools/art/options_skin/`: `sheet.png` (the
+  whole background), `entry.png` / `entry_lit.png` (a line of the list), `row.png` / `row_lit.png` (a setting's strip), `knob.png`.
+  The maker draws the lettering, scales and marks over them and bakes the game's files; a repainted picture needs one run of the
+  maker (a Desktop shortcut when it exists) and a game restart, because a piece's picture is set once. Rules for painting: keep each
+  file's size; leave the lettering's places calm (the maker will print a guide picture showing where the words and scales land);
+  no see-through areas except the knob. The sheet is one piece of its own behind everything, so engravings on it cost nothing.
+  `[hypothesis]` a 2000 x 1240 sheet squeezed into a 2048 square picture keeps fine engraving lines: plan step 3 looks at it.
+- **The list now:** Hand smoothing (right, left, pistols and revolvers, melee weapons, throwables, bare hands), Rumble (strength),
+  Brightness and colour (steady brightness, brightness, contrast, the game's colour tint). Comfort appears with its first working row.
+
+**The plan's steps as they stand:** 1 the table, the skin folder and the maker (with the guide picture); 2 the files; 2b RE8-359 in
+the smoothing (smoothmath's self-test plays the three new kinds; no game); 3 the screen stands; 4 steering in play; 5 Y in the pause
+menu; 6 kept and taken; 7 the full robot round, then Tefa's wear; 8 the comfort rows, later RE8-354. MODEL: OPUS.
