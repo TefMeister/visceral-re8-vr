@@ -22,6 +22,7 @@
 #include "gateload.h"
 #include "reload.h"
 #include "shells.h"
+#include "sides.h"
 #include "switches.h"
 
 namespace vr8::handpose {
@@ -57,7 +58,7 @@ struct PoseFile {
     float checked_at = -100.0f;
     unsigned version = 0;           // +1 each time it is read anew
 };
-std::map<std::string, PoseFile> g_files;   // key: "<hand>|<name>"
+std::map<std::string, PoseFile> g_files;   // key: "<hand>|<name>", "<hand>m|<name>" = read from the other hand's joints, mirrored
 
 std::wstring guns_dir() {
     wchar_t exe[MAX_PATH]{};
@@ -90,7 +91,8 @@ bool same_name(const std::string& a, const char* b) {
     return i == a.size() && b[i] == 0;
 }
 
-void read_file(Hand side, const std::string& name, PoseFile& f) {
+void read_file(Hand side, const std::string& name, PoseFile& f, bool mirrored) {
+    const int from = mirrored ? 1 - side : side;   // whose joints the file names
     const std::wstring path = guns_dir() + widen(safe_name(name)) + L".json";
     std::error_code ec;
     const bool exists = std::filesystem::exists(path, ec) && !ec;
@@ -113,8 +115,9 @@ void read_file(Hand side, const std::string& name, PoseFile& f) {
         for (const auto& [joint, angles] : joints->obj) {
             if (angles.kind != json::Value::ARR || angles.arr.size() < 3) continue;   // null = not held
             for (int i = 0; i < FINGER_JOINTS; ++i) {
-                if (!same_name(joint, JOINT_NAMES[side][i])) continue;
+                if (!same_name(joint, JOINT_NAMES[from][i])) continue;
                 fresh.q[i] = euler_deg_to_quat((float)angles.arr[0].n, (float)angles.arr[1].n, (float)angles.arr[2].n);
+                if (mirrored) fresh.q[i] = sides::mirrored_turn(fresh.q[i]);
                 if (!fresh.has[i]) ++fresh.count;
                 fresh.has[i] = true;
             }
@@ -122,17 +125,21 @@ void read_file(Hand side, const std::string& name, PoseFile& f) {
     }
     // (2026-12-11: the Hand poses tab rewrites a file up to 20 times a second while a slider is dragged: one line per 50 reads)
     if (fresh.version <= 1 || fresh.version % 50 == 0)
-        LOGI("%s handpose: '%s' read (%d %s finger joints, read %u times)", TAG, name.c_str(), fresh.count, HAND_NAME[side], fresh.version);
+        LOGI("%s handpose: '%s' read (%d %s finger joints%s, read %u times)", TAG, name.c_str(), fresh.count, HAND_NAME[from], mirrored ? ", mirrored onto the other hand" : "", fresh.version);
     f = fresh;
 }
 
-// the file of that name for that hand, looked at again when due; nullptr = none, or none of that hand's joints in it
+// the file of that name for that hand, looked at again when due; nullptr = none, or none of that hand's joints in it.
+// 2026-12-30 (RE8-273, RE8-274): every pose with a gun is kept for the gun in the RIGHT hand. With it in the left one each hand takes the
+// other's joints, mirrored as holds are (sidestable.h): the skeleton's two hands are each other's exact mirror that way, 15 joint pairs
+// 0.0 degrees and 0.0 mm apart [measured 2026-12-30, tools/sim/q_mirror_joints.lua]
 const PoseFile* file_for(Hand side, const std::string& name) {
-    auto& f = g_files[std::string(side == LEFT ? "l|" : "r|") + name];
+    const bool mirrored = sides::flipped();
+    auto& f = g_files[std::string(side == LEFT ? "l" : "r") + (mirrored ? "m|" : "|") + name];
     const float now = now_s();
     if (now - f.checked_at >= (f.exists ? RECHECK_S : MISSING_RECHECK_S)) {
         f.checked_at = now;
-        read_file(side, name, f);
+        read_file(side, name, f, mirrored);
     }
     return (f.exists && f.count > 0) ? &f : nullptr;
 }
@@ -275,7 +282,7 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
     const PoseFile* fb = nullptr;
     float k = 0.0f;
     std::string ease_key = name;
-    if (side == LEFT && !spot.empty() && !switches::off("partmove")) {
+    if (side == sides::work_hand().hand && !spot.empty() && !switches::off("partmove")) {
         std::string move, move_spot;
         float frame = 0.0f;
         int steps = 0;
@@ -433,6 +440,7 @@ void pose() {
         return;
     }
     const std::string gun = g.kind != nullptr ? g.kind->name : g.id;
+    const Hand worker = (Hand)sides::work_hand().hand, holder = (Hand)sides::gun_hand().hand;   // left and right, or the other way round for the spare
 
     std::string lspot;
     auto lchain = left_chain(lspot);
@@ -445,20 +453,20 @@ void pose() {
         int as = 0;
         if (puppet::on() && !switches::off("approach") && approach::live_move(am, aspot, af, as) && !aspot.empty()) { lspot = aspot; lchain = {aspot}; }
     }
-    g_at[LEFT] = lspot;
-    if (puppet::show_spot(LEFT, shown)) { lspot = shown; lchain = {shown}; }
-    run_hand(LEFT, gun, lchain, lspot, "", player.transform);
+    g_at[worker] = lspot;
+    if (puppet::show_spot(worker, shown)) { lspot = shown; lchain = {shown}; }
+    run_hand(worker, gun, lchain, lspot, "", player.transform);
 
-    const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
+    const bool trigger = bridge::read(sides::gun_hand().trigger) > TRIGGER_DOWN;
     std::vector<std::string> rchain;
     std::string rspot;
     // 2026-12-25 (RE8-224): the right hand off the Wolfsbane's grip, loading it: never the grip's own pose
     const bool loading = gateload::right_free();
     if (loading) { rspot = gateload::rounds() > 0 ? "round in hand" : "loading"; rchain.push_back(rspot); }
     else if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
-    g_at[RIGHT] = rspot;
-    if (puppet::show_spot(RIGHT, shown)) { rspot = shown; rchain = {shown}; }
-    run_hand(RIGHT, gun, rchain, rspot, loading ? std::string() : gun, player.transform);
+    g_at[holder] = rspot;
+    if (puppet::show_spot(holder, shown)) { rspot = shown; rchain = {shown}; }
+    run_hand(holder, gun, rchain, rspot, loading ? std::string() : gun, player.transform);
 }
 
 } // namespace vr8::handpose

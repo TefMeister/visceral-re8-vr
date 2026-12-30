@@ -119,6 +119,7 @@
 #include "rec.h"
 #include "sleephands.h"
 #include "spinestill.h"
+#include "sides.h"
 #include "switches.h"
 #include "haptics.h"
 #include "smoothgate.h"
@@ -203,7 +204,8 @@ void on_prepare_rendering() {
     if (!switches::off("partmove") && !switches::off("leftgrip")) partmove::pose();   // 2026-12-14 (RE8-140): the part's pull, before the hands read it
     breech::pose();                                    // 2026-12-25 (RE8-224): the open drum / barrel, before the hands read it
     if (boltright_on) boltright::hand();               // ... and the right hand on the bolt as far as it is pulled now
-    if (holsters::aim_back()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
+    if (holsters::aim_back() || sides::flipped()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // (RE8-273: with the spare out and the right hand empty RG works on the spare)
+    // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun
     steer::pose();                                     // 2026-12-27 (RE8-346): the left hand steers a long gun held at its front: the word for the script

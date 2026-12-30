@@ -10,6 +10,7 @@
 #include "bridge.h"
 #include "gun.h"
 #include "puppet.h"
+#include "sides.h"
 #include "ready.h"
 
 namespace vr8::fireclip {
@@ -186,7 +187,7 @@ void frame() {
     find_motions();
     {   // which clip is this gun's shot, and is it on the gun now (kick.h)
         if (gun::now().generation != g_shot_gun_generation) { g_shot_gun_generation = gun::now().generation; g_shot_ids.clear(); g_seen_gid = 0; }
-        const bool trigger = bridge::read(bridge::S_R_TRIGGER) > TRIGGER_DOWN;
+        const bool trigger = bridge::read(sides::gun_hand().trigger) > TRIGGER_DOWN;
         if (trigger && !g_trigger_was) g_trigger_at = now_s();
         g_trigger_was = trigger;
         MO* l0 = layer(g_gun_motion, 0);

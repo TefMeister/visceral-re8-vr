@@ -737,6 +737,7 @@ bool controller_world(bool right, Vec3& p, Quat& q) {
     if (rq.x * rq.x + rq.y * rq.y + rq.z * rq.z + rq.w * rq.w < 0.5f) return false;   // the bridge has no turn for it
     return room_point({bridge::read_at(at, 0), bridge::read_at(at, 1), bridge::read_at(at, 2)}, p) && room_turn(rq, q);
 }
+MO* ik_gun() { return gun_ik(); }
 MO* ik_work() { return work_ik(); }
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }

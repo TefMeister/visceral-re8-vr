@@ -15,6 +15,8 @@
 #include "pool.h"
 #include "puppet.h"
 #include "ready.h"
+#include "sides.h"
+#include "reload.h"
 #include "switches.h"
 #include "things.h"
 
@@ -139,7 +141,7 @@ MO* slot_item(int s, const char* who) {
 // 2026-12-25 (RE8-270): and the item must be one too: with the knife in hand a bomb's spot put the knife away instead of giving the bomb.
 bool in_hand(MO* item) {
     auto* td = is_managed(item) ? item->get_type_definition() : nullptr;
-    if (td == nullptr) return false;
+    if (td == nullptr || gun::now().left) return false;   // (the spare in the left hand is not in this one)
     if (item == gun::now().core) return true;
     const things::Copy* thing = thing_in_hand();
     if (thing != nullptr && thing->thing == Thing::KNIFE) return td->is_derived_from("app.WeaponMeleeCore");
@@ -320,7 +322,10 @@ void frame() {
     g_in_d = g_in >= 0 ? d[g_in] : -1.0f;
     // DC-005 (2026-12-25): not in a film and not behind one of the game's screens
     // 2026-12-25 (RE8-224): nor while the right hand loads the Wolfsbane: its RG at the hip takes rounds
-    const bool closed = !awake || bridge::flag(bridge::S_CUTSCENE) || ready::now().screen_open || gateload::active();
+    // 2026-12-30 (RE8-273): nor in the ammo pouch while the spare in the left hand waits for its magazine: the pouch and the left hip are one place,
+    // and that hand's RG there takes the magazine. With a magazine in the spare the left hip is a holster as ever
+    const bool pouch = sides::flipped() && reload::in_pouch() && !reload::mag_seated();
+    const bool closed = !awake || bridge::flag(bridge::S_CUTSCENE) || ready::now().screen_open || gateload::active() || pouch;
     backspots::right_hand(!closed && g_right_in >= SPOTS ? g_right_in - SPOTS : -1);
     // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
     const bool rg = bridge::flag(bridge::S_R_GRIP);

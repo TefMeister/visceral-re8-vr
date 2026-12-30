@@ -45,6 +45,7 @@ void find_hand_iks();     // looks the two hand IKs up now (wall.h needs them wi
 // 2026-12-30 (sides.h): THE WORK HAND: the one that works on the gun in hand: the left one, and the right one on a gun in the left hand
 bool real_work_hand(Vec3& world);                    // its controller in the game world (the app's hand while puppet is on)
 bool controller_work(Vec3& world);                   // ... never the puppet
+MO* ik_gun();    // ... of the hand that HOLDS the gun
 MO* ik_work();                                       // its hand IK, and that IK's target as it stands right now
 bool ik_target_work(Vec3& p, Quat& q);
 bool app_has_hand();                                 // the app (puppet.h) holds the work hand: it only ever holds the left one

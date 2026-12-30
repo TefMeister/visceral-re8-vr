@@ -72,7 +72,7 @@ void take(const std::string& who) {
 }
 void put_back(const char* why) {
     ++g_back;
-    if (gun::now().transform == nullptr) gunpick::put_away("med");   // (a weapon the game has put there meanwhile stays)
+    if (!gun::in_right()) gunpick::put_away("med");   // (a weapon the game has put there meanwhile stays)
     sleep(g_item);
     g_item = nullptr;
     LOGI("%s med: the bottle is out of the hand (%s)", TAG, why);
@@ -128,7 +128,7 @@ void frame() {
     in.ask = g_ask && !g_pending;
     in.rt = bridge::flag(bridge::S_R_TRIGGER);
     in.in_play = bridge::live() && player.hands_are_players && !player.screen_open && !bridge::flag(bridge::S_CUTSCENE);
-    in.weapon = gun::now().transform != nullptr;
+    in.weapon = gun::in_right();
     in.shown = g_bottle.held && shown(g_item);
     if (g_bottle.drinking && (g_count_at < 0.0f || now - g_count_at >= COUNT_EVERY_S)) { g_count_at = now; g_count = things::count(things::Thing::MED); }
     in.count = g_bottle.drinking ? g_count : -1;

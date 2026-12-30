@@ -56,6 +56,12 @@ int main() {
             check(r.step(false, false, true, true, true, false).release, "pressed again with the hand on it: out");
             check(!r.step(false, false, true, true, true, false).release, "still down the next frame: once only");
         }
+        // the spare in the left hand (RE8-273, Tefa 2026-12-30: "RG + B on the gun ejects the mag"): the working hand on it, its grip held
+        { Rule r; const auto a = r.step(true, true, false, false, true, false, true, true); check(a.release && !a.by_trigger, "the spare: RG on the gun and B's tap: its magazine goes"); }
+        { Rule r; const auto a = r.step(true, true, false, true, true, false, true, true); check(a.release, "the spare: the same with the hand on the magazine itself"); }
+        { Rule r; const auto a = r.step(true, true, false, false, true, false, true, false); check(!a.release, "the spare: B with the hand away from the gun does nothing"); }
+        { Rule r; const auto a = r.step(true, true, false, true, false, false, true, true); check(!a.release, "the spare: B with RG not held does nothing"); }
+        { Rule r; const auto a = r.step(true, false, true, true, true, false, true, true); check(!a.release, "the spare: a trigger does nothing to its magazine"); }
         { Rule r; const auto a = r.step(false, true, false, false, false, true); check(a.release && !a.by_trigger, "the switch off: B on a long gun too, as before"); }
     }
     // RE8-227 + RE8-295: how much the gun hand is smoothed; never melee

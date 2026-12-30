@@ -3,6 +3,9 @@
 
 #include "bridge.h"
 #include "jointwriter.h"
+#include "medhand.h"
+#include "sides.h"
+#include "spare.h"
 #include "ready.h"
 
 #include <cstring>
@@ -102,15 +105,22 @@ void clear() {
         g_now.generation = next;
     }
     g_go = nullptr;
+    sides::gun_is_in(false);
 }
 } // namespace
 
 void refresh() {
     const auto& player = ready::now();
-    if (player.player == nullptr || !bridge::flag(bridge::S_WEAPON)) { clear(); g_looked = -1000.0f; return; }
+    // 2026-12-30 (RE8-273): the right hand empty and the spare in the left one: the spare is the gun that is worked on, everything here
+    // describes it, and sides.h turns the work round. Something in the right hand (the med bottle too): that hand cannot work on it
+    const auto& sp = spare::now();
+    const bool right = bridge::flag(bridge::S_WEAPON), left = !right && sp.out && !medhand::held();
+    if (player.player == nullptr || !(right || left)) { clear(); g_looked = -1000.0f; return; }
+    if (left != g_now.left) g_looked = -1000.0f;
     if (now_s() - g_looked < LOOK_S && is_managed(g_go) && is_managed(g_now.transform)) return;
     g_looked = now_s();
-    MO* go = find_gun_object(player.player);
+    MO* go = left ? sp.object : find_gun_object(player.player);
+    if (left) g_core = sp.core;
     if (go == nullptr) { clear(); return; }
     bool custom = false;
     if (is_managed(g_core) && dyn_value(g_core, "get_customizeMagazine", &custom, sizeof custom) && custom != g_now.custom_mag && go == g_go)
@@ -122,6 +132,8 @@ void refresh() {
     ++g_now.generation;
     g_go = go;
     g_now.object = go;
+    g_now.left = left;
+    sides::gun_is_in(left);
     g_now.core = is_managed(g_core) ? g_core : nullptr;
     g_now.transform = dyn_ptr(go, "get_Transform");
     const std::string raw = read_string(dyn_ptr(go, "get_Name"));
@@ -140,10 +152,10 @@ void refresh() {
     g_now.magazine2 = jointwriter::joint_by_name(g_now.transform, L"Magazine_second");
     g_now.custom_mag = custom;
     static std::set<std::string> told;   // one line per gun per launch
-    if (told.insert(g_now.id).second)
-        LOGI("%s gun: %s (%s)%s; joints: Slide %s, Magazine %s, Magazine_second %s; magazine %s", TAG,
+    if (told.insert(g_now.id + (left ? " left" : "")).second)
+        LOGI("%s gun: %s (%s)%s%s; joints: Slide %s, Magazine %s, Magazine_second %s; magazine %s", TAG,
              g_now.kind != nullptr ? g_now.kind->name : "NOT IN THE TABLE", g_now.id.empty() ? "(no name)" : g_now.id.c_str(),
-             g_now.transform != nullptr ? "" : " NO TRANSFORM", g_now.slide ? "found" : "none",
+             g_now.transform != nullptr ? "" : " NO TRANSFORM", left ? ", the spare in the LEFT hand" : "", g_now.slide ? "found" : "none",
              g_now.magazine ? "found" : "none", g_now.magazine2 ? "found" : "none", custom ? "custom (high-capacity)" : "normal");
 }
 

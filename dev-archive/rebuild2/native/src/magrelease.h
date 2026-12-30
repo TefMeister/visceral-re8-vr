@@ -7,6 +7,8 @@
 //   A PISTOL      right B (its tap, bbutton.h), hand under it or not: as it was.
 //   A LONG GUN    the left hand ON the magazine (docked on its zone, LG held) and the LEFT TRIGGER pressed: the magazine comes
 //                 out onto the hand. B does nothing to a long gun's magazine. No hand on it = it stays in.
+//   THE SPARE       (2026-12-30, RE8-273; Tefa: "RG + B on the gun ejects the mag"): the gun is in the left hand, the right one works on it: B's
+//                 tap counts only with that hand ON the gun, any part of it, its grip held. B away from the gun does nothing to it.
 // Everything after the release is reload.cpp's as before (the pull, the spare, the drop, the rounds kept).
 // Switch "ltrelease" in off.txt: B on every gun, as before 2026-12-26.
 #pragma once
@@ -22,9 +24,11 @@ class Rule {
 public:
     // pistol: gun::Shape::PISTOL; b_tap: B's tap this frame; lt: the left trigger now; on_mag: the left hand is docked on the
     // magazine's zone; lg: the left grip is held; old_rule: the switch is off
-    Asked step(bool pistol, bool b_tap, bool lt, bool on_mag, bool lg, bool old_rule) {
+    // spare: the gun is the one in the left hand; on_gun: the working hand is docked on a part of it
+    Asked step(bool pistol, bool b_tap, bool lt, bool on_mag, bool lg, bool old_rule, bool spare = false, bool on_gun = false) {
         const bool lt_pressed = lt && !lt_was_;
         lt_was_ = lt;
+        if (spare) return {b_tap && on_gun && lg, false};
         if (pistol || old_rule) return {b_tap, false};
         return {lt_pressed && on_mag && lg, true};
     }

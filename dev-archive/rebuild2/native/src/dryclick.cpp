@@ -12,6 +12,7 @@
 #include "paths.h"
 #include "rack.h"
 #include "ready.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <mmsystem.h>
@@ -55,7 +56,7 @@ void frame() {
     const bool blocked = bridge::flag(bridge::S_BLOCK_FIRE);   // this frame's word: rack, breech and gateload have run
     const bool can = player.hands_are_players && !player.screen_open && g.transform != nullptr && g.kind != nullptr && g.kind->reload != gun::Reload::NONE &&
                      !(gateload::ours() && blocked) && !boltright::active();
-    const auto says = g_dry.step(bridge::flag(bridge::S_R_TRIGGER), can, blocked, can ? ammo::loaded() : -1, gunfoley::shot_sounds(), now_s());
+    const auto says = g_dry.step(bridge::flag(sides::gun_hand().trigger), can, blocked, can ? ammo::loaded() : -1, gunfoley::shot_sounds(), now_s());
     if (says == gunsoundsmath::Dry::Says::NOTHING) return;
     if (says == gunsoundsmath::Dry::Says::GAME_SPOKE) {
         ++g_left_to_the_game;

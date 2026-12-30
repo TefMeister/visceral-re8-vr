@@ -228,3 +228,29 @@ in hand. Since then `playround.gun()` checks which gun arrived and `testq.py run
 (`app.WeaponCore, String, app.EquipSlot`) instead of its number. Only the number form has to find it in `ManagedWeapons`. The weapon
 objects are called `ri3046_Inventory`, and `app.InventoryManager` keeps an `InventoryInstanceHolder`, so every carried gun probably has its
 object from the start `[hypothesis]`. If so, the spare needs no draw in the right hand first. Next: try that form on a gun that was never drawn.
+
+## 11. The spare itself, 2026-12-30 late: built in two parts, NOT RUN
+
+**A carried gun has its body from the start** `[verified-live 2026-12-30, n=1 run: the M1897, never drawn in that run]`: `ri3036_Inventory`, draw on, update on,
+not in `ManagedWeapons`. So the hypothesis at the end of section 10 holds for the object; whether the weapon form of `equipWeaponOther` mounts it is
+still to be tried. The weapon IS the case's item (`app.WeaponGunCore`, derived from the item class); its body is found through the `Mesh` field's object
+(`weaponRefContainer` reads nil). A pistol that was drawn and put away: draw off, update off, managed.
+
+**Part one (pushed):** `sparerule.h` (which pistol, 18 checks), `spare.cpp` (LG at the left back spot takes it out and puts it back; mounted by the weapon form
+on the game's left-hand mounting, then set to the gun's OWN right-hand mounting, mirrored; the last spare kept in `spare.txt`; switch `spare`). The left back spot
+is the spare's alone: the journal's ask and the right hand's use there are gone.
+
+**Part two (this save):** the right hand empty and the spare out = `gun::now()` describes the spare (`left` = true) and `sides::gun_is_in(true)` turns the work
+round. With the med bottle in the right hand, or anything else, it does not. What follows the gun's hand now: the trigger's reading, the dry click, the fire
+animation, the kick, the finger on the trigger, the fingers stopping on the gun, the hand poses, the smoothing. The magazine: RG on the gun + B lets it go, B
+away from the gun does nothing, no second magazine in the hand. While its magazine is out, RG at the left hip is the pouch and the holster stands down
+(section 10's idea, built; TELL TEFA).
+
+**The two hands of Ethan's skeleton are each other's exact mirror** `[measured 2026-12-30, q_mirror_joints.lua: 15 joint pairs]`: by the same rule as the holds
+(place x flipped, turn y and z flipped), 0.0 mm apart in all 15, 0.0 degrees in 13, the wrist 0.5 and the last index joint 0.3. So a pose kept for one hand
+is put on the other by that rule: section 10's hypothesis about the finger joints is confirmed for the rest pose.
+
+**Robot, step 1's round (right-handed play unchanged), the step 1 test DLL:** see the end of this section for the count.
+
+**NOT built yet:** LT does not fire the spare. Both pistols' rounds over a load. The parts that still name a side: nodock, steer, breech, shells, boltright,
+gateload, puppet, wall. `seconds.py back` tests the journal at the left back spot: out of date.

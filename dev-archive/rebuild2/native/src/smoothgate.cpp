@@ -16,6 +16,7 @@
 #include "reload.h"
 #include "shells.h"
 #include "smoothmath.h"
+#include "spare.h"
 #include "switches.h"
 #include "thingslist.h"
 
@@ -76,6 +77,7 @@ smoothmath::Held held_now(const gun::Now& g) {
     using smoothmath::Held;
     using things::Thing;
     if (medhand::held()) return Held::OTHER;
+    if (g.left) return Held::BARE;   // 2026-12-30 (RE8-273): the gun is the spare, in the other hand
     if (g.transform == nullptr) return bridge::flag(bridge::S_WEAPON) ? Held::OTHER : Held::BARE;   // the script sees a weapon the plugin does not: not bare
     if (g.core != nullptr) return Held::GUN;
     const things::Copy* c = things::of_object(g.id.c_str());
@@ -116,10 +118,17 @@ void frame() {
     l.in_play = n.in_play; l.puppet = n.puppet;
     l.asleep = bridge::flag(bridge::S_LEFT_ASLEEP);
     l.busy = left_busy();
-    const float left = smoothmath::left_free(l, g_set);
+    float left = smoothmath::left_free(l, g_set);
+    // RE8-273: the spare in the left hand is a gun in a hand: smoothed as the right hand's pistol is, a quarter of it with the other hand on it
+    if (spare::now().out) {
+        smoothmath::Now h;
+        h.held = smoothmath::Held::GUN; h.in_play = n.in_play; h.asleep = l.asleep; h.puppet = n.puppet; h.pistol = true;
+        h.left_on_gun = g.left && n.left_on_gun;
+        left = smoothmath::strength(h, g_set);
+    }
     bridge::write(bridge::S_SMOOTH_FREE_L, left);
     if (left != g_said_left) {
-        if (g_said_left >= 0.0f || left > 0.0f) LOGI("%s smoothgate: the free left hand is %s (strength %.1f)", TAG, left > 0.0f ? "smoothed" : "RAW", left);
+        if (g_said_left >= 0.0f || left > 0.0f) LOGI("%s smoothgate: the left hand, %s, is %s (strength %.1f)", TAG, spare::now().out ? "with the spare in it" : "free", left > 0.0f ? "smoothed" : "RAW", left);
         g_said_left = left;
     }
     if (s != g_said || n.held != g_said_held || (s > 0.0f && id != g_said_gun)) {   // one line when it changes: the guns-only proof is this pair of lines

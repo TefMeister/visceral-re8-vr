@@ -597,3 +597,8 @@ half a minute after the start, not at the close `[measured, n=2]`.
 - Right-hand mounting to left-hand mounting: mirror across the gun's x, place (-x, y, z), turn (x, -y, -z, w). On the Wolfsbane (the
   one gun with both) this lands 15.4 degrees from the game's own left mounting, 146.1 without it `[verified-numerically 2026-12-30, n=1 gun]`.
   Euler order of the mountings: q = qy * qx * qz. Our code for it: `native/src/sidestable.h`.
+- A carried gun has its body object without ever being drawn: `ri3036_Inventory` (M1897), draw and update on, not in `ManagedWeapons`
+  `[verified-live 2026-12-30, n=1]`. The weapon object IS the case's item (`app.WeaponGunCore`); its body = the `Mesh` field's GameObject
+  (`weaponRefContainer` reads nil) `[verified-live 2026-12-30, n=1]`.
+- The player skeleton's left and right arm, hand and finger joints are exact mirrors: local place (-x, y, z), local turn (x, -y, -z, w)
+  `[measured 2026-12-30: 15 pairs, 0.0 mm, at most 0.5 degrees]`.

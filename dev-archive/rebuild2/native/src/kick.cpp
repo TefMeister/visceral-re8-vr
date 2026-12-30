@@ -122,7 +122,7 @@ void pose() {
     const Key k = at(keys_for(number), frame);
     if (k.back == 0.0f && k.up == 0.0f && k.pitch == 0.0f) { g_wrote = false; return; }
     leftgrip::find_hand_iks();
-    MO* ik = leftgrip::ik_right();
+    MO* ik = leftgrip::ik_gun();   // the hand that holds the gun (sides.h)
     MO* target = ik != nullptr ? field_obj(ik, "Target") : nullptr;
     Vec3 p{};
     Quat q{}, gq{};

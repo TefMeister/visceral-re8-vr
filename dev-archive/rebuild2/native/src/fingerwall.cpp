@@ -18,6 +18,7 @@
 #include "paths.h"
 #include "pool.h"
 #include "ready.h"
+#include "sides.h"
 #include "switches.h"
 #include "wall.h"
 
@@ -408,7 +409,7 @@ void pose() {
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
             // RE8-209: the right index's trigger pull rides on its bend (jointwriter takes one extra turn a joint a frame)
-            const float total = g_bend[s][f] + (s == 1 && f == 0 ? trigger::finger_deg() : 0.0f)
+            const float total = g_bend[s][f] + (s == sides::gun_hand().hand && f == 0 ? trigger::finger_deg() : 0.0f)
                               + (s == 1 && f == FINGERS - 1 ? bbutton::thumb_deg() : 0.0f);   // RE8-246 T1: the thumb's flick off B
             if (std::fabs(total) < BEND_ASK_MIN) continue;
             for (int b = 0; b < BONES; ++b) {
@@ -444,8 +445,9 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     // 2026-12-19 (RE8-208, Tefa: "rework the right hand as well to not clip through the weapon at all"): the RIGHT hand on
     // its gun the same way: its fingers close onto the grip and stop on it; its index (the trigger finger) is only kept out
     // of the metal, never closed onto it
-    const Gaps& gg = s == 0 ? g_gun_gaps : g_gun_gaps_r;
-    const bool gun_side = s == 0 ? g_wrap : g_right_gun;
+    const bool worker = s == sides::work_hand().hand;   // (g_gun_gaps, g_wrap: the hand that works on the gun; the ..._r: the one that holds it)
+    const Gaps& gg = worker ? g_gun_gaps : g_gun_gaps_r;
+    const bool gun_side = worker ? g_wrap : g_right_gun;
     const bool trigger_finger = s == 1 && f == 0;
     if (gun_side && gg.with[f] >= 0 && gg.gap[f] < WRAP_REACH_M && !(trigger_finger && gg.gap[f] >= 0.0f)) {
         const float gm = gg.gap[f] * 1000.0f;
@@ -544,13 +546,13 @@ void after_flush() {
     g_right_gun = gn > 0 && gun::now().transform != nullptr;
     if (g_right_gun) {
         const Arm* none = nullptr; (void)none;
-        g_gun_gaps_r = measure_tubes(arm[1], gl, gn, 1);
+        g_gun_gaps_r = measure_tubes(arm[sides::gun_hand().hand], gl, gn, 1);
     }
     if (have_shell) gl[gn++] = shell;
     // RE8-199: WRAP while the left hand holds a part of the gun (LG on a zone) or a magazine
     // (also while the app holds its puppet hand's LG: a hold being tuned closes the fingers; letting go of it releases them)
     g_wrap = gn > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f || (puppet::on() && puppet::lg()) || have_shell);
-    if (g_wrap) g_gun_gaps = measure_tubes(arm[0], gl, gn, 1);   // the outer two bones: they close onto it
+    if (g_wrap) g_gun_gaps = measure_tubes(arm[sides::work_hand().hand], gl, gn, 1);   // the outer two bones: they close onto it
     if (g_wrap_was && !g_wrap) { g_release_at = now_s(); for (int f = 0; f < FINGERS; ++f) g_release_from[f] = g_bend[0][f]; }
     if (g_wrap) g_release_at = -100.0f;
     g_wrap_was = g_wrap;

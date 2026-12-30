@@ -7,6 +7,7 @@
 #include "gun.h"
 #include "jointwriter.h"
 #include "paths.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <cmath>
@@ -50,7 +51,7 @@ void pose() {
     const float now = now_s();
     const float dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, now - g_last);
     g_last = now;
-    g_held = bridge::read(bridge::S_R_TRIGGER) > 0.5f && !gateload::active();   // 2026-12-25 (RE8-224): RT puts a round in then
+    g_held = bridge::read(sides::gun_hand().trigger) > 0.5f && !gateload::active();   // 2026-12-25 (RE8-224): RT puts a round in then
     const float span = g_held ? g_set[2] : g_set[3];
     const float step = span > 0.005f ? dt / span : 1.0f;
     g_run = g_held ? std::fmin(1.0f, g_run + step) : std::fmax(0.0f, g_run - step);
