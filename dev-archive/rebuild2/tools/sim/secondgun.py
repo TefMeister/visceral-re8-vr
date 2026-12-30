@@ -29,6 +29,9 @@ def drawn_cm():
     """how far the M1911 is from the left hand as the frame is DRAWN: the shotgun's body motion carries the hand's weapon joint away and the mod puts it back before the drawing"""
     ask("q_wep_when.lua"); time.sleep(0.4); l = [x for x in ask("q_wep_when.lua").split("\n") if x.startswith("LockScene post")]
     return float(l[-1].split("the gun ")[1].split(" ")[0]) if l else -1.0
+def reslot(item, spot=2032792067):
+    """a gun a check took out of its holster goes back into it (the right shoulder unless said): the next check counts on it (2026-12-30: spareaside met the LEMI still in the hand)"""
+    return probe.run(open(os.path.join(HERE, "q_slot.lua"), encoding="utf-8").read().replace("0 --[[ID]]", str(item)).replace("2032792067 --[[HASH]]", str(spot))).strip().split("\n")[-1]
 def unslot(item): return probe.run(open(os.path.join(HERE, "q_unslot.lua"), encoding="utf-8").read().replace("0 --[[ID]]", str(item))).strip().split("\n")[-1]
 def spare(): return evp.fresh_state().get("spare") or {}
 def spot():

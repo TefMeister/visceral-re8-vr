@@ -99,7 +99,7 @@ def run():
     for r in list(rows()):
         if "re8.exe" not in subprocess.run("tasklist", capture_output=True, text=True, shell=True).stdout.lower(): print("STOPPED: Village is not running"); return 2
         a = r[2].split()
-        out = subprocess.run([sys.executable, "-u", os.path.join(HERE, a[0] + ".py")] + a[1:], capture_output=True, text=True, errors="replace").stdout
+        out = subprocess.run([sys.executable, "-u", os.path.join(HERE, a[0] + ".py")] + a[1:], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace").stdout   # 2026-12-30: its error text is kept too (RT-074 died without a word)
         keep = os.path.join(HERE, "__pycache__", "testq"); os.makedirs(keep, exist_ok=True)
         open(os.path.join(keep, r[0] + ".txt"), "w", encoding="utf-8").write(out)
         lines = [re.sub(r"^[A-Z]{5,} (?=PASS |FAIL )", "", l) for l in out.split("\n")]   # "MAGSEEN PASS (0 fail)" is a verdict too (2026-12-29)

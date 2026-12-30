@@ -10,7 +10,11 @@
 //                                                              [verified-live 2026-12-30 by hand, n=1 each]
 // One pull = one shot (both pistols are single fire), no faster than the gun's own ShootableTime; the rule is sparerule.h's Trigger.
 // The slide of an empty spare stays back (EmptyIdle) and comes home when it has rounds again (Idle): the game does that for the right hand only.
-// All of it goes through the request gate (RULE 5). Switch "sparefire" in off.txt. [compile-verified 2026-12-30; this file never run]
+// THE PLACE OF THE SHOT. The gate says yes (RULE 5), and the shot is made in the same frame from inside THAT gun's own update, where the game makes its own
+// shots: asked anywhere else, the game's effect maker throws (IndexOutOfRange, in either hand, at nine moments of the frame) and the LEMI has no flash and
+// no smoke; from inside its update both come, in the left hand too [verified-live 2026-12-30, simulator, n=1 each]. The M1911 makes its flash another way and
+// never minded. Only on the main thread (rule 8); not there by the next frame: the shot is made at the gate after all.
+// All of it goes through the request gate (RULE 5). Switch "sparefire" in off.txt. 
 #pragma once
 #include <string>
 

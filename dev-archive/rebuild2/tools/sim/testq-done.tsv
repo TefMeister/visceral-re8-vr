@@ -59,3 +59,18 @@ RT-058	2026-12-30 20:21	2026-12-30 20:42	gripround	leftgrip.cpp; leftgrip.h; app
 RT-059	2026-12-30 20:21	2026-12-30 20:44	rackround SYG-12 empty	partmove.cpp; rack.cpp	pass	PASS (kept 10, the part shut after the rack: True)
 RT-060	2026-12-30 20:21	2026-12-30 20:46	caseround M1897	partmove.cpp; rack.cpp	pass	PASS
 RT-061	2026-12-30 20:21	2026-12-30 20:46	hammerround	partmove.cpp; rack.cpp	pass	PASS
+RT-065	2026-12-30 21:13	2026-12-30 21:13	secondgun	backspots.cpp; backspots.h; spare.cpp; spare.h; sparerule.h	checked by hand	passed by hand on this same test DLL (4cf10004dc8fa11b), 2026-12-30 late
+RT-066	2026-12-30 21:13	2026-12-30 21:13	sparework	backspots.cpp; backspots.h; spare.cpp; spare.h; sparerule.h	checked by hand	passed by hand on this same test DLL (4cf10004dc8fa11b), 2026-12-30 late
+RT-067	2026-12-30 21:13	2026-12-30 21:13	sparework empty	backspots.cpp; backspots.h; spare.cpp; spare.h; sparerule.h	checked by hand	passed by hand on this same test DLL (4cf10004dc8fa11b), 2026-12-30 late
+RT-068	2026-12-30 21:13	2026-12-30 21:13	spareshot	backspots.cpp; backspots.h; kick.cpp; spare.cpp; spare.h; sparefire.cpp; sparefire.h; sparerule.h	checked by hand	passed by hand on this same test DLL (4cf10004dc8fa11b), 2026-12-30 late
+RT-070	2026-12-30 21:13	2026-12-30 21:13	steerround F2	boltright.cpp; plugin.cpp; smoothgate.cpp	dropped	contained in RT-085 (F2 M1897 LEMI)
+RT-076	2026-12-30 21:13	2026-12-30 21:13	magseen LEMI	fireclip.cpp; jointwriter.cpp; jointwriter.h; kick.cpp	dropped	contained in RT-090 (LEMI M1911 SYG-12)
+RT-062	2026-12-30 21:13	2026-12-30 21:15	accround	accuracy.cpp; fireclip.cpp; kick.cpp; plugin.cpp; smoothgate.cpp; sparefire.cpp; sparefire.h	pass	PASS (0 fail)
+RT-063	2026-12-30 21:13	2026-12-30 21:16	medround	backspots.cpp; backspots.h; medhand.cpp	pass	PASS
+RT-064	2026-12-30 21:13	2026-12-30 21:16	healgrab	backspots.cpp; backspots.h; medhand.cpp	pass	PASS
+RT-069	2026-12-30 21:13	2026-12-30 21:17	boltrightround	boltright.cpp; leftgrip.cpp; leftgrip.h; partmove.cpp	pass	PASS
+RT-071	2026-12-30 21:13	2026-12-30 21:18	breechround handcannon	breech.cpp; gateload.cpp	pass	PASS handcannon: 10 of 10 pass
+RT-072	2026-12-30 21:13	2026-12-30 21:20	breechround gm79	breech.cpp; gateload.cpp	pass	PASS gm79: 14 of 14 pass
+RT-073	2026-12-30 21:13	2026-12-30 21:20	breechround wolfsbane	breech.cpp; gateload.cpp	pass	PASS wolfsbane: 10 of 10 pass
+RT-074	2026-12-30 21:13	2026-12-30 21:21	soundround	dryclick.cpp; dryclick.h	dropped	the list called soundround without the check it has to listen to: it printed its manual, the mod was not tested; replaced by the two rows below
+RT-098	2026-12-30 21:21	2026-12-30 21:22	dryround	dryclick.cpp; dryclick.h	checked by hand	PASS by hand on the test DLL 4cf10004dc8fa11b: 1 click empty, none by LT, none loaded

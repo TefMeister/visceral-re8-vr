@@ -61,21 +61,24 @@ struct Scene {
     }
 };
 
-// THE LEFT TRIGGER ON THE SPARE (sparefire.h): one pull = one shot, no faster than `gap_s` apart; a pull made too early goes off when the
+// THE LEFT TRIGGER ON THE SPARE (sparefire.h): one pull = one shot, or, on a gun the game lets fire on (`fires_on`: the M1911, not the LEMI
+// [measured 2026-12-30: enableFullAuto; the right hand does the same]), shots for as long as it is held; never faster than `gap_s` apart; a pull made too early goes off when the
 // gun is ready, if the trigger is still held; a pull made while it cannot fire (a menu, a film) is nobody's, held on or not
 struct Trigger {
     enum class Says { NOTHING, SHOT, EMPTY };
-    bool was = false, waits = false;
+    bool was = false, waits = false, shot_held = false;   // shot_held: this very pull has fired
     float ready_at = -1000.0f;
-    Says step(bool held, bool can, int rounds, float now, float gap_s) {
+    Says step(bool held, bool can, int rounds, float now, float gap_s, bool fires_on = false) {
         const bool pull = held && !was;
         was = held;
-        if (!can || !held) { waits = false; return Says::NOTHING; }
-        if (pull) waits = true;
+        if (!can || !held) { waits = shot_held = false; return Says::NOTHING; }
+        if (pull || (fires_on && shot_held && rounds > 0)) waits = true;   // empty: one click a pull, no more
+        if (pull) shot_held = false;
         if (!waits || now < ready_at) return Says::NOTHING;
         waits = false;
         if (rounds <= 0) return Says::EMPTY;
         ready_at = now + gap_s;
+        shot_held = true;
         return Says::SHOT;
     }
 };

@@ -299,3 +299,38 @@ every moment of the frame. In the same look a real fault showed: the kick read t
 
 **NOT seen:** a hit on an enemy, the flash, the sound by ear, a door, a scene, the LEMI as the spare, anything in the headset. **To tell Tefa:** while the spare is out with its magazine out
 and the right hand is empty, the left hip gives a magazine and no weapon.
+
+## 14. The LEMI as the spare, and the M1911's repeat, 2026-12-30 night (still the church save on the pretend headset)
+
+**A left-hand LEMI had no flash and no smoke.** `spareshot.py lemi` failed (test DLL `4cf10004dc8fa11b`): the bullet left and the round went, then `shoot` threw
+`System.IndexOutOfRangeException` (n=5), so no `shootEnd`, no clip, no kick, no rumble. Where it breaks `[verified-live 2026-12-30, simulator]`:
+- The gun's own `callWeaponEffect` (flash and smoke, no bullet) throws the same thing when a script or our gate asks for it: at nine moments of the frame, in the LEFT hand and in the
+  RIGHT hand alike (n=1 each). So it is not the hand. Flash and smoke fail one by one too, at the effect manager's `requestEffect`.
+- The game's own right-hand shot makes both, no error. The same `callWeaponEffect` asked from INSIDE the gun's own `update` or `lateUpdate` (a hook) makes both as well, in the right hand
+  and in the left (n=1 each). **It is the place in the frame's work it is asked from that decides.** WHY the place matters is not known `[hypothesis: a per-thread or per-update context of the
+  effect system]`.
+- The M1911 never minded: it has a flash of its own (`_VfxMuzzleFlashCustom` set, the LEMI's is nil) `[inferred: it takes the other branch of callWeaponEffect]`.
+
+**Built, compiled, 39 no-game checks pass, NOT RUN at the time of writing (`spare10`, `ef64707bb0d1247e`):** the gate still says yes to a shot; the shot itself is made in the same frame from inside
+that gun's own `update` (hook on `app.WeaponGunCore.update`, main thread only, one shot per yes); if the update does not come by the next frame it is made at the gate after all. This bends rule 8
+("a hook makes no game call") on purpose, for this one call and on the main thread only: anywhere else the LEMI has no flash. A shot that throws after its round has gone still counts as a shot.
+
+**The M1911 fires on while the trigger is held, in the right hand too, with no spare out** `[verified-live 2026-12-30, simulator, n=1 each]`: RT 0.15 s 6 -> 5, 0.40 s 6 -> 4, 1.5 s 6 -> 1; the LEMI one shot a
+pull (0.4 s and 1.5 s: 6 -> 5). It is the game's own rule, `app.WeaponGunCore.enableFullAuto()`: M1911 true, LEMI, M1897 and F2 false. The spare now asks the gun the same question (before: always one a pull).
+
+**Error lines after every load** (about 130, `CharacterUpdater.get_equipController`, null): the spare looked for the hand's equipment before the player's parts were there. Fix in `spare10`: no look until the hands
+have been the player's once after a load.
+
+**Built in `spare9`, never run:** the spare is not drawn while a scene runs or the game moves the arms, and drawn again after.
+
+**Robot, more passes on `4cf10004dc8fa11b`** (n=1 each): `spareload.py` (a load with the spare out: clean, the menu button works with it out), `dryround.py`. The right-handed round so far: accround, medround,
+healgrab, boltrightround, breechround (hand cannon, GM 79, Wolfsbane), dryround pass; 22 still open in the queue. The queue's `soundround` line had no argument and counted as a fail (the list was wrong, mended).
+
+## 15. An idea for the left-handed profile that would save most of section 3 (RE8-274), NOT TRIED
+
+Leave the main gun the game's RIGHT-hand weapon in every respect and only hang its body on the left hand: re-parent it from `R_Wep` to `L_Wep` with the mirrored place. Then the reload moves, the menus, the holster slots, the
+shot, the flash and the sounds stay the game's own right-hand ones, and praydog's aim follows by itself, since it takes the ray from the weapon's own `MuzzleJoint` wherever that hangs
+`[inferred-static: re8_vr.lua]`. What is left for us: `sides::gun_is_in(true)` always on, LT and RT and the two grips swapped where the pad is read (as `menubutton.cpp` does), zones and spots mirrored by the table.
+The trial is written: `tools/sim/mainleft.py` with `q_main_left.lua`; it is run after the right-handed round, since it can disturb the other checks.
+Parts that still name a side (lines): wall 7, shells 7, gateload 7, leftgrip 6, armstretch 6, puppet 4, breech 4, boltright 4, holsters 3, tablets 3, sleephands 3, rec 3, doors 3, bbutton 3, backspots 3, smoothgate 2,
+kick 2, bodyposer 2, and one each in fingerwall, reload, sparefire, options, nodock, medhand, carryarms; steer too.

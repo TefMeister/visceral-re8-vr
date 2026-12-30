@@ -608,3 +608,7 @@ half a minute after the start, not at the close `[measured, n=2]`.
   clear it; `Set(1, nothing)` does `[verified-live 2026-12-30, simulator, n=1]`.
 - **`L_Wep` is moved by the right hand's gun**: at zero on the left hand with the LEMI, 50 cm away with the M1897 `[measured 2026-12-30, simulator]`.
 - **A given or picked up gun goes into the first free quick slot by itself** (the M1911: left hip) `[verified-live 2026-12-30, simulator, n=1]`; `unequipFromQuickSlot(item)` takes it out.
+- **The game's effect maker only works from inside its own update** `[verified-live 2026-12-30, simulator]`: `callWeaponEffect` / `ObjectEffectManager.requestEffect` for the LEMI throws `IndexOutOfRangeException` from a script or a
+  frame callback (nine moments tried, both hands), and works from a hook on that gun's `update` or `lateUpdate`, both hands (n=1 each). Why is not known. The M1911 has its own flash object and works from anywhere.
+- **Which gun fires on while the trigger is held:** `app.WeaponGunCore.enableFullAuto()`: M1911 true; LEMI, M1897, F2 false `[verified-live 2026-12-30]`; M1911 6 -> 1 in 1.5 s, LEMI 6 -> 5 (n=1).
+- `re8_vr.lua` aims from the weapon's own `MuzzleJoint`, wherever it hangs `[inferred-static 2026-12-30]`.

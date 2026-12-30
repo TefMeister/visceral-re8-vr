@@ -14,7 +14,10 @@
 #include "sparerule.h"
 #include "switches.h"
 
+#include <windows.h>
+
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 
@@ -29,6 +32,7 @@ constexpr float MUZZLE_OUT_M = 0.02f;                      // the line starts th
 constexpr float RUMBLE = 1.0f;
 constexpr int MAX_LINES = 60;
 constexpr const char* SHOOT = "shoot(via.Ray, System.Boolean, System.Boolean, System.Boolean)";
+constexpr const char* UPDATE = "update";                    // app.WeaponGunCore's own, once a frame for every gun that is out
 constexpr const char* REQUEST = "requestMotion(app.WeaponCore.MotionID, System.Single)";
 
 struct alignas(16) Ray { float from[4]; float dir[4]; };    // via.Ray: two via.vec3, 16 bytes each
@@ -39,6 +43,12 @@ MO* g_muzzle = nullptr;
 float g_shot_at = -1000.0f;
 int g_stays_open = -1;             // the slide as this part asked for it last: 1 = back (empty), 0 = home, -1 = not asked yet
 int g_lines = 0;
+// a shot the gate has let through, waiting for that gun's own update (set and taken on the main thread; the hook looks at the pointer from any)
+std::atomic<void*> g_due{nullptr};
+unsigned g_due_generation = 0, g_inside = 0, g_at_gate = 0;
+std::atomic<unsigned> g_elsewhere{0};
+DWORD g_main_thread = 0;
+bool g_hook_tried = false, g_hooked = false;
 
 Call& joint_position() { static Call c("via.Joint", "get_Position", 0); return c; }
 Call& joint_rotation() { static Call c("via.Joint", "get_Rotation", 0); return c; }
@@ -65,7 +75,7 @@ bool play(MO* core, const char* clip) {
     return true;
 }
 
-void fire(MO* core, MO* muzzle, unsigned generation) {
+void fire(MO* core, MO* muzzle, unsigned generation, const char* where) {
     const auto& s = spare::now();
     if (!s.out || s.generation != generation || s.core != core || !is_managed(core)) return;   // gone since the pull
     Vec3 p{};
@@ -80,22 +90,53 @@ void fire(MO* core, MO* muzzle, unsigned generation) {
     const int before = ammo::loaded_in(core);
     MO* bullet = nullptr;
     const bool shot = gunpick::call(core, SHOOT, {(void*)&ray, (void*)0, (void*)0, (void*)0}, &bullet);
-    if (!shot) { ++g_failed; LOGW("%s sparefire: the game refused the shot", TAG); return; }
-    gunpick::call(core, "shootEnd", {});
     const int after = ammo::loaded_in(core);
+    if (!shot) {                                       // it threw: with the round gone the bullet had left before that, and it stays a shot
+        ++g_failed;
+        LOGW("%s sparefire: the game broke the shot off (%s): %d -> %d rounds", TAG, where, before, after);
+        if (after >= before) return;
+    }
+    gunpick::call(core, "shootEnd", {});
     play(core, after > 0 ? "Attack" : "LastShoot");
     g_stays_open = after > 0 ? 0 : 1;
     g_shot_at = now_s();
     ++g_shots;
     bridge::pulse(sides::LEFT.hand, RUMBLE);
     if (g_lines++ < MAX_LINES)
-        LOGI("%s sparefire: the %s fires in the left hand (shot %u): %d -> %d rounds%s", TAG, gunpick::name_of_item(s.item), g_shots, before, after, bullet != nullptr ? "" : ", NO BULLET CAME");
+        LOGI("%s sparefire: the %s fires in the left hand (shot %u, %s): %d -> %d rounds%s", TAG, gunpick::name_of_item(s.item), g_shots, where, before, after, bullet != nullptr ? "" : ", NO BULLET CAME");
+}
+
+int pre_update(int argc, void** argv, REFrameworkTypeDefinitionHandle*, unsigned long long) {
+    if (argc < 2 || argv == nullptr || argv[1] == nullptr || argv[1] != g_due.load(std::memory_order_relaxed)) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
+    if (GetCurrentThreadId() != g_main_thread) { ++g_elsewhere; return REFRAMEWORK_HOOK_CALL_ORIGINAL; }   // rule 8: the next frame() sees it is still due
+    g_due.store(nullptr, std::memory_order_relaxed);   // before the shot: whatever that calls, it is one shot
+    ++g_inside;
+    fire((MO*)argv[1], g_muzzle, g_due_generation, "in its own update");
+    return REFRAMEWORK_HOOK_CALL_ORIGINAL;
+}
+void post_nothing(void**, REFrameworkTypeDefinitionHandle, unsigned long long) {}
+
+void hook_once() {
+    if (g_hook_tried) return;
+    g_hook_tried = true;
+    auto* m = API::get()->tdb()->find_method("app.WeaponGunCore", UPDATE);
+    if (m != nullptr) { m->add_hook(pre_update, post_nothing, false); g_hooked = true; }
+    LOGI("%s sparefire: the gun's own update is %s", TAG, m != nullptr ? "watched: the spare's shot is made there" : "NOT FOUND: the shot is made at the gate, the LEMI without a flash");
 }
 } // namespace
 
 void frame() {
     const auto& s = spare::now();
     const bool on = s.out && !switches::off("sparefire");
+    g_main_thread = GetCurrentThreadId();
+    if (on) hook_once();
+    if (void* late = g_due.exchange(nullptr, std::memory_order_relaxed); late != nullptr && s.out && (MO*)late == s.core) {   // last frame's shot was not made in the update
+        MO* gun = s.core;
+        MO* at = g_muzzle;
+        const unsigned generation = s.generation;
+        ++g_at_gate;
+        gate::ask(gate::Kind::SpareShot, [gun, at, generation]() { fire(gun, at, generation, "at the gate"); });
+    }
     if (s.generation != g_generation) {
         g_generation = s.generation;
         g_muzzle = s.out ? jointwriter::joint_by_name(s.transform, L"Muzzle") : nullptr;
@@ -113,12 +154,18 @@ void frame() {
     if (on) {
         if (const auto* own = (const float*)field_data(s.core, "ShootableTime"); own != nullptr && std::isfinite(*own) && *own > 0.0f) gap = std::clamp(*own, GAP_MIN_S, GAP_MAX_S);
     }
-    const auto says = g_trigger.step(held, can, rounds, now_s(), gap);
+    bool fires_on = false;
+    if (on && held) dyn_value(s.core, "enableFullAuto", &fires_on, sizeof fires_on);   // the game's own word, as for the right hand
+    const auto says = g_trigger.step(held, can, rounds, now_s(), gap, fires_on);
     MO* core = s.core;
     if (says == sparerule::Trigger::Says::SHOT) {
         MO* muzzle = g_muzzle;
         const unsigned generation = s.generation;
-        gate::ask(gate::Kind::SpareShot, [core, muzzle, generation]() { fire(core, muzzle, generation); });
+        gate::ask(gate::Kind::SpareShot, [core, muzzle, generation]() {
+            if (!g_hooked) { fire(core, muzzle, generation, "at the gate"); return; }
+            g_due_generation = generation;
+            g_due.store((void*)core, std::memory_order_relaxed);
+        });
         return;
     }
     if (says == sparerule::Trigger::Says::EMPTY) {
@@ -142,8 +189,8 @@ bool shot(float& frame) {
 }
 
 std::string state_json() {
-    char t[160];
-    std::snprintf(t, sizeof t, ",\"sparefire\":{\"shots\":%u,\"dry\":%u,\"failed\":%u,\"open\":%d,\"rounds\":%d}", g_shots, g_dry, g_failed, g_stays_open,
+    char t[240];
+    std::snprintf(t, sizeof t, ",\"sparefire\":{\"shots\":%u,\"dry\":%u,\"failed\":%u,\"open\":%d,\"inside\":%u,\"at_gate\":%u,\"elsewhere\":%u,\"rounds\":%d}", g_shots, g_dry, g_failed, g_stays_open, g_inside, g_at_gate, g_elsewhere.load(),
                   spare::now().out ? ammo::loaded_in(spare::now().core) : -1);
     return t;
 }
