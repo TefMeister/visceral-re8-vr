@@ -154,6 +154,13 @@ bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation) {
     return true;
 }
 
+bool joint_local_now(MO* joint, const Vec3& position, const Quat& rotation) {
+    if (joint == nullptr || !is_managed(joint) || !finite3(position) || !finite4(rotation)) return false;
+    if (!joint_set_local_position().set_value(joint, &position) || !set_local_rotation().set_value(joint, &rotation)) return false;
+    ++g_written;
+    return true;
+}
+
 bool asked_hand_target(MO* ik, Vec3& position) {
     const HandAsk* first = nullptr;
     for (const auto& a : g_hand_asks)

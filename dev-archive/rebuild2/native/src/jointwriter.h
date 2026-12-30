@@ -84,6 +84,8 @@ void ask_bone_place(Owner owner, MO* joint, const Vec3& local_position, MO* ik);
 // read the moved target (the left hand's dock measures from the gun hand); the arm is solved again at the flush. Only
 // for a part that runs BEFORE every part that reads that target (plugin.cpp's order). false = could not be written.
 bool move_hand_target_now(MO* ik, const Vec3& position, const Quat& rotation);
+// a joint's place and turn on its parent, written at once: for what every later part of this frame reads (2026-12-30, spare::pose: the left hand's weapon joint)
+bool joint_local_now(MO* joint, const Vec3& position, const Quat& rotation);
 
 // 2026-12-16 (fingerwall.h, RE8-164 stage 3): AN EXTRA TURN on top of a joint's local rotation, whoever has the joint
 // this frame: rule 3 stays whole (still one WRITE per joint), the extra is multiplied in at that one write

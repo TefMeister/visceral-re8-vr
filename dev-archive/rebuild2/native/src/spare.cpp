@@ -204,7 +204,7 @@ void pose() {
     static MO* joint = nullptr;
     if (!g_now.out) return;
     if (generation != g_now.generation) { generation = g_now.generation; joint = jointwriter::joint_by_name(ready::now().transform, L"L_Wep"); }
-    if (joint != nullptr) jointwriter::ask_joint_local(jointwriter::Owner::HeldItem, joint, Vec3{0, 0, 0}, Quat{0, 0, 0, 1});
+    if (joint != nullptr) jointwriter::joint_local_now(joint, Vec3{0, 0, 0}, Quat{0, 0, 0, 1});
 }
 
 void press(const char* who) {

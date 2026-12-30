@@ -282,3 +282,20 @@ back again; taken over by the right hand and dropped cleanly on the left. Two ch
 spare: one pull one shot, the gun's own time between shots, its clip, the slide back when empty, a rumble in the left controller); a kick for each hand
 (`kick.cpp`); the spare's own spread beside another gun (`accuracy.cpp`); a dry click for it; the left grip and trigger leaving the right-hand gun alone while the
 spare is out; the pistol's right-hand finger pose mirrored onto the left hand.
+
+## 13. The spare works on the pretend headset, 2026-12-30 late (test DLL `4cf10004dc8fa11b`, NOT a numbered build, not worn)
+
+All by the robot at the church save, the M1911 as the spare, the LEMI in the right hand `[verified-live 2026-12-30, simulator, n=1 round each]`:
+- `secondgun.py` PASS: out, on the left hand (9.2 cm, as the right-hand gun sits on its own), the barrel 3.8 degrees off the exact mirror of the right one, it stays there with
+  the M1897 in the right hand (drawn frame), back in with LG, taken over by the right hand and usable again after it.
+- `sparework.py` PASS, loaded and `empty`: right hand empty = the mod works on the spare; B away from the gun does nothing; RG on the gun + B drops the magazine (one round
+  stays in the chamber); RG at the left hip = a magazine in the RIGHT hand, no weapon drawn; in; the rack due only when it was empty; racked with RG + RT; RG at the right
+  shoulder draws the LEMI and the spare stays out.
+- `spareshot.py` PASS: one pull one shot (held on: no second one), LT + RT together take one round out of each gun, the slide stays back on the last round, a click when
+  empty, a kick for each hand, the spare's bullets inside a one-handed spread (75 % standing, 1.25 degrees). The empty case flies out (picture).
+
+**The check that was wrong, not the mod:** the probe's scripts run right after `UpdateMotion`, before the mod puts the left weapon joint back; `q_wep_when.lua` reads a value at
+every moment of the frame. In the same look a real fault showed: the kick read the spare's turn before that write. The write is now the first thing of the frame's last part.
+
+**NOT seen:** a hit on an enemy, the flash, the sound by ear, a door, a scene, the LEMI as the spare, anything in the headset. **To tell Tefa:** while the spare is out with its magazine out
+and the right hand is empty, the left hip gives a magazine and no weapon.

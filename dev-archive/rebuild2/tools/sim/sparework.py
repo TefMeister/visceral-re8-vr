@@ -1,6 +1,6 @@
 """sparework.py -- RE8-273 (2026-12-30): THE RIGHT HAND WORKS ON THE SPARE, by the robot. A minute and a half.
-    python sparework.py [picture folder]
-The M1911 gets 3 rounds and becomes the spare; the LEMI goes into its holster, so the right hand is empty; the spare comes out left:
+    python sparework.py [picture folder] [empty]     empty = no round in it: the rack is due
+The M1911 gets 3 rounds (or none) and becomes the spare; the LEMI goes into its holster, so the right hand is empty; the spare comes out left:
   turned   the mod works on the M1911 in the left hand (state "spare": worked)
   alone    B with the right hand away from the gun: the magazine stays
   eject    RG on the gun and B: the magazine is out
@@ -14,6 +14,7 @@ import atexit, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import evp, maground as M, playround as P, rackround as R, secondgun as G
 
+EMPTY = "empty" in sys.argv[1:]   # start with no round in it: the rack is due after the magazine
 LEMI_SPOT = 0   # holsters.h TABLE: 0 = the right shoulder, the church save's LEMI
 AWAY, POUCH = [0.30, 1.30, -0.25], [-0.20, 1.08, -0.02]
 
@@ -38,7 +39,7 @@ def mag_state(): return (evp.fresh_state(0.3).get("mag") or 0) % 10
 def main(folder):
     if G.spare().get("out"): G.press()
     if not P.gun(G.M1911, 5.0): return
-    print("      the M1911 loaded: " + R.load(3))
+    print("      the M1911 loaded: " + R.load(0 if EMPTY else 3))
     print("      out of its holster: " + G.unslot(G.M1911))
     if not P.gun(G.LEMI, 3.0): return
     m = R.hand_map(); R.pup("hold", "village"); time.sleep(1.0)
@@ -71,6 +72,6 @@ def main(folder):
 
 if __name__ == "__main__":
     atexit.register(M.put_learned_back, M.keep_learned())
-    try: main(sys.argv[1] if len(sys.argv) > 1 else None)
+    try: main(next((x for x in sys.argv[1:] if x != "empty"), None))
     finally: R.pup("set", "lg=0"); R.pup("set", "rg=0"); R.pup("set", "rt=0"); R.pup("hold", "village")
     print("PASS" if not P.bad else "FAIL: %d of the checks" % len(P.bad)); sys.exit(1 if P.bad else 0)

@@ -14,7 +14,8 @@
 // leaves it listed and from then on refuses to put it there again (equipWeaponOther returns without a word) [verified-live 2026-12-30, simulator,
 // n=6 refusals; cleared by hand it came out again, n=1]. So a stale entry is cleared, at the loss and once more before each take-out.
 // THE LEFT HAND'S WEAPON JOINT (L_Wep) sits on the hand with a pistol in the right hand; the shotgun's body motion carries it half a metre away
-// [measured 2026-12-30: -10, -1, -49 cm]: pose() keeps it at its base while the spare is out.
+// [measured 2026-12-30: -10, -1, -49 cm]: pose() puts it back at its base while the
+// spare is out [verified-live 2026-12-30, simulator: UpdateMotion post 57.5 cm from the hand, PrepareRendering post to the drawing 9.2 cm, as with the LEMI].
 //
 // It is taken for gone when the game takes it (the same gun in the right hand, a load, sold): the next press takes it out again.
 // spare.txt in the data folder: the item number of the last spare. Switch "spare" in off.txt.
@@ -42,7 +43,7 @@ const Now& now();
 // spare is then the gun that is worked on (gun.cpp, sides.h)
 bool beside();
 void frame();                    // UpdateBehavior pre, after ready::refresh() and before gun::refresh(): is it still there, which gun is it
-void pose();                     // PrepareRendering post, before jointwriter::flush(): the left hand's weapon joint kept on the hand
+void pose();                     // PrepareRendering post, before every part that reads a gun: the left hand's weapon joint put back on the hand
 void press(const char* who);     // the grip in its spot: out, or back
 std::string state_json();        // ,"spare":{...}
 

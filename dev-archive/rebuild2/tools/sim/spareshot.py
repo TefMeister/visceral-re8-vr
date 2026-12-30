@@ -1,0 +1,45 @@
+"""spareshot.py -- RE8-273 (2026-12-30): THE LEFT TRIGGER FIRES THE SPARE, by the robot. Under a minute.
+    python spareshot.py [picture folder]
+The M1911 gets 4 rounds and becomes the spare; it is taken out beside the LEMI in the right hand:
+  one      LT held: one shot, one round, and no second one while it stays held; the LEMI's rounds stay
+  both     LT and RT together: one round out of each gun
+  last     two more pulls: empty, the slide stays back
+  dry      a pull on the empty gun: a click, no shot
+  kick     the hand was kicked by the spare's shots (the log's word), the right hand's kick is its own
+  spread   the spare's bullets went through the spread of one hand (the log's word)
+Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi, probe.py in) and evp.py run; the app closed.
+"""
+import atexit, os, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import evp, maground as M, playround as P, rackround as R, secondgun as G
+
+def look():
+    g = G.guns(); s = evp.fresh_state(0.3).get("sparefire") or {}
+    return int(g["M1911"]["rounds"]), int(g["LEMI"]["rounds"]), s.get("shots", 0), s.get("dry", 0), s.get("open")
+def pull(held=0.4, also=""):
+    R.pup("set", "lt=1", *([also + "=1"] if also else [])); time.sleep(held); R.pup("set", "lt=0", *([also + "=0"] if also else [])); time.sleep(0.9)
+
+def main(folder):
+    if G.spare().get("out"): G.press()
+    if not P.gun(G.M1911, 5.0): return
+    print("      the M1911 loaded: " + R.load(4) + ", out of its holster: " + G.unslot(G.M1911))
+    if not P.gun(G.LEMI, 3.0): return
+    print("      " + G.press()); G.mirrored_hold(); n0 = P.log_len(); a = look()
+    if not P.check(G.spare().get("out") is True and a[0] == 4, "the spare is out with %d rounds, the LEMI has %d" % a[:2]): return
+    R.pup("set", "lt=1"); time.sleep(0.05); G.picture(folder, "one"); time.sleep(1.0); R.pup("set", "lt=0"); time.sleep(0.5); b = look()
+    P.check(b[0] == a[0] - 1 and b[1] == a[1] and b[2] == a[2] + 1, "one: LT held over a second: the M1911 %d -> %d, the LEMI %d -> %d, shots %d" % (a[0], b[0], a[1], b[1], b[2] - a[2]))
+    pull(also="rt"); c = look()
+    P.check(c[0] == b[0] - 1 and c[1] == b[1] - 1, "both: LT and RT together: the M1911 %d -> %d, the LEMI %d -> %d" % (b[0], c[0], b[1], c[1]))
+    pull(); pull(); d = look(); G.picture(folder, "empty")
+    P.check(d[0] == 0 and d[2] == a[2] + 4 and d[4] == 1, "last: rounds %d, shots %d, the slide back: %s" % (d[0], d[2] - a[2], d[4] == 1))
+    pull(); e = look(); P.check(e[3] == d[3] + 1 and e[2] == d[2] and e[1] == d[1], "dry: clicks %d, shots %d, the LEMI still %d" % (e[3] - d[3], e[2] - d[2], e[1]))
+    k = P.log_since(n0, "kick:"); own = [l for l in k if "the spare" in l]
+    P.check(len(own) == 4 and len(k) - len(own) == 1, "kick: %d for the spare, %d for the right hand | %s" % (len(own), len(k) - len(own), " / ".join(l[:110] for l in k[:3])))
+    s = P.log_since(n0, "accuracy:"); print("      spread: " + " / ".join(l[:150] for l in s[:4])); print("      " + " / ".join(l[:110] for l in P.log_since(n0, "sparefire:")[:3]))
+    G.press()
+
+if __name__ == "__main__":
+    atexit.register(M.put_learned_back, M.keep_learned())
+    try: main(sys.argv[1] if len(sys.argv) > 1 else None)
+    finally: R.pup("set", "lt=0", "rt=0"); R.pup("hold", "village")
+    print("PASS" if not P.bad else "FAIL: %d of the checks" % len(P.bad)); sys.exit(1 if P.bad else 0)
