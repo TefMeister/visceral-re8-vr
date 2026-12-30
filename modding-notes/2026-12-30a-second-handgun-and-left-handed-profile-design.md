@@ -178,3 +178,18 @@ Tefa: *spare goes back with LG press again, i have to be able which gun lives in
 - **Weight:** this is the left-handed profile's groundwork, so it counts for more than the spare gun alone. Build it as the
   general thing (the table of sides, the handgun's left-hand code able to run for either hand), never as a special case for the
   spare.
+
+## 9. Which gun lives in the spare holster: Tefa's rule, 2026-12-30 (no options row)
+
+Tefa: *which ever is not equipped or in the holsters, you were right! and when none is put in holsters, it's the last one that was in there. when the one in the spare holster gets sold, it automatically changes to the other. so it does have to automatically live there, but remember ammo counts for both pistols*
+
+The rule, chosen by the mod itself, never by a setting:
+
+1. Of the LEMI and the M1911, the spare is the one that is neither in the right hand nor in a holster (a quick slot's spot).
+2. When neither of the two is in a holster: the one that was the spare last (kept in a file, so it holds over a load and a restart).
+3. When the spare is sold: the other one becomes the spare at once (if it is carried).
+4. **The loaded rounds of BOTH pistols are remembered**: each gun keeps its own magazine count whichever hand or spot it is in, and a
+   gun that becomes the spare comes out with the rounds it had.
+
+Not said, my reading: with only one of the two carried and it is in the right hand or a holster, the spare holster is empty.
+The options row offered in section 8 is dropped.
