@@ -17,6 +17,7 @@ breech.*, breechmath.h, gateload.*, gunrounds.* -> breechround handcannon; breec
 medhand.*, medrules.h, heal.*, backspots.*  -> medround; healgrab
 pumpparts.h, partmove.*, rack.*              -> hammerround; pumpround W870; caseround M1897
 gunpick.*                                   -> playround trip; medround
+spare.*, sparerule.h, backspots.*              -> secondgun    # 2026-12-30 (RE8-273): the spare handgun in the left hand
 holsters.*, holstermath.h, thingslist.h -> seconds right_hip; seconds left_shoulder; playround bombhip 1042576120; playround holsters; potround swap
 options.*, options_sheet.*, optionslist.h, optionsmath.h, optionsfile.*, options_pictures.py -> optround
 # 2026-12-29 (RE8-360): the skin's pictures are looked at in the maker's preview; the model writer is checked by reading back what it wrote

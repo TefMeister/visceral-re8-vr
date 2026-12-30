@@ -1,0 +1,47 @@
+// sparerule.h -- rebuild 2 (2026-12-30, RE8-273): WHICH GUN LIVES IN THE SPARE HOLSTER. No game in this file:
+// native/tests/sparetest.cpp plays every case.
+//
+// Tefa (2026-12-30): "which ever is not equipped or in the holsters, you were right! and when none is put in holsters, it's the last one
+// that was in there. when the one in the spare holster gets sold, it automatically changes to the other. so it does have to automatically
+// live there, but remember ammo counts for both pistols". Only the LEMI and the M1911 ("only Lemi or 1911 handgun"). No options row.
+//
+// The rule, each time it is asked:
+//   1  a gun that is not carried, in the right hand or in a holster (a quick slot's spot) cannot be the spare
+//   2  one of the two can: that one
+//   3  both can: the one that was the spare last (kept in a file: over a load and a restart); never one before: the first of the table
+//   4  neither can: the spare holster is empty (my reading: one pistol carried and it is in the hand or a holster)
+// While the spare is OUT, in the left hand, it stays what it is: the pick is not made again until it is put away or gone.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace vr8::sparerule {
+
+struct Pistol { uint32_t item; const char* name; const char* number; };
+inline constexpr std::array<Pistol, 2> PISTOLS{{{97158149u, "LEMI", "ri3046"}, {2735256250u, "M1911", "ri3040"}}};
+
+struct State {
+    bool carried = false;
+    bool in_right_hand = false;
+    bool in_holster = false;
+    bool free() const { return carried && !in_right_hand && !in_holster; }
+};
+
+inline int index_of(uint32_t item) {
+    for (int i = 0; i < (int)PISTOLS.size(); ++i) if (PISTOLS[i].item == item) return i;
+    return -1;
+}
+
+// the item number of the gun in the spare holster, 0 = the holster is empty. last: the spare as it was last (0 = never one);
+// out: that gun is in the left hand now
+inline uint32_t pick(const std::array<State, 2>& s, uint32_t last, bool out) {
+    const int l = index_of(last);
+    if (out && l >= 0 && s[l].carried) return last;
+    if (s[0].free() && s[1].free()) return l >= 0 ? last : PISTOLS[0].item;
+    if (s[0].free()) return PISTOLS[0].item;
+    if (s[1].free()) return PISTOLS[1].item;
+    return 0;
+}
+
+} // namespace vr8::sparerule

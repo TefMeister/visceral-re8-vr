@@ -12,6 +12,7 @@
 #include "ready.h"
 #include "reload.h"
 #include "shells.h"
+#include "spare.h"
 #include "switches.h"
 
 #include <cmath>
@@ -25,7 +26,7 @@ float g_read_at = -1000.0f;
 int g_right = -1;                          // the right hand's spot of these (holsters.cpp says so)
 bool g_left_in = false;                    // the left hand is in the left back spot
 bool g_rg_was = false, g_lg_was = false;
-unsigned g_drinks = 0, g_journals = 0;
+unsigned g_drinks = 0;
 
 void read_file() {
     if (now_s() - g_read_at < holsters::FILE_EVERY_S) return;
@@ -33,12 +34,6 @@ void read_file() {
     if (!holsters::read_places(FILE_NAME, TABLE, SPOTS, g_cm)) return;
     for (int i = 0; i < SPOTS; ++i)
         LOGI("%s backspots: %s: %.0f cm right, %.0f up, %.0f forward of the head, %.0f cm big", TAG, TABLE[i].key, g_cm[i][0], g_cm[i][1], g_cm[i][2], g_cm[i][3]);
-}
-
-void open_journal(const char* hand) {
-    ++g_journals;
-    LOGI("%s backspots: %s in the left back spot: the journal asked for", TAG, hand);
-    journal::ask(hand);
 }
 
 bool left_hand_in(bool closed) {
@@ -74,12 +69,9 @@ void frame() {
     if (rg && !g_rg_was && g_right == RIGHT_BACK) {
         ++g_drinks;
         medhand::ask("RG in the right back spot");   // 2026-12-29 (F-728): into the hand; RT drinks it
-    } else if (rg && !g_rg_was && g_right == LEFT_BACK) {
-        bridge::pulse(1, 0.6f);
-        open_journal("RG");
     } else if (lg && !g_lg_was && g_left_in) {
         bridge::pulse(0, 0.6f);
-        open_journal("LG");
+        spare::press("LG in the left back spot");
     }
     g_rg_was = rg;
     g_lg_was = lg;
@@ -97,9 +89,9 @@ void pose() {
 
 std::string state_json() {
     char t[160];
-    std::snprintf(t, sizeof t, ",\"backspots\":{\"right_hand\":\"%s\",\"left_hand\":\"%s\",\"drinks\":%u,\"journals\":%u}", g_right >= 0 ? TABLE[g_right].key : "",
-                  g_left_in ? TABLE[LEFT_BACK].key : "", g_drinks, g_journals);
-    return t + heal::state_json() + medhand::state_json() + journal::state_json();
+    std::snprintf(t, sizeof t, ",\"backspots\":{\"right_hand\":\"%s\",\"left_hand\":\"%s\",\"drinks\":%u}", g_right >= 0 ? TABLE[g_right].key : "",
+                  g_left_in ? TABLE[LEFT_BACK].key : "", g_drinks);
+    return t + heal::state_json() + medhand::state_json() + journal::state_json() + spare::state_json();
 }
 
 } // namespace vr8::backspots

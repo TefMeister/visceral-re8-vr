@@ -71,6 +71,7 @@ add_library(visceral_re8 SHARED
     src/handpose.cpp
     src/fireclip.cpp
     src/gunpick.cpp
+    src/spare.cpp
     src/holsters.cpp
     src/crosshide.cpp
     src/scopelens.cpp
@@ -167,6 +168,11 @@ endif()
 add_executable(sidestest EXCLUDE_FROM_ALL tests/sidestest.cpp)
 if(MSVC)
     target_compile_options(sidestest PRIVATE /utf-8 /W4)
+endif()
+# which pistol lives in the spare holster (RE8-273): the shipped src/sparerule.h, no game
+add_executable(sparetest EXCLUDE_FROM_ALL tests/sparetest.cpp)
+if(MSVC)
+    target_compile_options(sparetest PRIVATE /utf-8 /W4)
 endif()
 
 # when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game

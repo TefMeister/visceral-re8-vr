@@ -191,8 +191,11 @@ bool carry_gun_now(MO* gun_transform, const Vec3& position, const Quat& rotation
 }
 bool put_gun_back_now(MO* gun_transform, const Vec3& local_position, const Quat& local_rotation) {
     g_carried = nullptr;
-    if (gun_transform == nullptr || !is_managed(gun_transform) || !finite3(local_position) || !finite4(local_rotation)) return false;
-    return transform_set_local_position().set_value(gun_transform, &local_position) && transform_set_local_rotation().set_value(gun_transform, &local_rotation);
+    return mount_item_now(gun_transform, local_position, local_rotation);
+}
+bool mount_item_now(MO* transform, const Vec3& local_position, const Quat& local_rotation) {
+    if (transform == nullptr || !is_managed(transform) || !finite3(local_position) || !finite4(local_rotation)) return false;
+    return transform_set_local_position().set_value(transform, &local_position) && transform_set_local_rotation().set_value(transform, &local_rotation);
 }
 bool read_local_rotation(MO* joint, Quat& out) {
     if (!get_local_rotation().value(joint, &out, sizeof out)) return false;

@@ -101,6 +101,8 @@ bool place_gui_now(MO* gui_element, float x, float y);
 bool carry_gun_now(MO* gun_transform, const Vec3& position, const Quat& rotation);
 // ... and its own place and turn on its parent put back when the carrying ends (what was read before the first carry)
 bool put_gun_back_now(MO* gun_transform, const Vec3& local_position, const Quat& local_rotation);
+// 2026-12-30 (spare.h, RE8-273): THE SPARE GUN set to its mounting on the left hand, once, right after the game hung it there
+bool mount_item_now(MO* transform, const Vec3& local_position, const Quat& local_rotation);
 void flush();     // post-PrepareRendering, once per frame; plugin.cpp calls it after every part has asked
 
 } // namespace vr8::jointwriter
