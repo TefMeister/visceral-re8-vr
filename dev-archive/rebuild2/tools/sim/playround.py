@@ -40,6 +40,10 @@ def log_since(n0, *words):
 def gun(item, wait=5.0):
     d = evp.load(); M.say(cmd="gun:%d" % item, cmd_seq=int(d.get("cmd_seq", 0)) + 1, puppet=0, lg=0, zone="", pose=None)
     R.pup("hold", "village"); time.sleep(wait)
+    # 2026-12-30: evp.py run was not going, no gun was changed, and "M1911: its magazine is out" passed on the LEMI. So: is it the gun asked for?
+    want = next((g for g in M.GUNS if g[1] == item), None); s = evp.fresh_state(0.3)
+    if want and s.get("gun") != want[2]: check(False, "the %s was asked for, in hand is %s: nothing below is about the %s" % (want[0], s.get("gunname") or "nothing", want[0])); return False
+    return True
 
 
 def right(room, s=0.5): R.pup("glide", "right", "%.3f,%.3f,%.3f" % tuple(room), str(s)); time.sleep(s + 0.35)

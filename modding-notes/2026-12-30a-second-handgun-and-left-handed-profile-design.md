@@ -193,3 +193,38 @@ The rule, chosen by the mod itself, never by a setting:
 
 Not said, my reading: with only one of the two carried and it is in the right hand or a holster, the spare holster is empty.
 The options row offered in section 8 is dropped.
+
+## 10. Step 1 built, 2026-12-30 evening: the table of sides
+
+**What it is.** `native/src/sidestable.h` (the two sides: which hand, which IK, grip, trigger, X/Y or A/B, wrist joint; sums only) and
+`native/src/sides.h` (which hand holds the gun that is worked on NOW, and which hand works on it). `tests/sidestest.cpp`, 14 checks.
+Until `sides::gun_is_in(true)` is called, and nothing calls it yet, everything is as before: the gun in the right hand.
+Builds, all no-game tests pass `[compile-verified 2026-12-30]`; the robot's round for "right-handed is unchanged" is under way.
+
+**One gun is worked on at a time.** The right hand works on the spare only while it is empty, so there is never a second gun to work
+on at the same moment: `gun::now()` describes that one gun, and `sides.h` says which hand holds it. For the spare, gun.cpp will
+describe the spare while the right hand is empty and the spare is out. The left-handed profile is the same switch, always on.
+
+**The mirror rule.** All kept holds, zones and paths are for a gun in the RIGHT hand. For one in the left they are mirrored across the
+gun's own x: place (x, y, z) -> (-x, y, z), turn (x, y, z, w) -> (x, -y, -z, w). Checked on the game's own numbers for the one gun
+that has both mountings, the Wolfsbane: the two mountings are 146.1 degrees apart as they are; with x flipped the right one lands
+15.4 degrees from the game's left one (y flipped 178.1, z flipped 163.7) `[verified-numerically 2026-12-30, n=1 gun]`. So the rule is right
+and the game's own left hold differs from a pure mirror by a hand's tilt.
+
+**Goes through the table now:** leftgrip, reload, reloadpose, rack, partmove, approach, floormag, haptics.
+**Still names a side (each needs its turn before the spare can be worked on):** handpose (poses kept per side; whether the finger joints
+mirror by the same rule is a `[hypothesis]`), magrelease / bbutton (the eject is still the right B; for the spare it is the WORK hand's B
+with its grip on the gun), nodock, steer, smoothgate, breech, shells, boltright, gateload, puppet, holsters, backspots, trigger, dryclick.
+
+**The pouch and the left hip holster share one place** (both at -20, -62, 2 cm; the pouch is the left hand's LG, the holster the right
+hand's RG). With the spare out the right hand needs the pouch. MY IDEA, not told to Tefa, not built: the pouch stays where it is for
+either hand; while the spare is out and its magazine is out of it, RG there gives a magazine and the holster stands down; otherwise
+the holster draws as always.
+
+**A miss in the robot's round, mine:** `evp.py run` was not going, so the mod took no gun change, and `magseen` said "M1911 ok" with the LEMI
+in hand. Since then `playround.gun()` checks which gun arrived and `testq.py run` refuses to start without that helper.
+
+**Step 0, read in the class list, NOT tried** `[inferred-static 2026-12-30]`: `equipWeaponOther` has a second form that takes the weapon itself
+(`app.WeaponCore, String, app.EquipSlot`) instead of its number. Only the number form has to find it in `ManagedWeapons`. The weapon
+objects are called `ri3046_Inventory`, and `app.InventoryManager` keeps an `InventoryInstanceHolder`, so every carried gun probably has its
+object from the start `[hypothesis]`. If so, the spare needs no draw in the right hand first. Next: try that form on a gun that was never drawn.

@@ -88,7 +88,14 @@ def listing():
     for r in rs: print("%s  %-5s %-28s %s" % (r[0], r[4].split(" ")[0], r[2], r[3][:110]))
     print("%d open" % len(rs))
 
+def keeper():
+    """is `evp.py run` going? Without it the mod takes no command at all (gun:<item>), and a check runs on whatever gun is in hand (2026-12-30)"""
+    import evp, time
+    def stamp(): return os.path.getmtime(evp.SAID) if os.path.exists(evp.SAID) else 0
+    a = stamp(); time.sleep(1.5); return stamp() != a
+
 def run():
+    if rows() and not keeper(): print("STOPPED before the first check: `python -u evp.py run` is not going (nor the app): the mod would take no gun change"); return 2
     for r in list(rows()):
         if "re8.exe" not in subprocess.run("tasklist", capture_output=True, text=True, shell=True).stdout.lower(): print("STOPPED: Village is not running"); return 2
         a = r[2].split()

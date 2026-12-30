@@ -592,3 +592,8 @@ half a minute after the start, not at the close `[measured, n=2]`.
   `pl1000ConstUserDataEquipList`). `shoot(ray, false, false, true)` on the second gun gave back a bullet object along our own
   line; with the round check on and an empty gun it did nothing. Flash, sound, hit, round count: not seen yet.
   The updater's getter is `get_playerstatus` (small s); both left-hand flags read false in play.
+- Forms of the call: `equipWeaponOther(uint, String)`, `(uint, String, EquipSlot)` and `(app.WeaponCore, String, EquipSlot)`; also
+  `createManagedWeapons()`, `attach(parent, child, ConstParam)` `[inferred-static 2026-12-30]`. The WeaponCore form never tried.
+- Right-hand mounting to left-hand mounting: mirror across the gun's x, place (-x, y, z), turn (x, -y, -z, w). On the Wolfsbane (the
+  one gun with both) this lands 15.4 degrees from the game's own left mounting, 146.1 without it `[verified-numerically 2026-12-30, n=1 gun]`.
+  Euler order of the mountings: q = qy * qx * qz. Our code for it: `native/src/sidestable.h`.
