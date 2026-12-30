@@ -142,3 +142,27 @@ What this changes in the plan: section 2 stands on shape A (the game's own secon
 robot look is P2 with a LOADED spare at an enemy or a breakable: the flash, the sound, the hit, the round.
 
 Probe scripts kept: `tools/sim/q_equip.lua`, `q_spare.lua`, `q_spare_where.lua` (test only).
+
+## 7. Tefa's answers, 2026-12-30 (the five questions were numbered 9 to 13 in the reply: A = 9 ... E = 13)
+
+Tefa: *9 no, LG takes it out, only Lemi or 1911 handgun. RG + B on the gun ejects the mag, right hand puts the mag in and has to work like a left hand normally works on the handgun, when it is held in right hand, with racking and all, but no 2 mags in hand for it. 10 no key for it, lives in the map menu. 11 answered 12 answered 13 no they stay the same*
+
+What they settle:
+
+- **A (9):** NOT The Darkness's rule. LG at the left back takes the spare out and it stays in the hand. The spare is the LEMI or the
+  M1911, no other gun.
+- **The spare is a full gun, mirrored:** RG + B with the right hand on the spare ejects its magazine; the right hand puts the new one
+  in and does everything the left hand does on a handgun held in the right hand, the rack too. Only the two-magazines-in-hand move
+  is left out for it.
+- **B (10):** the journal gets no spot and no key: it is reached through the map menu. The left back spot is the spare's alone.
+- **C (11), D (12):** answered by the above: loaded by hand; LEMI or M1911.
+- **E (13):** left-handed profile: the sticks stay as they are (walk left, turn right).
+
+My readings, NOT Tefa's words (to check at the first wear, not asked again now): the spare goes away by LG at the left back spot,
+as the holsters do; of the two guns the spare is the one that is not in the right hand; the right hand does its work on the spare
+when it is empty.
+
+What this changes: section 2 steps 5 and 6 are settled (away = the spot; rounds = by hand). The right hand's work on the spare is
+the left hand's handgun code mirrored (zones, magazine, rack), so RE8-273 already needs the table of sides of section 3 step 1:
+that table is built FIRST, for both jobs. backspots: the journal's row at the left back comes out (journal.cpp stays for the map
+menu's way in).
