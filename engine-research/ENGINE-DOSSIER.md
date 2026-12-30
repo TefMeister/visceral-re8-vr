@@ -610,5 +610,8 @@ half a minute after the start, not at the close `[measured, n=2]`.
 - **A given or picked up gun goes into the first free quick slot by itself** (the M1911: left hip) `[verified-live 2026-12-30, simulator, n=1]`; `unequipFromQuickSlot(item)` takes it out.
 - **The game's effect maker only works from inside its own update** `[verified-live 2026-12-30, simulator]`: `callWeaponEffect` / `ObjectEffectManager.requestEffect` for the LEMI throws `IndexOutOfRangeException` from a script or a
   frame callback (nine moments tried, both hands), and works from a hook on that gun's `update` or `lateUpdate`, both hands (n=1 each). Why is not known. The M1911 has its own flash object and works from anywhere.
+- **A gun's `update` and the game's own shot run on helper threads** `[verified-live 2026-12-30, simulator]`: about 85 % of the updates of every carried gun, and 5 of 5 right-hand shots (`shoot` to `callWeaponEffect`, during
+  UpdateBehavior; `shootEnd` in LateUpdateBehavior). A hook that waits for the main thread there misses 5 of 6. Two shots in one frame, one of them ours, 18 times: no error.
+- **Is the player set up?** `app.PlayerUpdaterBase.<isSetupFinished>k__BackingField`: false for about half a minute after a load, while the player object is already there and `get_equipController` throws `[verified-live 2026-12-30, n=1]`.
 - **Which gun fires on while the trigger is held:** `app.WeaponGunCore.enableFullAuto()`: M1911 true; LEMI, M1897, F2 false `[verified-live 2026-12-30]`; M1911 6 -> 1 in 1.5 s, LEMI 6 -> 5 (n=1).
 - `re8_vr.lua` aims from the weapon's own `MuzzleJoint`, wherever it hangs `[inferred-static 2026-12-30]`.

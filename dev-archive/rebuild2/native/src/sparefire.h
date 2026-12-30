@@ -8,19 +8,23 @@
 //   shootEnd()
 //   requestMotion(Attack | LastShoot)                          the gun's own clip: the slide runs back and home, or stays back on the last round
 //                                                              [verified-live 2026-12-30 by hand, n=1 each]
-// One pull = one shot (both pistols are single fire), no faster than the gun's own ShootableTime; the rule is sparerule.h's Trigger.
+// One pull = one shot, or shots for as long as it is held on a gun the game lets fire on (enableFullAuto: the M1911, not the LEMI), no faster than the gun's
+// own ShootableTime; the rule is sparerule.h's Trigger.
 // The slide of an empty spare stays back (EmptyIdle) and comes home when it has rounds again (Idle): the game does that for the right hand only.
-// THE PLACE OF THE SHOT. The gate says yes (RULE 5), and the shot is made in the same frame from inside THAT gun's own update, where the game makes its own
-// shots: asked anywhere else, the game's effect maker throws (IndexOutOfRange, in either hand, at nine moments of the frame) and the LEMI has no flash and
+// THE PLACE OF THE SHOT. The gate says yes (RULE 5), and the shot is made in the same frame from inside THAT gun's own update: asked anywhere else, the game's effect maker throws (IndexOutOfRange, in either hand, at nine moments of the frame) and the LEMI has no flash and
 // no smoke; from inside its update both come, in the left hand too [verified-live 2026-12-30, simulator, n=1 each]. The M1911 makes its flash another way and
-// never minded. Only on the main thread (rule 8); not there by the next frame: the shot is made at the gate after all.
-// All of it goes through the request gate (RULE 5). Switch "sparefire" in off.txt. 
+// never minded. THE ONE EXCEPTION TO RULE 8: that update runs on a helper thread five times out of six, and so does the game's own shot, the right hand's, from
+// the player's action tree [verified-live 2026-12-30, simulator, n=8 shots]; waiting for the main thread failed 5 of 6. So the hook makes this one call (shoot)
+// wherever it is, touching nothing else of ours; the count, the kick, the rumble, the clip and shootEnd are the main thread's, in and after the same frame.
+// No update by the next frame: the shot is made at the gate after all.
+// All of it goes through the request gate (RULE 5). Switch "sparefire" in off.txt.
 #pragma once
 #include <string>
 
 namespace vr8::sparefire {
 
 void frame();                // UpdateBehavior pre, before gate::run(): a pull now is a shot in this same frame
+void after();                // the frame's last part, right after spare::pose(): what came of the shot; before the kick reads it
 bool shot(float& frame);     // the spare's shot is on: which frame of its clip (60 a second), for the kick
 std::string state_json();    // ,"sparefire":{...}
 

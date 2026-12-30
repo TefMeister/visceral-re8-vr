@@ -74,3 +74,6 @@ RT-072	2026-12-30 21:13	2026-12-30 21:20	breechround gm79	breech.cpp; gateload.c
 RT-073	2026-12-30 21:13	2026-12-30 21:20	breechround wolfsbane	breech.cpp; gateload.cpp	pass	PASS wolfsbane: 10 of 10 pass
 RT-074	2026-12-30 21:13	2026-12-30 21:21	soundround	dryclick.cpp; dryclick.h	dropped	the list called soundround without the check it has to listen to: it printed its manual, the mod was not tested; replaced by the two rows below
 RT-098	2026-12-30 21:21	2026-12-30 21:22	dryround	dryclick.cpp; dryclick.h	checked by hand	PASS by hand on the test DLL 4cf10004dc8fa11b: 1 click empty, none by LT, none loaded
+RT-106	2026-12-30 21:49	2026-12-30 21:49	spareshot lemi	spare.cpp; sparefire.cpp; sparefire.h	checked by hand	spareshot lemi PASS by hand on DLL e10275cf60ac88c0: 6 of 6 in its own update, none broken off, kick 6 of 6
+RT-108	2026-12-30 21:49	2026-12-30 21:49	sparescene	spare.cpp	checked by hand	sparescene PASS by hand on DLL e10275cf60ac88c0
+RT-110	2026-12-30 21:49	2026-12-30 21:49	sparemany	sparefire.cpp; sparefire.h	checked by hand	sparemany PASS by hand on DLL e10275cf60ac88c0: 18 and 18 rounds, 0 errors

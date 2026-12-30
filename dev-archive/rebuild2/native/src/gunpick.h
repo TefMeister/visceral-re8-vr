@@ -31,6 +31,7 @@ bool equip_item(MO* item, const char* who);
 // RE8-220: the gun in hand put away (the weapon change's removeWeaponWithNoAction). ONLY from a request the gate makes.
 bool put_away(const char* who);
 MO* active_inventory();
+bool player_set_up();                  // 2026-12-30 (spare.cpp): the updater's own isSetupFinished; before it, get_equipController throws (a load: 30 s of error lines)
 MO* player_part(const char* getter);   // 2026-12-29 (medhand.h): a part of the player's updater: "get_playerWeaponChange", "get_equipController"; nullptr = none
 MO* player_status();            // 2026-12-25 (RE8-270, heal.h): app.IPlayerStatus of the player, for its yes / no questions; nullptr when not in play
 MO* item_in_case(uint32_t id);  // 2026-12-25 (RE8-246): the item of that number as an app.ItemCore, nullptr = the case holds none (a read)

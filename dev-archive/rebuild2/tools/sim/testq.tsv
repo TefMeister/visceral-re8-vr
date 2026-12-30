@@ -6,7 +6,7 @@ RT-080	2026-12-30 21:13	seconds left_shoulder	holsters.cpp	open
 RT-081	2026-12-30 21:13	playround bombhip 1042576120	holsters.cpp	open
 RT-082	2026-12-30 21:13	playround holsters	holsters.cpp	open
 RT-083	2026-12-30 21:13	potround swap	holsters.cpp; magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-084	2026-12-30 21:13	playround trip	jointwriter.cpp; jointwriter.h; plugin.cpp	open
+RT-084	2026-12-30 21:13	playround trip	jointwriter.cpp; jointwriter.h; plugin.cpp; gunpick.cpp; gunpick.h	open
 RT-085	2026-12-30 21:13	steerround F2 M1897 LEMI	leftgrip.cpp; leftgrip.h	open
 RT-086	2026-12-30 21:13	steerround F2:mag	leftgrip.cpp; leftgrip.h	open
 RT-087	2026-12-30 21:13	rackround LEMI empty	leftgrip.cpp; leftgrip.h; magrelease.h; partmove.cpp; reload.cpp; reloadpose.cpp	open
@@ -20,3 +20,12 @@ RT-094	2026-12-30 21:13	caseround M1897	partmove.cpp	open
 RT-095	2026-12-30 21:13	hammerround	partmove.cpp	open
 RT-096	2026-12-30 21:13	optround	smoothgate.cpp	open
 RT-097	2026-12-30 21:21	soundround rackround LEMI empty	dryclick.cpp; dryclick.h	open
+RT-099	2026-12-30 21:49	medround	gunpick.cpp; gunpick.h	open
+RT-100	2026-12-30 21:49	steerround F2	plugin.cpp	open
+RT-101	2026-12-30 21:49	accround	plugin.cpp; sparefire.cpp; sparefire.h	open
+RT-102	2026-12-30 21:49	secondgun	spare.cpp	open
+RT-103	2026-12-30 21:49	sparework	spare.cpp	open
+RT-104	2026-12-30 21:49	sparework empty	spare.cpp	open
+RT-105	2026-12-30 21:49	spareshot	spare.cpp; sparefire.cpp; sparefire.h	open
+RT-107	2026-12-30 21:49	spareaside	spare.cpp	open
+RT-109	2026-12-30 21:49	spareload	spare.cpp	open

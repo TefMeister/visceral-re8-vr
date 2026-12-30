@@ -191,6 +191,7 @@ void measure() {                                   // after the joints are writt
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
     spare::pose();         // 2026-12-30 (RE8-273): the spare on the left hand whatever the right hand's gun does to its joint; first: the kick and the hands read the gun
+    sparefire::after();    // 2026-12-30: this frame's shot of the spare, before its kick
     if (!switches::off("crosshide")) { crosshide::install(); crosshide::pose(); }   // 2026-12-26 (RE8-220): the old four-name cross is out (the cards took its place); the game's own cross stays hidden
     steadylight::pose();   // 2026-12-29 (RE8-236): the automatic brightness held, after the game's late update; its own switch puts it back
     if (!switches::off("handpose")) handpose::pose();   // 2026-12-09: before fingers: a hand at a spot is this part's

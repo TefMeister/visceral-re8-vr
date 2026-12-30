@@ -187,11 +187,12 @@ void frame() {
         static int told = 0;
         if (told++ < 60) LOGI("%s spare: %s", TAG, show ? "the hands are the player's again: it is drawn" : "the game moves the hands: it is not drawn");
     }
-    // after a load the player is there seconds before its parts are: asking them then is an error line every look [seen 2026-12-30: 130 of them]
-    static unsigned awake = ~0u;
-    if (awake != player.generation) { if (!player.hands_are_players) return; awake = player.generation; }
     if (now_s() - g_looked < LOOK_S) return;
     g_looked = now_s();
+    // after a load the player is there half a minute before its parts are: asking them then is an error line every look [seen 2026-12-30: 118 of them;
+    // the hands' own flag was no help, it says yes by then]
+    static unsigned awake = ~0u;
+    if (awake != player.generation) { if (!gunpick::player_set_up()) return; awake = player.generation; }
 
     const uint32_t in_hand = right_hand_item(equip_controller());
     std::array<sparerule::State, 2> state{};

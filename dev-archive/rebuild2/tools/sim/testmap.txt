@@ -17,7 +17,7 @@ breech.*, breechmath.h, gateload.*, gunrounds.* -> breechround handcannon; breec
 medhand.*, medrules.h, heal.*, backspots.*  -> medround; healgrab
 pumpparts.h, partmove.*, rack.*              -> hammerround; pumpround W870; caseround M1897
 gunpick.*                                   -> playround trip; medround
-spare.*, sparerule.h, sides.h, sidestable.h, backspots.* -> secondgun; sparework; sparework empty; spareshot; spareshot lemi; spareaside; spareload    # 2026-12-30 (RE8-273): the spare handgun in the left hand
+spare.*, sparerule.h, sides.h, sidestable.h, backspots.* -> secondgun; sparework; sparework empty; spareshot; spareshot lemi; spareaside; sparescene; spareload    # 2026-12-30 (RE8-273): the spare handgun in the left hand
 holsters.*, holstermath.h, thingslist.h -> seconds right_hip; seconds left_shoulder; playround bombhip 1042576120; playround holsters; potround swap
 options.*, options_sheet.*, optionslist.h, optionsmath.h, optionsfile.*, options_pictures.py -> optround
 # 2026-12-29 (RE8-360): the skin's pictures are looked at in the maker's preview; the model writer is checked by reading back what it wrote
@@ -42,7 +42,7 @@ sides.h, sidestable.h                         -> magseen LEMI M1911 SYG-12; rack
 approach.*                                    -> gripround
 haptics.*                                     -> none
 scopelens.*                                   -> none
-sparefire.*, kick.*                          -> spareshot; accround    # 2026-12-30 (RE8-273)
+sparefire.*, kick.*                          -> spareshot; spareshot lemi; sparemany; accround    # 2026-12-30 (RE8-273)
 gun.*, gamevalues.*                         -> magseen LEMI M1911 SYG-12; playround trip; secondgun    # 2026-12-30: which gun is described, for which hand
 trigger.*                                   -> tiltlook __pycache__/tilt.png; spareshot                 # 2026-12-30: the finger on the trigger, each hand
 gate.*                                      -> none    # 2026-12-30: a new kind of request is one name in a list; every check goes through the gate

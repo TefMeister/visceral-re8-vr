@@ -334,3 +334,22 @@ shot, the flash and the sounds stay the game's own right-hand ones, and praydog'
 The trial is written: `tools/sim/mainleft.py` with `q_main_left.lua`; it is run after the right-handed round, since it can disturb the other checks.
 Parts that still name a side (lines): wall 7, shells 7, gateload 7, leftgrip 6, armstretch 6, puppet 4, breech 4, boltright 4, holsters 3, tablets 3, sleephands 3, rec 3, doors 3, bbutton 3, backspots 3, smoothgate 2,
 kick 2, bodyposer 2, and one each in fingerwall, reload, sparefire, options, nodock, medhand, carryarms; steer too.
+
+## 16. Section 14's fixes run, and one of them corrected, 2026-12-30 22:0x (test DLL `e10275cf60ac88c0`, not a numbered build, not worn)
+
+**Corrects section 14: "main thread only" was wrong.** On `ef64707bb0d1247e` the LEMI still broke off 5 of 6 shots: the gun's own `update` runs on a helper thread most of the time (LEMI 167 of 197 updates, M1897 173, M1911 168)
+and my hook waited for the main one. The game does the same with its own shot: the right hand's `shoot`, `createBullet` and `callWeaponEffect` were on a helper thread in 5 of 5 shots, during `UpdateBehavior`, inside none of
+`PlayerUpdaterFPS.update`, `PlayerGun.update`, a gun's `update` `[verified-live 2026-12-30, simulator, n=5 and n=6]`; the caller is most likely the player's action tree `[inferred]`.
+**Now:** the hook makes that one call (`shoot`) on whatever thread the update runs; the line of the shot is worked out before it at the gate; the count, the kick, the rumble are the main thread's in the same frame, `shootEnd`
+and the clip at the next frame's gate. This is the mod's one exception to rule 8, written in `sparefire.h`.
+
+**The error lines after a load:** the hands' flag was no help (it says yes by then). The updater's own `isSetupFinished` is: 118 lines before, 0 after (n=1 load each).
+
+**Robot, all on `e10275cf60ac88c0`** `[verified-live 2026-12-30, simulator, n=1 each]`:
+- `spareshot.py lemi` PASS: 6 pulls, 6 shots, all in the gun's own update (4 on a helper thread), none broken off; the kick 8 to 9 cm, as the LEMI's in the right hand (8.7, 9.0, 9.9); the M1911 kicks 2.2 to 2.3 in either.
+- `sparemany.py` (new) PASS: both guns fired in the same frame 18 times: 18 and 18 rounds, 16 of ours on a helper thread, no error line.
+- `sparescene.py` (new) PASS: "the game moves the hands" said by a script (not a real scene): the spare is not drawn, stays out, LT does nothing; after it drawn again and firing.
+- `spareaside.py` PASS on the build before (`ef64707bb0d1247e`): the spare put aside with its magazine out, the LEMI drawn beside it, fired, put back, taken out again: nothing came for free; the hip then gave the magazine.
+- The rest of the spare's set and the right-handed round: in the robot's queue (RT-075 to RT-109).
+
+**Still nobody has seen:** a hit on an enemy, the flash by eye, the sound by ear, a door, a real scene, anything in the headset.

@@ -168,6 +168,17 @@ bool call(MO* o, const char* name, std::vector<void*> args, MO** ptr, void* out,
 }
 
 MO* active_inventory() { return inventory_of_game(); }
+bool player_set_up() {
+    MO* player = ready::now().player;
+    if (!is_managed(player)) return false;
+    for (const char* t : {"app.PlayerUpdaterFPS", "app.PlayerUpdaterPl2001FPS"}) {
+        MO* up = component(player, t);
+        if (up == nullptr) continue;
+        const void* done = field_data(up, "<isSetupFinished>k__BackingField");
+        return done == nullptr || *(const bool*)done;   // (no such field: as before)
+    }
+    return false;
+}
 MO* player_part(const char* getter) {
     MO* player = ready::now().player;
     if (!is_managed(player)) return nullptr;
