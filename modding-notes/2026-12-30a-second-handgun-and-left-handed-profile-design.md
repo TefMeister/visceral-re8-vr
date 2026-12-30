@@ -166,3 +166,15 @@ What this changes: section 2 steps 5 and 6 are settled (away = the spot; rounds 
 the left hand's handgun code mirrored (zones, magazine, rack), so RE8-273 already needs the table of sides of section 3 step 1:
 that table is built FIRST, for both jobs. backspots: the journal's row at the left back comes out (journal.cpp stays for the map
 menu's way in).
+
+## 8. Tefa on the three readings, 2026-12-30
+
+Tefa: *spare goes back with LG press again, i have to be able which gun lives in the spare holster somehow , right hand has to be empty yes to work it. this work will get used to make a left handed profile as well, so this work is more improtant than just the spare gun*
+
+- Away: LG pressed again (at the left back spot: my reading of "again").
+- **He must be able to choose which gun lives in the spare holster.** Not designed yet. Offered: a row on the VR options screen,
+  "Spare handgun: LEMI / M1911" (one line in optionslist.h). Open until he says yes to that or names another way.
+- The right hand must be empty to work on the spare: yes.
+- **Weight:** this is the left-handed profile's groundwork, so it counts for more than the spare gun alone. Build it as the
+  general thing (the table of sides, the handgun's left-hand code able to run for either hand), never as a special case for the
+  spare.
