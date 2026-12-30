@@ -585,3 +585,10 @@ half a minute after the start, not at the close `[measured, n=2]`.
   hook rewrites the line only when the gun is `re8vr.weapon` (the right hand's) `[inferred-static; the hook read in the installed script]`.
 - `app.PlayerGun` (arms, aim, reload, trigger) knows one gun. `app.PlayerStatus.isUseLeftHandWeapon` / `isUseLeftHandSequence`:
   what they switch is not known `[hypothesis]`.
+- LIVE, the same evening (simulator, probe, n=1 each `[verified-live 2026-12-30, n=1]`): `equipWeaponOther(id, "<mounting name>", Slot01)`
+  mounts a second gun, drawn, on the mounting's joint (`ri3008_Lefty` -> `L_Wep`); it works ONLY for a gun that is in
+  `ManagedWeapons`, and a gun gets there by being in the right hand once; it stays through a weapon change on the right.
+  Mounting names are by item: `ri3040`, `ri3008_Lefty` ... (56; `findEquipParamByName` takes these, not the words of
+  `pl1000ConstUserDataEquipList`). `shoot(ray, false, false, true)` on the second gun gave back a bullet object along our own
+  line; with the round check on and an empty gun it did nothing. Flash, sound, hit, round count: not seen yet.
+  The updater's getter is `get_playerstatus` (small s); both left-hand flags read false in play.

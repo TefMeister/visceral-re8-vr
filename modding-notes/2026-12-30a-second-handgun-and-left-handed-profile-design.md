@@ -110,3 +110,35 @@ If P2 fires but hits nothing or flies from the right gun's muzzle, the reading o
 - C. Rounds for the spare: refilled from the carried ammo when it goes back in its spot? Or loaded by hand?
 - D. Which handgun is the spare: picked on the VR options screen?
 - E. Left-handed: do the sticks swap too (walk on the right, turn on the left)?
+
+## 6. The three looks, the same evening (pretend headset, the robot, the church save, b325 untouched)
+
+Tefa, 2026-12-30: *"start the game on pretend headset whenever you need"*. One run, by the probe (scripts, nothing built, nothing
+installed; the probe is out again, the game closed by its own quit, no save written). All `[verified-live 2026-12-30, simulator, n=1]`
+unless said; n=1 is a first look, not proof.
+
+- **P1, drawn on the left hand: YES, with one condition.** `equipWeaponOther(M1911, "ri3008_Lefty", Slot01)` put the M1911 into
+  "other" slot 1, drawn, hanging on Ethan's `L_Wep` joint (7 cm from it, as the mounting says), seen in the picture at the left hand.
+  THE CONDITION: the game keeps a gun as a living object only once it has been in the right hand (`ManagedWeapons` was 1, then 2
+  after M1911 out and LEMI back). Before that the same call did nothing and said nothing. So the spare must be drawn once in the
+  right hand first, or we find what makes the object (`createManagedWeapons`, not looked at).
+- **It stays through a weapon change on the right**: LEMI to M1897 with the spare out: still in slot 1, drawn, on `L_Wep`. A door,
+  a load and a scene: not tried.
+- **The mountings have names by item**: `ri3040` (right), `ri3008_Lefty` (left) ... 56 in all. The game's own left-hand ones: the
+  knife, the Wolfsbane, the Handcannon, and the long guns (their own right-hand numbers, for the hand that carries them in a
+  reload). The Wolfsbane's left one is its right one mirrored (place -0.058 -0.031 -0.001 -> 0.062 -0.037 0.010; angles 19.9 -81.6
+  -77.0 -> 14.0 96.0 85.0): the pattern for a handgun's mounting of our own. With the Wolfsbane's mounting the M1911 pointed at
+  the floor in the robot's flat hand: its own mirrored mounting is the first thing to make. The words of section 1 point 2
+  ("KnifeLefty", "RevolverHandGunLefty") are NOT the mounting's names: `[disproved 2026-12-30]` as names to pass.
+- **P2, the shot: HALF.** `shoot(ray, false, false, false)` on the spare: called, gave nothing back, no round gone: the M1911 had
+  been given a moment before and was empty (the item's count read 1, so "empty" is my reading `[hypothesis]`). With the round
+  check off (`shoot(ray, false, false, true)`) it gave back an object: a bullet was made along OUR line (from its own muzzle
+  joint). NOT seen: the flash, the sound, a hit on anything, a round counted. No crash, the right gun unharmed.
+- **P3, the left-hand flag:** `isUseLeftHandWeapon` and `isUseLeftHandSequence` both read false in play (reached by the updater's
+  `get_playerstatus`, small s). Setting them: not tried.
+
+What this changes in the plan: section 2 stands on shape A (the game's own second gun). New first build step, before "the spot":
+**0. the spare's object** (how to have it alive without a draw in the right hand) **and its own mirrored mounting**; and the next
+robot look is P2 with a LOADED spare at an enemy or a breakable: the flash, the sound, the hit, the round.
+
+Probe scripts kept: `tools/sim/q_equip.lua`, `q_spare.lua`, `q_spare_where.lua` (test only).
