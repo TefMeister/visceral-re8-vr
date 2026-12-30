@@ -279,13 +279,19 @@ def stays(want, secs):
     return bad_at is None, bad_at or "all the time"
 
 
+def free_spot(slot):
+    """whatever an earlier check left in this quick slot, out of it (q_freespot.lua): Up, Right, Down, Left = right shoulder, right hip, left hip, left shoulder"""
+    import probe
+    return probe.run(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "q_freespot.lua"), encoding="utf-8").read().replace('"Down" --[[SPOT]]', '"%s"' % slot)).strip().split("\n")[-1]
+
+
 def bombhip():
     """RE8-260: a throwable (its item number as the second word) put away and drawn by RG at the left hip never goes off; thrown from the
     front by RG it does not either, by RT held and let go it does (RE8-262), and a gun drawn right after has its parts (RE8-261)"""
-    item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
+    item = int(sys.argv[2]); lh = spots()[2]; gun(97158149, 2.5); print("      " + free_spot("Down")); gun(item, 4.0); it = name(); check(it not in ("", "LEMI"), "start: in hand '%s'" % it)
     # 2026-12-26 (RE8-275): a quick slot holding a bomb counts as EMPTY for the grip (bombs come by the long grip at their own spot and
     # by their cards), so RG at the left hip no longer puts this one away or draws it: both presses must leave it in the hand.
-    n0 = log_len(); right(lh); R.pup("tap", "rg", "0.15"); time.sleep(1.0); empty = any("counted as empty" in l for l in log_since(n0, "holsters: RG"))
+    n0 = log_len(); right(lh); R.pup("tap", "rg", "0.15"); time.sleep(1.0); empty = any("counted as empty" in l or "is empty: nothing done" in l for l in log_since(n0, "holsters: RG"))
     if empty:
         check(name() == it, "RG 0.15 s at the left hip: the bomb's slot counts as empty, it stays in the hand ('%s')" % name())
         R.pup("tap", "rg", "0.80"); time.sleep(1.4); check(name() == it, "RG 0.80 s there: the same ('%s')" % name()); right(HOLD_R); time.sleep(0.8)

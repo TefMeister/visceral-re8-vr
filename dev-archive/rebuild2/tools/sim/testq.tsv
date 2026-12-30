@@ -1,24 +1,4 @@
-RT-075	2026-12-30 21:13	tiltlook __pycache__/tilt.png	fingerwall.cpp	open
-RT-077	2026-12-30 21:13	gripround	handpose.cpp; leftgrip.cpp; leftgrip.h	open
-RT-078	2026-12-30 21:13	maground LEMI F2	handpose.cpp; leftgrip.cpp; leftgrip.h; magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-079	2026-12-30 21:13	seconds right_hip	holsters.cpp	open
-RT-080	2026-12-30 21:13	seconds left_shoulder	holsters.cpp	open
-RT-081	2026-12-30 21:13	playround bombhip 1042576120	holsters.cpp	open
-RT-082	2026-12-30 21:13	playround holsters	holsters.cpp	open
-RT-083	2026-12-30 21:13	potround swap	holsters.cpp; magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-084	2026-12-30 21:13	playround trip	jointwriter.cpp; jointwriter.h; plugin.cpp; gunpick.cpp; gunpick.h	open
-RT-085	2026-12-30 21:13	steerround F2 M1897 LEMI	leftgrip.cpp; leftgrip.h	open
-RT-086	2026-12-30 21:13	steerround F2:mag	leftgrip.cpp; leftgrip.h	open
-RT-087	2026-12-30 21:13	rackround LEMI empty	leftgrip.cpp; leftgrip.h; magrelease.h; partmove.cpp; reload.cpp; reloadpose.cpp	open
-RT-088	2026-12-30 21:13	pumpround W870	leftgrip.cpp; leftgrip.h; partmove.cpp	open
-RT-089	2026-12-30 21:13	spareround M1911	leftgrip.cpp; leftgrip.h; magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-090	2026-12-30 21:13	magseen LEMI M1911 SYG-12	magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-091	2026-12-30 21:13	slowpull LEMI F2	magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-092	2026-12-30 21:13	slowpull worn LEMI F2	magrelease.h; reload.cpp; reloadpose.cpp	open
-RT-093	2026-12-30 21:13	rackround SYG-12 empty	partmove.cpp	open
-RT-094	2026-12-30 21:13	caseround M1897	partmove.cpp	open
-RT-095	2026-12-30 21:13	hammerround	partmove.cpp	open
-RT-096	2026-12-30 21:13	optround	smoothgate.cpp	open
+RT-096	2026-12-30 21:13	optround	smoothgate.cpp	FAIL 2026-12-30 22:16 FAIL: 2 of the checks
 RT-097	2026-12-30 21:21	soundround rackround LEMI empty	dryclick.cpp; dryclick.h	open
 RT-099	2026-12-30 21:49	medround	gunpick.cpp; gunpick.h	open
 RT-100	2026-12-30 21:49	steerround F2	plugin.cpp	open

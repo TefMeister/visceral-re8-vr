@@ -365,3 +365,14 @@ Only if the trial of section 15 says the gun stays on the left hand. The layer i
 4. **The aim:** nothing. It is read off the gun's own `MuzzleJoint` (204 to 254).
 5. **Who is the holder in our plugin:** `sides::gun_is_in(true)`; the table (`sidestable.h`) already gives the holder's and the worker's grip, trigger and buttons.
 **Not decided, for Tefa when it is there to try:** whether A / B and X / Y change hands too in play (magazine out is B, on the hand that holds the gun: with the gun left that would be Y), and that menus keep the buttons as they are.
+
+## 18. PAUSED on Tefa's word, 2026-12-30 22:2x ("can it be paused until later tonight?")
+
+**The state:** Village closed by its own quit, b325's own library back in the game folder (hash `ca5c760c41278b5e`, the ten scripts beside it were never changed), the probe out, the robot off. The test library with
+the spare is `e10275cf60ac88c0`; it can be built again from this commit.
+**The right-handed round on `e10275cf60ac88c0`** `[verified-live 2026-12-30, simulator, n=1 each]`: tiltlook, gripround (24 of 24), maground LEMI F2, seconds right_hip and left_shoulder, bombhip, holsters, potround swap, trip, steerround
+F2 M1897 LEMI and F2:mag, rackround LEMI and SYG-12 empty, pumpround W870, spareround M1911, magseen (3 guns), slowpull and slowpull worn, caseround, hammerround: all PASS. No right-handed fault found so far.
+Two of the TESTS were wrong and are mended: `bombhip` met an F2 that an earlier check had left in the left hip (it clears the spot now: `q_freespot.lua`) and knew only one wording for an empty spot.
+**`optround` FAILED on 2 of its checks, to be run again (RT-096):** (a) "the menu button: the mod sees the pause menu": the press reached the game's pad by our log and no pause menu was seen; one lost press was seen before today as well
+(section 14's `spareload`), cause not known; (b) "the free left hand too": the test looked for a log line I had reworded the same day; the hand itself was smoothed (1.33 mm raw, 0.48 mm smoothed). The test knows the new words now.
+**Left, in this order:** the 11 open rows (`testq.py list`), the numbered build b326 for a wear, then the trial of the short way (`mainleft.py`, sections 15 and 17). Gold Digger has not read today's logs yet.

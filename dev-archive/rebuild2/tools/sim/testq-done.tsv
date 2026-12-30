@@ -77,3 +77,23 @@ RT-098	2026-12-30 21:21	2026-12-30 21:22	dryround	dryclick.cpp; dryclick.h	check
 RT-106	2026-12-30 21:49	2026-12-30 21:49	spareshot lemi	spare.cpp; sparefire.cpp; sparefire.h	checked by hand	spareshot lemi PASS by hand on DLL e10275cf60ac88c0: 6 of 6 in its own update, none broken off, kick 6 of 6
 RT-108	2026-12-30 21:49	2026-12-30 21:49	sparescene	spare.cpp	checked by hand	sparescene PASS by hand on DLL e10275cf60ac88c0
 RT-110	2026-12-30 21:49	2026-12-30 21:49	sparemany	sparefire.cpp; sparefire.h	checked by hand	sparemany PASS by hand on DLL e10275cf60ac88c0: 18 and 18 rounds, 0 errors
+RT-075	2026-12-30 21:13	2026-12-30 21:49	tiltlook __pycache__/tilt.png	fingerwall.cpp	pass	PASS (pixels changed against TILT 0: tilt 45 1749, tilt 80 2308, turn 45 4167)
+RT-077	2026-12-30 21:13	2026-12-30 21:51	gripround	handpose.cpp; leftgrip.cpp; leftgrip.h	pass	PASS: 24 of 24 pass
+RT-078	2026-12-30 21:13	2026-12-30 21:52	maground LEMI F2	handpose.cpp; leftgrip.cpp; leftgrip.h; magrelease.h; reload.cpp; reloadpose.cpp	pass	2 of 2 pass
+RT-079	2026-12-30 21:13	2026-12-30 21:52	seconds right_hip	holsters.cpp	pass	PASS
+RT-080	2026-12-30 21:13	2026-12-30 21:53	seconds left_shoulder	holsters.cpp	pass	PASS
+RT-081	2026-12-30 21:13	2026-12-30 21:56	playround bombhip 1042576120	holsters.cpp	pass	PASS
+RT-082	2026-12-30 21:13	2026-12-30 21:57	playround holsters	holsters.cpp	pass	PASS
+RT-083	2026-12-30 21:13	2026-12-30 21:58	potround swap	holsters.cpp; magrelease.h; reload.cpp; reloadpose.cpp	pass	PASS: every sum stayed
+RT-084	2026-12-30 21:13	2026-12-30 22:00	playround trip	jointwriter.cpp; jointwriter.h; plugin.cpp; gunpick.cpp; gunpick.h	pass	PASS
+RT-085	2026-12-30 21:13	2026-12-30 22:01	steerround F2 M1897 LEMI	leftgrip.cpp; leftgrip.h	pass	3 of 3 pass
+RT-086	2026-12-30 21:13	2026-12-30 22:02	steerround F2:mag	leftgrip.cpp; leftgrip.h	pass	1 of 1 pass
+RT-087	2026-12-30 21:13	2026-12-30 22:03	rackround LEMI empty	leftgrip.cpp; leftgrip.h; magrelease.h; partmove.cpp; reload.cpp; reloadpose.cpp	pass	PASS (kept 10, the part shut after the rack: True)
+RT-088	2026-12-30 21:13	2026-12-30 22:04	pumpround W870	leftgrip.cpp; leftgrip.h; partmove.cpp	pass	PASS (shots 0, 0, 1; pumped True)
+RT-089	2026-12-30 21:13	2026-12-30 22:04	spareround M1911	leftgrip.cpp; leftgrip.h; magrelease.h; reload.cpp; reloadpose.cpp	pass	PASS
+RT-090	2026-12-30 21:13	2026-12-30 22:06	magseen LEMI M1911 SYG-12	magrelease.h; reload.cpp; reloadpose.cpp	pass	PASS (0 fail)
+RT-091	2026-12-30 21:13	2026-12-30 22:07	slowpull LEMI F2	magrelease.h; reload.cpp; reloadpose.cpp	pass	PASS (2 of 2)
+RT-092	2026-12-30 21:13	2026-12-30 22:09	slowpull worn LEMI F2	magrelease.h; reload.cpp; reloadpose.cpp	pass	PASS (2 of 2)
+RT-093	2026-12-30 21:13	2026-12-30 22:11	rackround SYG-12 empty	partmove.cpp	pass	PASS (kept 10, the part shut after the rack: True)
+RT-094	2026-12-30 21:13	2026-12-30 22:13	caseround M1897	partmove.cpp	pass	PASS
+RT-095	2026-12-30 21:13	2026-12-30 22:14	hammerround	partmove.cpp	pass	PASS

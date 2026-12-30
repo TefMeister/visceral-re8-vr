@@ -157,7 +157,7 @@ def bare():
             n0 = P.log_len(); open(path("smooth.txt"), "w").write("right 4\nleft 4\n%s 1\n" % word); time.sleep(3.5); on = P.log_since(n0, "smoothgate:")
             P.check(any("the right hand is smoothed, strength 4.0 (%s" % plugin in l for l in on), "%s, its switch on: smoothed (%s)" % (what, (on or ["no line"])[-1][:110]))
             if word == "bare":
-                P.check(any("the free left hand is smoothed" in l for l in on), "... the free left hand too"); calm = (shake("rhand_w"), shake("lhand_w"))
+                P.check(any("the left hand, free, is smoothed" in l for l in on), "... the free left hand too"); calm = (shake("rhand_w"), shake("lhand_w"))
                 for name, r0, r1 in zip(("right", "left"), raw, calm): P.check(r1 < 0.65 * r0, "the drawn %s hand trembles less: %.2f mm raw, %.2f mm smoothed" % (name, r0, r1))
                 with open(R.LOG, "rb") as f: lines = [l.decode("utf-8", "replace") for l in f.readlines()[n0:] if b"smooth:" in l]
                 P.check(not any("FAILED" in l for l in lines), "no failure said")
