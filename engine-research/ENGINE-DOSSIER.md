@@ -572,3 +572,16 @@ So a VR session that ends in mid-play on a real headset (the link breaks for goo
 half a minute after the start, not at the close `[measured, n=2]`.
 
 **Half-written files:** `zones.json` was read empty twice while something was writing it (2026-12-01, 12-11) `[measured, n=2]`: write beside it and rename.
+
+## A second weapon and the left hand (2026-12-30, /pd, no game running; note 2026-12-30a)
+
+- `app.EquipController` keeps a right and a left weapon (`equipWeaponLeft`, `EquipWeaponIdLeft`), five `app.EquipSlot`s, and "other"
+  weapons: `equipWeaponOther(weaponId, param_name, slotNo)`, `offEquipWeaponOther(slotNo)`; `switchEquipHandLtoR / RtoL`,
+  `findEquipParamByID(item_id, lefty)` `[inferred-static 2026-12-30]`. Never tried live.
+- Mountings (`app.ConstUserData.ConstParam`: joint, place, angle, `Lefty`); the player's left-hand ones: KnifeLefty,
+  RevolverHandGunLefty, TorchLefty, ShotgunLefty, ShotgunCutomLefty, ShotgunUpperLefty, EventKnifeL, RemedyL. None for the plain
+  handguns `[inferred-static 2026-12-30]`.
+- `app.WeaponGunCore.shoot(via.Ray, isAim, noBullet, ignoreExpendBullet)` fires that gun along the given line; `re8_vr.lua`'s shot
+  hook rewrites the line only when the gun is `re8vr.weapon` (the right hand's) `[inferred-static; the hook read in the installed script]`.
+- `app.PlayerGun` (arms, aim, reload, trigger) knows one gun. `app.PlayerStatus.isUseLeftHandWeapon` / `isUseLeftHandSequence`:
+  what they switch is not known `[hypothesis]`.
