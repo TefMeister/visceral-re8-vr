@@ -353,3 +353,15 @@ and the clip at the next frame's gate. This is the mod's one exception to rule 8
 - The rest of the spare's set and the right-handed round: in the robot's queue (RT-075 to RT-109).
 
 **Still nobody has seen:** a hit on an enemy, the flash by eye, the sound by ear, a door, a real scene, anything in the headset.
+
+## 17. The short way, what the script layer needs (read 2026-12-30, our `lua/re8_vr.lua`; nothing changed yet) `[inferred-static]`
+
+Only if the trial of section 15 says the gun stays on the left hand. The layer is our own copy, so the swap is made in it, not on the pad afterwards:
+1. **The buttons:** one function passes everything on to the game (lines 365 to 505). RT = shoot, RG = aim, the bomb's wind-up, `is_holding_left_grip`, A, B, X, Y are each read there from `right_joystick` or `left_joystick`,
+   two locals set at its top. A `holder` and a `worker` beside them, chosen by the profile, cover RT, RG, the bomb and the left grip in 6 lines. The movement and turning sticks and their clicks keep their side (Tefa 2026-12-30:
+   "no they stay the same").
+2. **The swing of a melee weapon:** lines 1721 to 1757 take the right controller's speed and grip: the holder's instead.
+3. **The rumble:** one place each for left and right (2186 to 2257, 1880 to 1887): the shot's goes to the holder.
+4. **The aim:** nothing. It is read off the gun's own `MuzzleJoint` (204 to 254).
+5. **Who is the holder in our plugin:** `sides::gun_is_in(true)`; the table (`sidestable.h`) already gives the holder's and the worker's grip, trigger and buttons.
+**Not decided, for Tefa when it is there to try:** whether A / B and X / Y change hands too in play (magazine out is B, on the hand that holds the gun: with the gun left that would be Y), and that menus keep the buttons as they are.
