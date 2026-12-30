@@ -42,3 +42,6 @@ approach.*                                    -> gripround
 haptics.*                                     -> none
 scopelens.*                                   -> none
 sparefire.*, kick.*                          -> spareshot; accround    # 2026-12-30 (RE8-273)
+gun.*, gamevalues.*                         -> magseen LEMI M1911 SYG-12; playround trip; secondgun    # 2026-12-30: which gun is described, for which hand
+trigger.*                                   -> tiltlook __pycache__/tilt.png; spareshot                 # 2026-12-30: the finger on the trigger, each hand
+gate.*                                      -> none    # 2026-12-30: a new kind of request is one name in a list; every check goes through the gate

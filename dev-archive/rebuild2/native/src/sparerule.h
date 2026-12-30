@@ -44,6 +44,23 @@ inline uint32_t pick(const std::array<State, 2>& s, uint32_t last, bool out) {
     return 0;
 }
 
+// THE GAME'S OWN HANDS (a film, a door, a thing picked up): the spare is not drawn while the game moves the arms, and drawn again after; it stays out
+// all the while. A flicker of a frame or two hides nothing.
+struct Scene {
+    enum class Says { NOTHING, HIDE, SHOW };
+    static constexpr float AFTER_S = 0.12f;
+    float since = -1.0f;
+    bool hidden = false;
+    Says step(bool out, bool games_hands, float now) {
+        if (!out) { since = -1.0f; hidden = false; return Says::NOTHING; }   // put away or gone: its drawing is the game's own again
+        if (!games_hands) { since = -1.0f; if (!hidden) return Says::NOTHING; hidden = false; return Says::SHOW; }
+        if (since < 0.0f) since = now;
+        if (hidden || now - since < AFTER_S) return Says::NOTHING;
+        hidden = true;
+        return Says::HIDE;
+    }
+};
+
 // THE LEFT TRIGGER ON THE SPARE (sparefire.h): one pull = one shot, no faster than `gap_s` apart; a pull made too early goes off when the
 // gun is ready, if the trigger is still held; a pull made while it cannot fire (a menu, a film) is nobody's, held on or not
 struct Trigger {

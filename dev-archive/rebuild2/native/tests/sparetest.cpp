@@ -37,6 +37,14 @@ int main() {
     check(p(free_, gone, M1911, true) == LEMI, "the spare is out and gone from the case (sold, a scene): the other");
     check(p(hand, gone, M1911, true) == 0, "... and with nothing free: empty");
 
+    // the game's own hands
+    {
+        using C = vr8::sparerule::Scene;
+        using S = C::Says;
+        { C c; check(c.step(true, true, 1.0f) == S::NOTHING && c.step(true, false, 1.05f) == S::NOTHING, "a flicker hides nothing"); }
+        { C c; c.step(true, true, 1.0f); check(c.step(true, true, 1.2f) == S::HIDE, "a scene hides it"); check(c.step(true, true, 1.3f) == S::NOTHING, "... once"); check(c.step(true, false, 5.0f) == S::SHOW, "after it: drawn"); check(c.step(true, false, 5.1f) == S::NOTHING, "... once"); }
+        { C c; c.step(true, true, 1.0f); c.step(true, true, 1.2f); check(c.step(false, true, 1.3f) == S::NOTHING && c.step(false, false, 1.4f) == S::NOTHING, "gone in a scene: nothing is drawn"); }
+    }
     // the left trigger (sparefire.h)
     {
         using T = vr8::sparerule::Trigger;

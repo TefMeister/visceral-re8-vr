@@ -18,7 +18,12 @@ def here(n=b"player is here"):
 
 def main():
     n0 = here()
-    R.pup("tap", "menu", "0.12"); time.sleep(2.0)
+    # 2026-12-30: the pause menu had not opened once, and the A meant for it opened the typewriter's save screen: one more A would have saved over
+    # the save. So: is the game paused by a screen now (the mod's own word: it no longer manages the buttons)? If not, once more, then stop.
+    for _ in range(2):
+        R.pup("tap", "menu", "0.12"); time.sleep(2.0)
+        if not evp.fresh_state()["bbutton"]["managing"]: break
+    else: print("STOPPED: the pause menu does not open; nothing else was pressed"); return 1
     R.pup("tap", "a", "0.12"); time.sleep(2.0)
     y, n = level(YES), level(NO)
     if not n > y: print("STOPPED: not the question with No lit (yes %.1f no %.1f)" % (y, n)); return 1

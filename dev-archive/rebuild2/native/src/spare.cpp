@@ -176,6 +176,17 @@ void frame() {
     read_file();
     if (player.generation != g_player_generation) { g_player_generation = player.generation; g_looked = -1000.0f; g_asked = false; gone("another player: a load"); }
     if (g_now.out && !is_managed(g_now.transform)) { ++g_losses; gone("its body is gone"); }
+    // the game moves the arms now: the spare is not drawn (sparerule.h). A controller laid down is no scene
+    static sparerule::Scene scene;
+    static unsigned scene_of = 0;
+    if (scene_of != g_now.generation) { scene_of = g_now.generation; scene = {}; }
+    const auto says = scene.step(g_now.out, bridge::live() && (bridge::flag(bridge::S_CUTSCENE) || !bridge::flag(bridge::S_CAN_USE_HANDS)), now_s());
+    if (says != sparerule::Scene::Says::NOTHING) {
+        const bool show = says == sparerule::Scene::Says::SHOW;
+        dyn_ptr(g_now.object, "set_DrawSelf", {(void*)(uintptr_t)(show ? 1 : 0)});
+        static int told = 0;
+        if (told++ < 60) LOGI("%s spare: %s", TAG, show ? "the hands are the player's again: it is drawn" : "the game moves the hands: it is not drawn");
+    }
     if (now_s() - g_looked < LOOK_S) return;
     g_looked = now_s();
 
