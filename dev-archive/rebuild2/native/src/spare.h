@@ -10,6 +10,12 @@
 // then set to ITS OWN right mounting, read from the game and mirrored (sidestable.h).
 // Both calls are made by the request gate only (RULE 5).
 //
+// THE GAME'S OWN ENTRY. EquipController.EquipOtherWeaponSlot[1] lists the weapon in that place. When the right hand takes the spare over, the game
+// leaves it listed and from then on refuses to put it there again (equipWeaponOther returns without a word) [verified-live 2026-12-30, simulator,
+// n=6 refusals; cleared by hand it came out again, n=1]. So a stale entry is cleared, at the loss and once more before each take-out.
+// THE LEFT HAND'S WEAPON JOINT (L_Wep) sits on the hand with a pistol in the right hand; the shotgun's body motion carries it half a metre away
+// [measured 2026-12-30: -10, -1, -49 cm]: pose() keeps it at its base while the spare is out.
+//
 // It is taken for gone when the game takes it (the same gun in the right hand, a load, sold): the next press takes it out again.
 // spare.txt in the data folder: the item number of the last spare. Switch "spare" in off.txt.
 // [compile-verified 2026-12-30; the calls tried by hand through the probe; this file never run]
@@ -31,7 +37,12 @@ struct Now {
 };
 
 const Now& now();
+// it is in the left hand BESIDE something in the right one (a gun, the knife, the med bottle): the left hand has no other job then: its grip
+// and trigger mean nothing to the right hand's gun, it takes no magazine and docks on nothing. false while the right hand is empty: the
+// spare is then the gun that is worked on (gun.cpp, sides.h)
+bool beside();
 void frame();                    // UpdateBehavior pre, after ready::refresh() and before gun::refresh(): is it still there, which gun is it
+void pose();                     // PrepareRendering post, before jointwriter::flush(): the left hand's weapon joint kept on the hand
 void press(const char* who);     // the grip in its spot: out, or back
 std::string state_json();        // ,"spare":{...}
 

@@ -8,6 +8,7 @@
 #include "partmove.h"
 #include "paths.h"
 #include "puppet.h"
+#include "spare.h"
 #include "ready.h"
 #include "reload.h"
 
@@ -243,7 +244,7 @@ void carry() {
     const float now = now_s();
     const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
     g_last = now;
-    const bool rg = bridge::flag(bridge::S_R_GRIP), lt = bridge::flag(bridge::S_L_TRIGGER);
+    const bool rg = bridge::flag(bridge::S_R_GRIP), lt = !spare::beside() && bridge::flag(bridge::S_L_TRIGGER);
     const bool pressed = rg && !g_rg_was;
     g_rg_was = rg;
     leftgrip::find_hand_iks();

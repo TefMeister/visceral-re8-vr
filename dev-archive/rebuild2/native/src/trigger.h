@@ -13,6 +13,6 @@
 
 namespace vr8::trigger {
 void pose();            // PrepareRendering post, before fingerwall::pose(): the pull, the gun's Trigger joint
-float finger_deg();     // the right index's extra curl now (degrees)
+float finger_deg(int hand);   // that hand's index: its extra curl now (degrees); 0 = left, 1 = right
 std::string state_json();
 } // namespace vr8::trigger

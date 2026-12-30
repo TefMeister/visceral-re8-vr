@@ -15,6 +15,7 @@
 #include "leftgrip.h"
 #include "pool.h"
 #include "puppet.h"
+#include "spare.h"
 #include "ready.h"
 #include "reload.h"
 
@@ -318,7 +319,7 @@ void frame() {
     }
     if (!g_ok) { bridge::write(bridge::S_BLOCK_FIRE, 0.0f); return; }
     const bool here = player.hands_are_players && !puppet::on();
-    const bool lg = here && bridge::flag(bridge::S_L_GRIP), b = here && bridge::flag(bridge::S_R_B);
+    const bool lg = here && !spare::beside() && bridge::flag(bridge::S_L_GRIP), b = here && bridge::flag(bridge::S_R_B);
     const bool tap = here && (bbutton::managing() ? bbutton::tapped() : b && !g_b_was);
     const bool lg_press = lg && !g_lg_was;
     g_lg_was = lg;

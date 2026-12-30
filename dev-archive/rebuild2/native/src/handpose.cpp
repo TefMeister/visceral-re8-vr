@@ -23,6 +23,8 @@
 #include "reload.h"
 #include "shells.h"
 #include "sides.h"
+#include "gunpick.h"
+#include "spare.h"
 #include "switches.h"
 
 namespace vr8::handpose {
@@ -133,8 +135,9 @@ void read_file(Hand side, const std::string& name, PoseFile& f, bool mirrored) {
 // 2026-12-30 (RE8-273, RE8-274): every pose with a gun is kept for the gun in the RIGHT hand. With it in the left one each hand takes the
 // other's joints, mirrored as holds are (sidestable.h): the skeleton's two hands are each other's exact mirror that way, 15 joint pairs
 // 0.0 degrees and 0.0 mm apart [measured 2026-12-30, tools/sim/q_mirror_joints.lua]
+bool g_mirrored = false;   // pose()'s word for the hand it is doing
 const PoseFile* file_for(Hand side, const std::string& name) {
-    const bool mirrored = sides::flipped();
+    const bool mirrored = g_mirrored;
     auto& f = g_files[std::string(side == LEFT ? "l" : "r") + (mirrored ? "m|" : "|") + name];
     const float now = now_s();
     if (now - f.checked_at >= (f.exists ? RECHECK_S : MISSING_RECHECK_S)) {
@@ -429,8 +432,18 @@ void pose() {
     // 2026-12-16 (RE8-150): the app SHOWS a spot: that hand takes that spot's pose now, wherever it is (Enhanced VR
     // Presence's spot list; evp.json "show_spot"; gone with the app). Fingers only, as every pose here.
     std::string shown;
+    // 2026-12-30 (RE8-273): the spare beside something in the right hand: the left hand holds it as the right one holds that pistol
+    const bool beside = spare::beside();
+    if (beside) {
+        const std::string pistol = gunpick::name_of_item(spare::now().item);
+        const bool pull = bridge::read(sides::LEFT.trigger) > TRIGGER_DOWN;
+        g_mirrored = true;
+        g_at[LEFT] = pull ? "trigger pulled" : "";
+        run_hand(LEFT, pistol, pull ? std::vector<std::string>{"trigger pulled"} : std::vector<std::string>{}, g_at[LEFT], pistol, player.transform);
+    }
+    g_mirrored = sides::flipped();
     if (g.transform == nullptr) {   // no gun out: each hand's own "empty hand" pose ("no gun @ empty hand", then "any gun @ ...")
-        for (int s = 0; s < HANDS; ++s) {
+        for (int s = beside ? RIGHT : LEFT; s < HANDS; ++s) {
             const bool med = s == RIGHT && medhand::held();   // 2026-12-29 (F-728): "no gun @ med bottle", until it is made the empty hand's
             g_at[s] = med ? "med bottle" : "empty hand";
             if (puppet::show_spot(s, shown)) run_hand((Hand)s, "no gun", {shown}, shown, "", player.transform);
@@ -453,9 +466,11 @@ void pose() {
         int as = 0;
         if (puppet::on() && !switches::off("approach") && approach::live_move(am, aspot, af, as) && !aspot.empty()) { lspot = aspot; lchain = {aspot}; }
     }
-    g_at[worker] = lspot;
-    if (puppet::show_spot(worker, shown)) { lspot = shown; lchain = {shown}; }
-    run_hand(worker, gun, lchain, lspot, "", player.transform);
+    if (!beside) {
+        g_at[worker] = lspot;
+        if (puppet::show_spot(worker, shown)) { lspot = shown; lchain = {shown}; }
+        run_hand(worker, gun, lchain, lspot, "", player.transform);
+    }
 
     const bool trigger = bridge::read(sides::gun_hand().trigger) > TRIGGER_DOWN;
     std::vector<std::string> rchain;

@@ -11,6 +11,7 @@
 #include "ready.h"
 #include "reload.h"
 #include "sides.h"
+#include "spare.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -271,7 +272,7 @@ void pose() {
         const char* m = move_of(*g.kind, docked);
         Pose gun{};
         Vec3 hand{};
-        const bool lt = bridge::flag(sides::work_hand().trigger);   // the work hand's: LT, or RT on a gun in the left hand
+        const bool lt = !spare::beside() && bridge::flag(sides::work_hand().trigger);   // the work hand's: LT, or RT on a gun in the left hand
         // THE THIRD SOURCE (2026-12-22, boltright.h): the RIGHT hand on the bolt; boltright.cpp measures its controller along
         // the bolt's line on the rifle as the left hand carries it
         float u = 0.0f;

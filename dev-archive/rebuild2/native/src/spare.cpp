@@ -8,7 +8,7 @@
 #include "jointwriter.h"
 #include "paths.h"
 #include "ready.h"
-#include "sidestable.h"
+#include "sides.h"
 #include "sparerule.h"
 #include "switches.h"
 
@@ -23,6 +23,7 @@ constexpr float LOOK_S = 0.25f;                            // as gun.cpp's look
 constexpr const wchar_t* FILE_NAME = L"spare.txt";
 constexpr const wchar_t* LEFT_MOUNTING = L"ri3008_Lefty";  // the Wolfsbane's: joint L_Wep
 constexpr const char* SLOT = "Slot01";                     // app.EquipSlot: the left hand's
+constexpr int SLOT_INDEX = 1;                              // ... its place in EquipOtherWeaponSlot
 constexpr const char* EQUIP = "equipWeaponOther(app.WeaponCore, System.String, app.EquipSlot)";
 constexpr const char* TAKE_OFF = "offEquipWeaponOther(app.EquipSlot)";
 
@@ -69,6 +70,25 @@ MO* slot() {
     return found;
 }
 
+// inside a request of the gate only, and only while the spare is not out: what the game's slot lists then is stale (spare.h). One of the two
+// pistols is cleared off it; anything else is the game's own left-hand thing: false = leave it be
+bool clear_stale(MO* controller) {
+    MO* list = field_obj(controller, "EquipOtherWeaponSlot");
+    MO* there = nullptr;
+    if (list == nullptr || !gunpick::call(list, "Get", {(void*)(intptr_t)SLOT_INDEX}, &there) || !is_managed(there)) return true;
+    uint32_t item = 0;
+    MO* work = dyn_ptr(there, "get_work");
+    if (work != nullptr) dyn_value(work, "get_itemID", &item, sizeof item);
+    if (sparerule::index_of(item) < 0) { LOGI("%s spare: the game has something of its own in the left hand's place (item %u): left alone", TAG, item); return false; }
+    MO* now_there = nullptr;
+    const bool ok = gunpick::call(list, "Set", {(void*)(intptr_t)SLOT_INDEX, nullptr}) && gunpick::call(list, "Get", {(void*)(intptr_t)SLOT_INDEX}, &now_there) && now_there == nullptr;
+    LOGI("%s spare: the game still listed the %s in the left hand's place: %s", TAG, name_of(item), ok ? "cleared" : "COULD NOT BE CLEARED");
+    return ok;
+}
+void ask_clear_stale() {
+    gate::ask(gate::Kind::GunPick, []() { if (MO* controller = equip_controller(); controller != nullptr && !g_now.out) clear_stale(controller); });
+}
+
 Quat mul(Quat a, Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
@@ -111,6 +131,7 @@ void take_out(uint32_t item, const char* who) {
         LOGW("%s spare: %s: the %s cannot come out (equip controller %s, the gun in the case %s, slot %s)", TAG, who, name_of(item), controller ? "yes" : "NO", core ? "yes" : "NO", at ? "yes" : "NO");
         return;
     }
+    if (!clear_stale(controller)) return;
     Vec3 p{};
     Quat q{};
     const bool own = mounting(controller, item, p, q);
@@ -147,6 +168,7 @@ uint32_t right_hand_item(MO* controller) {
 } // namespace
 
 const Now& now() { return g_now; }
+bool beside() { return g_now.out && !sides::flipped(); }
 
 void frame() {
     const auto& player = ready::now();
@@ -167,14 +189,22 @@ void frame() {
     }
     if (g_now.out) {
         bool equipped = false;
-        if (in_hand == g_now.item) { ++g_losses; gone("the right hand has it now"); }
-        else if (!is_managed(g_now.core) || !dyn_value(g_now.core, "get_isEquip", &equipped, sizeof equipped) || !equipped) { ++g_losses; gone("the game took it away"); }
+        if (in_hand == g_now.item) { ++g_losses; gone("the right hand has it now"); ask_clear_stale(); }
+        else if (!is_managed(g_now.core) || !dyn_value(g_now.core, "get_isEquip", &equipped, sizeof equipped) || !equipped) { ++g_losses; gone("the game took it away"); ask_clear_stale(); }
     }
     const uint32_t was = g_now.item;
     g_now.item = sparerule::pick(state, g_last, g_now.out);
     if (g_now.out && g_now.item != was) { ++g_losses; const uint32_t next = g_now.item; g_now.item = was; gone("it is not carried any more"); g_now.item = next; }
     keep_last(g_now.item);
     if (g_now.item != was) LOGI("%s spare: the spare holster holds %s", TAG, g_now.item != 0 ? name_of(g_now.item) : "nothing: no LEMI or M1911 is left for it");
+}
+
+void pose() {
+    static unsigned generation = ~0u;
+    static MO* joint = nullptr;
+    if (!g_now.out) return;
+    if (generation != g_now.generation) { generation = g_now.generation; joint = jointwriter::joint_by_name(ready::now().transform, L"L_Wep"); }
+    if (joint != nullptr) jointwriter::ask_joint_local(jointwriter::Owner::HeldItem, joint, Vec3{0, 0, 0}, Quat{0, 0, 0, 1});
 }
 
 void press(const char* who) {
@@ -193,8 +223,8 @@ void press(const char* who) {
 
 std::string state_json() {
     char t[200];
-    std::snprintf(t, sizeof t, ",\"spare\":{\"gun\":\"%s\",\"out\":%s,\"last\":\"%s\",\"outs\":%u,\"backs\":%u,\"losses\":%u}", g_now.item != 0 ? name_of(g_now.item) : "",
-                  g_now.out ? "true" : "false", g_last != 0 ? name_of(g_last) : "", g_outs, g_backs, g_losses);
+    std::snprintf(t, sizeof t, ",\"spare\":{\"gun\":\"%s\",\"out\":%s,\"worked\":%s,\"last\":\"%s\",\"outs\":%u,\"backs\":%u,\"losses\":%u}", g_now.item != 0 ? name_of(g_now.item) : "",
+                  g_now.out ? "true" : "false", g_now.out && sides::flipped() ? "true" : "false", g_last != 0 ? name_of(g_last) : "", g_outs, g_backs, g_losses);
     return t;
 }
 

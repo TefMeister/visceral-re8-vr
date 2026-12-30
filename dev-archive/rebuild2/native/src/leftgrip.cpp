@@ -18,6 +18,7 @@
 #include "ready.h"
 #include "reload.h"
 #include "sides.h"
+#include "spare.h"
 #include "switches.h"
 
 #include <cmath>
@@ -564,6 +565,7 @@ void pose() {
     const bool mag_there = reload::mag_seated();
     if (!mag_there && (near_part == Part::MAG || near_part == Part::MAG_HC)) near_part = Part::NONE;
     if (!mag_there && (g_docked == Part::MAG || g_docked == Part::MAG_HC)) undock("the magazine is not in the gun");
+    if (spare::beside() && !app_has_hand()) { near_part = Part::NONE; undock("the spare is in that hand"); }   // 2026-12-30 (RE8-273)
     {   // 2026-12-26 (RE8-285 + RE8-287, griprules.h): one line when a pistol's two-handed grip comes or goes with its magazine
         static int was = -1;
         const int there = g.kind->shape == gun::Shape::PISTOL && !switches::off("griprules") ? (mag_there ? 0 : 1) : -1;
@@ -691,7 +693,7 @@ bool controller_left(Vec3& world) { return controller_of(sides::LEFT, world); }
 bool ik_target_work(Vec3& p, Quat& q) { MO* ik = work_ik(); return ik != nullptr && is_managed(ik) && target_pose(ik, p, q); }
 bool ik_target_left(Vec3& p, Quat& q) { return g_ik[1] != nullptr && is_managed(g_ik[1]) && target_pose(g_ik[1], p, q); }
 bool app_has_hand() { return puppet::on() && !sides::work_hand().right(); }
-bool grip_held() { return app_has_hand() ? puppet::lg() : bridge::flag(sides::work_hand().grip); }
+bool grip_held() { return app_has_hand() ? puppet::lg() : !spare::beside() && bridge::flag(sides::work_hand().grip); }   // (beside: spare.h)
 bool room_to_world(const Vec3& room, Vec3& world) { return room_point(room, world); }
 bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
     const auto& g = gun::now();

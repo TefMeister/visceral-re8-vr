@@ -10,6 +10,7 @@
 #include "paths.h"
 #include "ready.h"
 #include "reload.h"
+#include "spare.h"
 #include "switches.h"
 
 #include <atomic>
@@ -31,6 +32,8 @@ constexpr float CHANGE_EVERY_S = 0.5f;
 std::atomic<void*> g_gun{nullptr};         // the gun core whose bullets are ours (nullptr = none: the game's own scatter)
 std::atomic<float> g_cone{0.0f};           // radians, for a bullet fired now
 std::atomic<float> g_pct{100.0f};
+std::atomic<void*> g_spare{nullptr};       // 2026-12-30 (RE8-273): the spare in the left hand beside that gun: one hand, its own cone
+std::atomic<float> g_spare_cone{0.0f}, g_spare_pct{100.0f};
 struct Shot { float pct, cone, ours, games; };
 Shot g_shot[KEPT];                         // written by the hook at g_shots % KEPT, read by frame() after g_shots moved
 std::atomic<unsigned> g_shots{0}, g_refused{0};
@@ -60,7 +63,7 @@ float rnd() {
 
 int pre_create_bullet(int argc, void** argv, REFrameworkTypeDefinitionHandle*, unsigned long long) {
     t_have = false;
-    if (argc < 3 || argv == nullptr || argv[1] == nullptr || argv[2] == nullptr || argv[1] != g_gun.load(std::memory_order_relaxed)) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
+    if (argc < 3 || argv == nullptr || argv[1] == nullptr || argv[2] == nullptr || (argv[1] != g_gun.load(std::memory_order_relaxed) && argv[1] != g_spare.load(std::memory_order_relaxed))) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
     float d[3];
     if (!guarded_copy(d, (const char*)argv[2] + 16, sizeof d)) return REFRAMEWORK_HOOK_CALL_ORIGINAL;
     const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -79,11 +82,12 @@ int pre_create_bullet_imple(int argc, void** argv, REFrameworkTypeDefinitionHand
     const bool read = guarded_copy(&games, argv[3], sizeof games);
     const float n = read ? games.x * games.x + games.y * games.y + games.z * games.z + games.w * games.w : 0.0f;
     if (!read || !(n > 0.96f && n < 1.04f) || !clean_aim(t_dir, clean)) { g_refused.fetch_add(1, std::memory_order_relaxed); return REFRAMEWORK_HOOK_CALL_ORIGINAL; }
-    const float cone = g_cone.load(std::memory_order_relaxed);
+    const bool spare = t_this != g_gun.load(std::memory_order_relaxed);
+    const float cone = (spare ? g_spare_cone : g_cone).load(std::memory_order_relaxed);
     const Q ours = scattered(clean, cone, rnd(), rnd());
     if (!guarded_copy(argv[3], &ours, sizeof ours)) { g_refused.fetch_add(1, std::memory_order_relaxed); return REFRAMEWORK_HOOK_CALL_ORIGINAL; }
     const unsigned i = g_shots.load(std::memory_order_relaxed);
-    g_shot[i % KEPT] = Shot{g_pct.load(std::memory_order_relaxed), cone, off_aim(ours, t_dir), off_aim(games, t_dir)};
+    g_shot[i % KEPT] = Shot{(spare ? g_spare_pct : g_pct).load(std::memory_order_relaxed), cone, off_aim(ours, t_dir), off_aim(games, t_dir)};
     g_shots.store(i + 1, std::memory_order_release);
     return REFRAMEWORK_HOOK_CALL_ORIGINAL;
 }
@@ -118,7 +122,7 @@ const char* move_name(int m) { return m == RUN ? "running" : m == WALK ? "walkin
 } // namespace
 
 void frame() {
-    if (switches::off("accuracy")) { g_gun.store(nullptr, std::memory_order_relaxed); return; }
+    if (switches::off("accuracy")) { g_gun.store(nullptr, std::memory_order_relaxed); g_spare.store(nullptr, std::memory_order_relaxed); return; }
     if (!g_hook_tried) {
         g_hook_tried = true;
         auto* a = API::get()->tdb()->find_method("app.WeaponGunCore", "createBullet");
@@ -147,6 +151,13 @@ void frame() {
             g_changed_at = now; g_hold = hold; g_move = move;
             if (g_lines < 400) { ++g_lines; LOGI("%s accuracy: the %s: %s, %s (%.2f m/s): %.0f %% (a cone of %.2f deg)", TAG, g.kind->name, hold_name(hold), move_name(move), g_speed, pct, cone_rad(pct, g_set) * 57.29578f); }
         }
+    }
+    if (!g_hooked || !spare::beside()) g_spare.store(nullptr, std::memory_order_relaxed);
+    else {
+        const float pct = percent(ONE, move_class(g_speed, g_set), g_set);
+        g_spare_pct.store(pct, std::memory_order_relaxed);
+        g_spare_cone.store(cone_rad(pct, g_set), std::memory_order_relaxed);
+        g_spare.store((void*)spare::now().core, std::memory_order_relaxed);
     }
     // the shots the hook recorded since the last frame
     const unsigned shots = g_shots.load(std::memory_order_acquire);

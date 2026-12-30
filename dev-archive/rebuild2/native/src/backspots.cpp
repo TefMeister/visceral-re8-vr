@@ -13,6 +13,7 @@
 #include "reload.h"
 #include "shells.h"
 #include "spare.h"
+#include "sparefire.h"
 #include "switches.h"
 
 #include <cmath>
@@ -39,7 +40,7 @@ void read_file() {
 bool left_hand_in(bool closed) {
     const Vec3 hand{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
     if (closed || puppet::on() || bridge::flag(bridge::S_LEFT_ASLEEP) || !std::isfinite(hand.x)) return false;
-    if (reload::in_pouch() || shells::in_pouch() || breech::in_pouch()) return false;   // the pouch has the hand
+    if (!spare::now().out && (reload::in_pouch() || shells::in_pouch() || breech::in_pouch())) return false;   // the pouch has the hand (not with the spare in it)
     Vec3 at{};
     float r = 0.0f;
     return place(LEFT_BACK, at, r) && length(hand - at) < r * (g_left_in ? holsters::LEAVE_K : 1.0f);
@@ -91,7 +92,7 @@ std::string state_json() {
     char t[160];
     std::snprintf(t, sizeof t, ",\"backspots\":{\"right_hand\":\"%s\",\"left_hand\":\"%s\",\"drinks\":%u}", g_right >= 0 ? TABLE[g_right].key : "",
                   g_left_in ? TABLE[LEFT_BACK].key : "", g_drinks);
-    return t + heal::state_json() + medhand::state_json() + journal::state_json() + spare::state_json();
+    return t + heal::state_json() + medhand::state_json() + journal::state_json() + spare::state_json() + sparefire::state_json();
 }
 
 } // namespace vr8::backspots

@@ -602,3 +602,9 @@ half a minute after the start, not at the close `[measured, n=2]`.
   (`weaponRefContainer` reads nil) `[verified-live 2026-12-30, n=1]`.
 - The player skeleton's left and right arm, hand and finger joints are exact mirrors: local place (-x, y, z), local turn (x, -y, -z, w)
   `[measured 2026-12-30: 15 pairs, 0.0 mm, at most 0.5 degrees]`.
+- **A left-hand gun fires by `shoot(via.Ray, false, false, false)`**: the round goes (5 -> 4 -> 3), the bullet and the smoke come `[verified-live 2026-12-30, simulator, n=2]`. Its slide
+  needs `requestMotion(MotionID object, 0)`: `Attack`, `LastShoot` (stays back), `Idle`, `EmptyIdle`; a plain number is refused `[verified-live 2026-12-30, simulator, n=1 each]`.
+- **`EquipController.EquipOtherWeaponSlot[1]` keeps a weapon the right hand has taken over**, and `equipWeaponOther` then does nothing for it, silently (n=6). `offEquipWeaponOther` does not
+  clear it; `Set(1, nothing)` does `[verified-live 2026-12-30, simulator, n=1]`.
+- **`L_Wep` is moved by the right hand's gun**: at zero on the left hand with the LEMI, 50 cm away with the M1897 `[measured 2026-12-30, simulator]`.
+- **A given or picked up gun goes into the first free quick slot by itself** (the M1911: left hip) `[verified-live 2026-12-30, simulator, n=1]`; `unequipFromQuickSlot(item)` takes it out.

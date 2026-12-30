@@ -37,42 +37,54 @@ ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
     grep -q "$e" "$DLL" && echo "export $e: present" || { echo "export $e: MISSING"; exit 1; }
 done
+# 2026-12-30: the no-game tests run side by side (one after the other they took three seconds); every one's words are printed, every one that fails fails the build
+OUT="$(mktemp -d)"; NAMES=(); WORDS=(); PIDS=()
+check() { "$BUILD/Release/$1.exe" > "$OUT/$1.txt" 2>&1 & PIDS+=($!); NAMES+=("$1"); WORDS+=("$2"); }
 # the maths check: the shipped base.cpp against sums built another way (native/tests/mathtest.cpp)
-"$BUILD/Release/mathtest.exe" || { echo "MATHS CHECK FAILED"; exit 1; }
+check mathtest "MATHS CHECK FAILED"
 # the hand wall's sums (RE8-104): the shipped src/wallmath.h against cases worked out by hand (native/tests/walltest.cpp)
-"$BUILD/Release/walltest.exe" || { echo "WALL TEST FAILED"; exit 1; }
+check walltest "WALL TEST FAILED"
 # the finger shapes' sums (RE8-164): the shipped src/fingermath.h against cases worked out by hand (native/tests/fingertest.cpp)
-"$BUILD/Release/fingertest.exe" || { echo "FINGER TEST FAILED"; exit 1; }
+check fingertest "FINGER TEST FAILED"
 # the guns that open to load (RE8-224): the shipped src/breechmath.h, every rule played through (native/tests/breechtest.cpp)
-"$BUILD/Release/breechtest.exe" || { echo "BREECH TEST FAILED"; exit 1; }
+check breechtest "BREECH TEST FAILED"
 # the magazine's look (RE8-225): the shipped src/magroundsmath.h against the game's own rule, no game
-"$BUILD/Release/magroundstest.exe" || { echo "magroundstest FAILED"; exit 1; }
+check magroundstest "magroundstest FAILED"
 # the handling sounds (RE8-226): the shipped src/gunsoundsmath.h, no game
-"$BUILD/Release/gunsoundstest.exe" || { echo "gunsoundstest FAILED"; exit 1; }
+check gunsoundstest "gunsoundstest FAILED"
 # the ammo line of a weapon card (RE8-246): the shipped src/cardnumsmath.h, read back off the card, no game
-"$BUILD/Release/cardnumstest.exe" || { echo "cardnumstest FAILED"; exit 1; }
+check cardnumstest "cardnumstest FAILED"
 # what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game
-"$BUILD/Release/holstertest.exe" || { echo "holstertest FAILED"; exit 1; }
+check holstertest "holstertest FAILED"
 # the med bottle in the hand (F-728), the M1897's hammer and carrier (F-725): the shipped src/medrules.h and src/pumpparts.h, no game
-"$BUILD/Release/optionstest.exe" || { echo "OPTIONS TEST FAILED"; exit 1; }   # RE8-234: the VR options screen's table, sticks and files
-"$BUILD/Release/lighttest.exe" || { echo "STEADY LIGHT TEST FAILED"; exit 1; }   # RE8-236
-"$BUILD/Release/medtest.exe" || { echo "MED / PUMP PARTS TEST FAILED"; exit 1; }
+check optionstest "OPTIONS TEST FAILED"   # RE8-234: the VR options screen's table, sticks and files
+check lighttest "STEADY LIGHT TEST FAILED"   # RE8-236
+check medtest "MED / PUMP PARTS TEST FAILED"
 # when the journal opens and turns to its files (RE8-270): the shipped src/journalstep.h, no game
-"$BUILD/Release/journaltest.exe" || { echo "journaltest FAILED"; exit 1; }
+check journaltest "journaltest FAILED"
 # when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game
-"$BUILD/Release/gripruletest.exe" || { echo "GRIP RULE TEST FAILED"; exit 1; }
+check gripruletest "GRIP RULE TEST FAILED"
 # which hand holds the gun, which works on it, and the mirror (RE8-273, RE8-274): the shipped src/sidestable.h, no game
-"$BUILD/Release/sidestest.exe" || { echo "SIDES TEST FAILED"; exit 1; }
+check sidestest "SIDES TEST FAILED"
 # which pistol lives in the spare holster (RE8-273): the shipped src/sparerule.h, no game
-"$BUILD/Release/sparetest.exe" || { echo "SPARE TEST FAILED"; exit 1; }
+check sparetest "SPARE TEST FAILED"
 # two shells per pouch grab (RE8-296): the shipped src/shellrules.h, no game
-"$BUILD/Release/shellruletest.exe" || { echo "SHELL RULE TEST FAILED"; exit 1; }
+check shellruletest "SHELL RULE TEST FAILED"
 # the hand's swing for a thrown magazine (RE8-293): the shipped src/throwmath.h, no game
-"$BUILD/Release/magthrowtest.exe" || { echo "MAG THROW TEST FAILED"; exit 1; }
+check magthrowtest "MAG THROW TEST FAILED"
 # handgun accuracy from the hold and the speed (RE8-230): the shipped src/accuracymath.h, no game
-"$BUILD/Release/accuracytest.exe" || { echo "ACCURACY TEST FAILED"; exit 1; }
+check accuracytest "ACCURACY TEST FAILED"
 # picking a weapon tablet (RE8-246): the shipped src/tabletmath.h (native/tests/tablettest.cpp)
-"$BUILD/Release/tablettest.exe" || { echo "TABLET TEST FAILED"; exit 1; }
+check tablettest "TABLET TEST FAILED"
+bad=0
+for i in "${!PIDS[@]}"; do
+    r=0; wait "${PIDS[$i]}" || r=$?
+    cat "$OUT/${NAMES[$i]}.txt"
+    [ "$r" = 0 ] || { echo "${WORDS[$i]} (${NAMES[$i]}, exit $r)"; bad=1; }
+done
+rm -rf "$OUT"
+[ "$bad" = 0 ] || exit 1
+echo "no-game tests: ${#PIDS[@]} run, all passed"
 # the event ease (RE8-098): the shipped lua/visceral_re8_ease.lua against the recorded slide, when a Lua is on this PC
 if command -v lua >/dev/null 2>&1; then lua "$HERE/tools/easetest.lua" | tail -1 || { echo "EASE TEST FAILED"; exit 1; }; else echo "ease test: skipped, no lua on this PC"; fi
 # hand smoothing, guns only (RE8-227): the shipped lua/visceral_re8_smooth.lua's sums, no game

@@ -250,7 +250,35 @@ away from the gun does nothing, no second magazine in the hand. While its magazi
 (place x flipped, turn y and z flipped), 0.0 mm apart in all 15, 0.0 degrees in 13, the wrist 0.5 and the last index joint 0.3. So a pose kept for one hand
 is put on the other by that rule: section 10's hypothesis about the finger joints is confirmed for the rest pose.
 
-**Robot, step 1's round (right-handed play unchanged), the step 1 test DLL:** see the end of this section for the count.
+**Robot, step 1's round (right-handed play unchanged), the step 1 test DLL:** 15 of 15 passed, RT-047 to RT-061. It covers step 1 only, not the parts built after it.
 
 **NOT built yet:** LT does not fire the spare. Both pistols' rounds over a load. The parts that still name a side: nodock, steer, breech, shells, boltright,
 gateload, puppet, wall. `seconds.py back` tests the journal at the left back spot: out of date.
+
+## 12. The spare run by the robot, 2026-12-30 late (pretend headset, the church save)
+
+**What the game does for a left-hand shot** `[verified-live 2026-12-30, simulator]`:
+- `shoot(ray, false, false, false)` on the loaded M1911 in the left hand, the ray along its muzzle joint from 2 cm out: rounds 5 -> 4 -> 3 (n=2), the bullet
+  `BulletDefault09`, smoke at the left muzzle in the picture. The same chain as a right-hand shot (`shoot, expendBullet, createBullet, createBulletImple,
+  shootEvent, shootCommon, callWeaponEffect`), without `requestIdleMotion` and `shootEnd`. NOT seen: the flash itself (1 or 2 frames), a hit on an enemy, the
+  sound by ear.
+- The gun's own clip does not come with it. `requestMotion(app.WeaponCore.MotionID, Single)` plays it, with the game's own static objects (a number is refused):
+  `Attack` = 42 frames, slide back and home; `LastShoot` = the slide stays 5 cm back; `Idle` brings it home (n=1 each).
+- `ShootableTime`: M1911 0.27 s, LEMI 0.45 s. Nothing runs the left gun's own shot timing (`readyShootBySequence` stays false), so the mod keeps the time.
+
+**The first robot look at the mod's spare (`secondgun.py`)** `[verified-live 2026-12-30, simulator, n=1 run]`: out by the mod's own word, 9.2 cm from the left hand;
+back again; taken over by the right hand and dropped cleanly on the left. Two checks failed; what was behind them:
+- *points*: 30 degrees between the barrels. The CHECK was wrong: two mirrored hands give mirrored barrels, not the same direction. It now compares with the mirror.
+  Whether the hold itself is right is therefore still open until that check has run.
+- *stays*: with the M1897 in the right hand the spare hung 57 cm off. The shotgun's body motion carries the left hand's weapon joint `L_Wep` away
+  `[measured: -10, -1, -49 cm]`; with a pistol it sits at zero. Fix written: `spare::pose()` holds it at zero while the spare is out.
+- Found on the way: after the right hand had taken the spare over, the game went on listing it in `EquipOtherWeaponSlot[1]` and refused every later take-out without a
+  word (n=6). `offEquipWeaponOther` did not clear it; setting the entry to nothing by hand did (n=1). Fix written: the mod clears a stale entry of the two pistols,
+  at the loss and before each take-out, and leaves anything else in that place alone.
+- A gun that is given or picked up goes into the first free holster by itself, and a gun in a holster is not the spare (the rule of section 9). The robot takes it out
+  of the holster first (`q_unslot.lua`).
+
+**Built after that look, compiled and its rules tested without the game (28 checks), NOT RUN at the time of writing:** both fixes above; `sparefire.cpp` (LT fires the
+spare: one pull one shot, the gun's own time between shots, its clip, the slide back when empty, a rumble in the left controller); a kick for each hand
+(`kick.cpp`); the spare's own spread beside another gun (`accuracy.cpp`); a dry click for it; the left grip and trigger leaving the right-hand gun alone while the
+spare is out; the pistol's right-hand finger pose mirrored onto the left hand.

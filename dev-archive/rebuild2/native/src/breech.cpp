@@ -17,6 +17,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "spare.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -385,7 +386,7 @@ void frame() {
     const float now = now_s();
     const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
     const bool here = player.hands_are_players;
-    const bool lg = here && leftgrip::grip_held(), lt = here && bridge::flag(bridge::S_L_TRIGGER), b = here && bridge::flag(bridge::S_R_B);
+    const bool lg = here && leftgrip::grip_held(), lt = here && !spare::beside() && bridge::flag(bridge::S_L_TRIGGER), b = here && bridge::flag(bridge::S_R_B);
     const bool lg_press = lg && !g_lg_was;
     const bool was_in = pouch();
     if (barrel()) barrel_frame(lg, lt, b, now, dt);

@@ -6,7 +6,7 @@ if not W then
     W = { n = {}, order = 0 }; rawset(_G, "__shot_watch", W)
     local td, put = sdk.find_type_definition("app.WeaponGunCore"), {}
     for _, m in ipairs({ "shootStart", "shoot", "shootEnd", "shootCommon", "shootEvent", "shootEventCreateShell", "shootNoneBullet", "callWeaponEffect", "callMuzzleEffect", "callSmokeEffect",
-        "createBullet", "createBulletImple", "expendBullet", "vibrationController", "requestIdleMotion", "reload" }) do
+        "createBullet", "createBulletImple", "expendBullet", "requestIdleMotion", "reload" }) do
         local meth = td:get_method(m)
         if meth then
             local ok = pcall(sdk.hook, meth, function(args)

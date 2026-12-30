@@ -44,4 +44,23 @@ inline uint32_t pick(const std::array<State, 2>& s, uint32_t last, bool out) {
     return 0;
 }
 
+// THE LEFT TRIGGER ON THE SPARE (sparefire.h): one pull = one shot, no faster than `gap_s` apart; a pull made too early goes off when the
+// gun is ready, if the trigger is still held; a pull made while it cannot fire (a menu, a film) is nobody's, held on or not
+struct Trigger {
+    enum class Says { NOTHING, SHOT, EMPTY };
+    bool was = false, waits = false;
+    float ready_at = -1000.0f;
+    Says step(bool held, bool can, int rounds, float now, float gap_s) {
+        const bool pull = held && !was;
+        was = held;
+        if (!can || !held) { waits = false; return Says::NOTHING; }
+        if (pull) waits = true;
+        if (!waits || now < ready_at) return Says::NOTHING;
+        waits = false;
+        if (rounds <= 0) return Says::EMPTY;
+        ready_at = now + gap_s;
+        return Says::SHOT;
+    }
+};
+
 } // namespace vr8::sparerule

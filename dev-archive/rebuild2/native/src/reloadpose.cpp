@@ -1,12 +1,31 @@
 // reloadpose.cpp -- see reload.h: pose(), split off reload.cpp 2026-12-29 (F-703 / RE8-342, move-only)
 #define _CRT_SECURE_NO_WARNINGS   // reloadstate.h: the learned-hold file uses a plain C file call
 #include "reloadstate.h"
+#include "spare.h"
+#include "sparerule.h"
 
 namespace vr8::reload {
 
 using namespace own;
 
+// 2026-12-30 (RE8-273): the spare in the left hand while the right one holds a gun is not the gun worked on here: put aside with its magazine
+// out, it must stay without one (the game would draw it back in)
+static void spare_without_magazine() {
+    const auto& s = spare::now();
+    const int i = spare::beside() ? sparerule::index_of(s.item) : -1;
+    if (i < 0 || g_left_out.count(std::string(sparerule::PISTOLS[i].number) + "_Inventory") == 0) return;
+    static unsigned generation = ~0u;
+    static MO* magazine[2]{};
+    if (s.generation != generation) {
+        generation = s.generation;
+        magazine[0] = jointwriter::joint_by_name(s.transform, L"Magazine");
+        magazine[1] = jointwriter::joint_by_name(s.transform, L"Magazine_second");
+    }
+    for (MO* joint : magazine) if (joint != nullptr) jointwriter::ask_joint_scale(jointwriter::Owner::Reload, joint, Vec3{GONE_SCALE, GONE_SCALE, GONE_SCALE});
+}
+
 void pose() {
+    spare_without_magazine();
     g_draw = !managed() ? "not a magazine gun now" : !g_rest_ok ? "the seat is not known" : "no gun place";
     if (!managed() || !g_rest_ok) return;
     using jointwriter::Owner;

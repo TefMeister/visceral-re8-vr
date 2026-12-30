@@ -18,4 +18,6 @@ namespace vr8::dryclick {
 
 void frame();   // UpdateBehavior pre, after gunfoley::frame() and everything that writes S_BLOCK_FIRE
 
+void click_for_spare();     // 2026-12-30 (RE8-273): the same click for the empty spare in the left hand beside another gun (sparefire.cpp)
+
 } // namespace vr8::dryclick

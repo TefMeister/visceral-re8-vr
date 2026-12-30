@@ -25,6 +25,7 @@ enum class Kind : int {
     GunPick,          // gunpick.cpp: a gun given to the case if missing, the weapon change asked for it (RE8-174)
     Button,           // heal.cpp, backspots.cpp: one of the game's own buttons pressed for the player (padpress.h, RE8-270)
     Screen,           // journal.cpp: the map / journal opened and turned to its files the way the game's own scripts do it (RE8-270)
+    SpareShot,        // sparefire.cpp: the spare in the left hand fires, its own clip started (2026-12-30, RE8-273)
     Count,
 };
 

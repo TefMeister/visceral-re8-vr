@@ -124,6 +124,7 @@
 #include "haptics.h"
 #include "smoothgate.h"
 #include "spare.h"
+#include "sparefire.h"
 #include "steer.h"
 #include "solids.h"
 #include "wall.h"
@@ -151,6 +152,7 @@ void on_update() {
     heal::frame();                                 // ... was one drunk
     if (!switches::off("puppet") && !switches::off("fireclip")) fireclip::frame();   // 2026-12-09: FIRE held on a frame
     if (!switches::off("gamearms")) gamearms::frame();
+    sparefire::frame();                            // 2026-12-30 (RE8-273): the left trigger fires the spare; before the gate: the shot is this frame's
     gate::run();                                   // what the parts asked for last frame is made here, only here
     padpress::frame();                             // 2026-12-25 (RE8-270): a button of the game's own pressed for the player, as the gate said
     tablets::frame();                              // 2026-12-22 (RE8-246): the weapon tablets: open on B held, where they stand
@@ -228,6 +230,7 @@ void on_prepare_rendering() {
     if (!switches::off("leanrec")) leanrec::pose();   // dev only: measures, changes nothing
     if (!switches::off("trigger")) trigger::pose();     // 2026-12-19 (RE8-209): the trigger pull: the gun's Trigger joint, the index's curl (fingerwall adds it)
     if (!switches::off("fingerwall")) fingerwall::pose();   // 2026-12-16 (RE8-164 stage 3): last frame's finger bends, as extra turns
+    spare::pose();                                     // 2026-12-30 (RE8-273): the spare stays on the left hand whatever the right hand's gun does to its joint
     jointwriter::flush();
     if (!switches::off("bodyposer")) bodyposer::after_flush();   // the hands against their targets, with the lengths in
     if (!switches::off("wall")) wall::after_flush();    // the drawn wrists against where the wall's sums put them

@@ -3,7 +3,7 @@
 The M1911 is given to the case and never drawn; then, with the LEMI in the right hand:
   which    the mod names the M1911 as the spare (the LEMI is in the hand and on its holster's slot)
   out      LG in the left back spot: it is drawn, sits in the left hand and nowhere near the right one
-  points   both hands held as each other's mirror: the two barrels point the same way (the mirrored mounting)
+  points   both hands held as each other's mirror: the two barrels are each other's mirror too (the mirrored mounting)
   stays    another gun into the right hand and the LEMI again: the spare is still in the left hand
   back     LG in the spot again: it is gone from the hand
   taken    out once more, and the right hand asks for the same gun: it moves there, the mod says the spare is gone, no second copy is left
@@ -15,6 +15,7 @@ import evp, maground as M, playround as P, probe, puppet, rackround as R
 
 LEMI, M1911, M1897 = 97158149, 2735256250, 2838037082
 SPOT = [-22, -62, -30]
+MAP = None      # the room in the game world, measured before the spare comes out (rackround.hand_map)
 NEAR_CM, FAR_CM, SAME_WAY_DEG = 20.0, 25.0, 12.0
 
 def ask(name): return probe.run(open(os.path.join(HERE, name), encoding="utf-8").read())
@@ -24,6 +25,7 @@ def guns():
         w = l.strip().split("|")
         if len(w) > 1 and w[0] in ("LEMI", "M1911"): out[w[0]] = dict(x.split("=", 1) for x in w[1:])
     return out
+def unslot(item): return probe.run(open(os.path.join(HERE, "q_unslot.lua"), encoding="utf-8").read().replace("0 --[[ID]]", str(item))).strip().split("\n")[-1]
 def spare(): return evp.fresh_state().get("spare") or {}
 def spot():
     f = os.path.join(evp.DATA, "backspots.txt"); v = [float(x) for x in open(f).read().split()[4:7]] if os.path.exists(f) else SPOT
@@ -44,14 +46,16 @@ def picture(folder, name):
 
 def main(folder):
     if guns().get("M1911", {}).get("carried") != "yes": print("      the M1911 given, not drawn: " + probe.run(open(os.path.join(HERE, "q_give.lua"), encoding="utf-8").read().replace("0 --[[ID]]", str(M1911)).replace("0 --[[COUNT]]", "1")).strip().split("\n")[-1])
+    print("      the M1911 out of its holster: " + unslot(M1911)); time.sleep(0.6)
     if not P.gun(LEMI, 2.0): return
     if spare().get("out"): press()
     g, s = guns(), spare(); print("      before: M1911 %s" % g.get("M1911"))
     if not P.check(s.get("gun") == "M1911", "which: the spare is the %s" % (s.get("gun") or "nothing")): return
-    said = press(); s = spare(); mirrored_hold(); g = guns(); m = g["M1911"]
+    global MAP; MAP = R.hand_map(); said = press(); s = spare(); mirrored_hold(); g = guns(); m = g["M1911"]
     P.check(s.get("out") is True and m["draw"] == "true", "out: by the mod's word %s, drawn %s (drawn before: once=%s) | %s" % (s.get("out"), m["draw"], m["once"], said))
     P.check(float(m["left_cm"]) < NEAR_CM and float(m["right_cm"]) > FAR_CM - 10, "out: %s cm from the left hand, %s from the right" % (m["left_cm"], m["right_cm"])); picture(folder, "out")
-    a = apart_deg(vec(m["dir"]), vec(g["LEMI"]["dir"])); P.check(a < SAME_WAY_DEG, "points: the two barrels are %.1f degrees apart (M1911 %s, LEMI %s)" % (a, m["dir"], g["LEMI"]["dir"]))
+    o = evp.to_room(MAP, [0, 0, 0]); here = lambda d: [x - y for x, y in zip(evp.to_room(MAP, vec(d)), o)]; l, r = here(m["dir"]), here(g["LEMI"]["dir"])
+    a = apart_deg(l, [-r[0], r[1], r[2]]); P.check(a < SAME_WAY_DEG, "points: the left barrel is %.1f degrees off the right one's mirror (left %s, right %s; the same way apart: %.1f)" % (a, ["%.2f" % x for x in l], ["%.2f" % x for x in r], apart_deg(l, r)))
     d = evp.load(); M.say(cmd="gun:%d" % M1897, cmd_seq=int(d.get("cmd_seq", 0)) + 1); time.sleep(4.0); there = evp.fresh_state().get("gunname"); mid = guns()["M1911"]
     d = evp.load(); M.say(cmd="gun:%d" % LEMI, cmd_seq=int(d.get("cmd_seq", 0)) + 1); time.sleep(4.0); m = guns()["M1911"]
     P.check(spare().get("out") is True and mid["draw"] == m["draw"] == "true" and float(mid["left_cm"]) < NEAR_CM and float(m["left_cm"]) < NEAR_CM, "stays: with the %s in the right hand %s cm from the left hand, with the LEMI again %s cm" % (there, mid["left_cm"], m["left_cm"]))

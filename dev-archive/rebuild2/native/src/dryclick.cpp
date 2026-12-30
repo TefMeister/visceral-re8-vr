@@ -69,4 +69,10 @@ void frame() {
     if (++g_clicks; g_lines++ < MAX_LINES) LOGI("%s dryclick: the %s: %s: click (%s, #%u)", TAG, g.kind->name, why(blocked), own ? "the gun's own" : "dry_click.wav", g_clicks);
 }
 
+void click_for_spare() {
+    if (switches::off("dryclick") || wav().empty()) return;
+    PlaySoundA(wav().data(), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    if (++g_clicks; g_lines++ < MAX_LINES) LOGI("%s dryclick: the spare in the left hand: it is empty: click (#%u)", TAG, g_clicks);
+}
+
 } // namespace vr8::dryclick

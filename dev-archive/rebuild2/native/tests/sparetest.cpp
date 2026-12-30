@@ -37,6 +37,16 @@ int main() {
     check(p(free_, gone, M1911, true) == LEMI, "the spare is out and gone from the case (sold, a scene): the other");
     check(p(hand, gone, M1911, true) == 0, "... and with nothing free: empty");
 
+    // the left trigger (sparefire.h)
+    {
+        using T = vr8::sparerule::Trigger;
+        using S = T::Says;
+        { T t; check(t.step(true, true, 5, 1.0f, 0.27f) == S::SHOT, "a pull with rounds in it is a shot"); check(t.step(true, true, 4, 1.5f, 0.27f) == S::NOTHING, "held on: no second shot"); }
+        { T t; check(t.step(true, true, 0, 1.0f, 0.27f) == S::EMPTY, "a pull on an empty gun clicks"); check(t.step(true, true, 0, 1.5f, 0.27f) == S::NOTHING, "... once"); }
+        { T t; t.step(true, true, 5, 1.0f, 0.27f); t.step(false, true, 4, 1.1f, 0.27f); check(t.step(true, true, 4, 1.15f, 0.27f) == S::NOTHING, "a second pull too early waits"); check(t.step(true, true, 4, 1.28f, 0.27f) == S::SHOT, "... and goes off when the gun is ready"); }
+        { T t; t.step(true, true, 5, 1.0f, 0.27f); t.step(false, true, 4, 1.1f, 0.27f); t.step(true, true, 4, 1.15f, 0.27f); t.step(false, true, 4, 1.2f, 0.27f); check(t.step(false, true, 4, 1.4f, 0.27f) == S::NOTHING, "a too early pull let go again is no shot"); }
+        { T t; check(t.step(true, false, 5, 1.0f, 0.27f) == S::NOTHING, "in a menu: no shot"); check(t.step(true, true, 5, 1.1f, 0.27f) == S::NOTHING, "a trigger held as the menu shuts is no shot"); t.step(false, true, 5, 1.2f, 0.27f); check(t.step(true, true, 5, 1.3f, 0.27f) == S::SHOT, "the next pull is"); }
+    }
     std::printf("sparetest: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;
 }

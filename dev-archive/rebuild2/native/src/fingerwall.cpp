@@ -409,7 +409,7 @@ void pose() {
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f) {
             // RE8-209: the right index's trigger pull rides on its bend (jointwriter takes one extra turn a joint a frame)
-            const float total = g_bend[s][f] + (s == sides::gun_hand().hand && f == 0 ? trigger::finger_deg() : 0.0f)
+            const float total = g_bend[s][f] + (f == 0 ? trigger::finger_deg(s) : 0.0f)
                               + (s == 1 && f == FINGERS - 1 ? bbutton::thumb_deg() : 0.0f);   // RE8-246 T1: the thumb's flick off B
             if (std::fabs(total) < BEND_ASK_MIN) continue;
             for (int b = 0; b < BONES; ++b) {
@@ -465,7 +465,7 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
         return;
     }
     if (s == 0) g_toward[f] = 0.0f;
-    if (s == 0 && g.gap[f] >= 0.0f && release_bend(f, bend)) return;
+    if (s == sides::work_hand().hand && g.gap[f] >= 0.0f && release_bend(f, bend)) return;
     bend = bend_next(bend, g.gap[f] * 1000.0f, lever, along, bend_max(f), rule(g.air[f]));
 }
 
@@ -553,7 +553,7 @@ void after_flush() {
     // (also while the app holds its puppet hand's LG: a hold being tuned closes the fingers; letting go of it releases them)
     g_wrap = gn > 0 && (leftgrip::docked() != leftgrip::Part::NONE || reload::well_dist() >= 0.0f || (puppet::on() && puppet::lg()) || have_shell);
     if (g_wrap) g_gun_gaps = measure_tubes(arm[sides::work_hand().hand], gl, gn, 1);   // the outer two bones: they close onto it
-    if (g_wrap_was && !g_wrap) { g_release_at = now_s(); for (int f = 0; f < FINGERS; ++f) g_release_from[f] = g_bend[0][f]; }
+    if (g_wrap_was && !g_wrap) { g_release_at = now_s(); for (int f = 0; f < FINGERS; ++f) g_release_from[f] = g_bend[sides::work_hand().hand][f]; }
     if (g_wrap) g_release_at = -100.0f;
     g_wrap_was = g_wrap;
     // (the hands-apart check comes after the wrap decision since 2026-12-19, so a let-go far from the gun is seen too)
@@ -562,7 +562,7 @@ void after_flush() {
         for (int sd = 0; sd < 2; ++sd)
             for (int f = 0; f < FINGERS; ++f) {
                 float& b = g_bend[sd][f];
-                if (sd == 0 && release_bend(f, b)) continue;   // RE8-201: a let-go left hand eases open
+                if (sd == sides::work_hand().hand && release_bend(f, b)) continue;   // RE8-201: a let-go left hand eases open
                 b += b > 0.0f ? -std::fmin(BEND.back_max, b) : std::fmin(BEND.back_max, -b);   // hands apart: every finger runs back
             }
         return;

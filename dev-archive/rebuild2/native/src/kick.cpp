@@ -9,6 +9,9 @@
 #include "leftgrip.h"
 #include "paths.h"
 #include "ready.h"
+#include "spare.h"
+#include "sparefire.h"
+#include "sparerule.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,12 +40,13 @@ std::map<std::string, std::vector<Key>> g_keys;   // "default", "3046", ...
 float g_file_at = -100.0f;
 std::filesystem::file_time_type g_stamp{};
 bool g_file_seen = false;
-Vec3 g_wrote_p{};
-Quat g_wrote_q{0, 0, 0, 1};
-Vec3 g_base_p{};
-Quat g_base_q{0, 0, 0, 1};
-bool g_wrote = false, g_in_shot = false;
-float g_peak_back = 0.0f;
+struct Kicked {                                    // one hand's kick
+    Vec3 wrote_p{}, base_p{};
+    Quat wrote_q{0, 0, 0, 1}, base_q{0, 0, 0, 1};
+    bool wrote = false, in_shot = false;
+    float peak_back = 0.0f;
+};
+Kicked g_right, g_left;                            // the gun in the right hand; the spare in the left one (2026-12-30, RE8-273)
 
 Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
@@ -103,44 +107,58 @@ Quat qmul(Quat a, Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
+
+// `shot`: a shot of the gun with that body is on, its clip on `frame`; ik: the IK of the hand that holds it
+void kick_hand(Kicked& h, bool shot, float frame, MO* gun_transform, const std::string& number, MO* (*hand_ik)()) {
+    if (!shot) {
+        if (h.in_shot) { h.in_shot = false; LOGI("%s kick: the shot is over (the gun went %.1f cm back at its furthest%s)", TAG, h.peak_back, &h == &g_left ? ", the spare" : ""); }
+        h.wrote = false;
+        return;
+    }
+    if (!h.in_shot) { h.in_shot = true; h.peak_back = 0.0f; }
+    const Key k = at(keys_for(number), frame);
+    if (k.back == 0.0f && k.up == 0.0f && k.pitch == 0.0f) { h.wrote = false; return; }
+    leftgrip::find_hand_iks();
+    MO* ik = hand_ik();
+    MO* target = ik != nullptr ? field_obj(ik, "Target") : nullptr;
+    Vec3 p{};
+    Quat q{}, gq{};
+    if (target == nullptr || !tf_position().value(target, &p, sizeof p) || !tf_rotation().value(target, &q, sizeof q) ||
+        !tf_rotation().value(gun_transform, &gq, sizeof gq) || !std::isfinite(p.x) || !std::isfinite(gq.w)) return;
+    // the target as praydog's layer left it; a target that is still what we wrote last frame is not kicked twice
+    const bool ours = h.wrote && length(p - h.wrote_p) < 1e-6f;
+    if (!ours) { h.base_p = p; h.base_q = q; }
+    const Vec3 fwd = rotate(gq, GUN_FORWARD), up = rotate(gq, GUN_UP), right = rotate(gq, GUN_RIGHT);
+    const float b = k.back * 0.01f, u = k.up * 0.01f;
+    const Vec3 np{h.base_p.x - fwd.x * b + up.x * u, h.base_p.y - fwd.y * b + up.y * u, h.base_p.z - fwd.z * b + up.z * u};
+    const float half = PITCH_SIGN * k.pitch * PI / 360.0f, s = std::sin(half);
+    const Quat turn{right.x * s, right.y * s, right.z * s, std::cos(half)};
+    Quat nq = qmul(turn, h.base_q);
+    const float n = std::sqrt(nq.x * nq.x + nq.y * nq.y + nq.z * nq.z + nq.w * nq.w);
+    if (n > 1e-6f) { nq.x /= n; nq.y /= n; nq.z /= n; nq.w /= n; }
+    if (jointwriter::move_hand_target_now(ik, np, nq)) { h.wrote = true; h.wrote_p = np; h.wrote_q = nq; }
+    if (k.back > h.peak_back) h.peak_back = k.back;
+}
+
+std::string digits(const std::string& id) {        // "ri3046_Inventory" -> "3046"
+    std::string number;
+    for (char c : id) if (c >= '0' && c <= '9') number += c;
+    return number;
+}
 } // namespace
 
 void pose() {
     read_file();
     const auto& player = ready::now();
     const auto& g = gun::now();
+    const auto& s = spare::now();
+    const bool in_play = player.transform != nullptr && player.hands_are_players;
     float frame = 0.0f;
-    const bool shot = player.transform != nullptr && player.hands_are_players && g.transform != nullptr && fireclip::shot(frame);
-    if (!shot) {
-        if (g_in_shot) { g_in_shot = false; LOGI("%s kick: the shot is over (the gun went %.1f cm back at its furthest)", TAG, g_peak_back); }
-        g_wrote = false;
-        return;
-    }
-    if (!g_in_shot) { g_in_shot = true; g_peak_back = 0.0f; }
-    std::string number;
-    for (char c : g.id) if (c >= '0' && c <= '9') number += c;       // "ri3046_Inventory" -> "3046"
-    const Key k = at(keys_for(number), frame);
-    if (k.back == 0.0f && k.up == 0.0f && k.pitch == 0.0f) { g_wrote = false; return; }
-    leftgrip::find_hand_iks();
-    MO* ik = leftgrip::ik_gun();   // the hand that holds the gun (sides.h)
-    MO* target = ik != nullptr ? field_obj(ik, "Target") : nullptr;
-    Vec3 p{};
-    Quat q{}, gq{};
-    if (target == nullptr || !tf_position().value(target, &p, sizeof p) || !tf_rotation().value(target, &q, sizeof q) ||
-        !tf_rotation().value(g.transform, &gq, sizeof gq) || !std::isfinite(p.x) || !std::isfinite(gq.w)) return;
-    // the target as praydog's layer left it; a target that is still what we wrote last frame is not kicked twice
-    const bool ours = g_wrote && length(p - g_wrote_p) < 1e-6f;
-    if (!ours) { g_base_p = p; g_base_q = q; }
-    const Vec3 fwd = rotate(gq, GUN_FORWARD), up = rotate(gq, GUN_UP), right = rotate(gq, GUN_RIGHT);
-    const float b = k.back * 0.01f, u = k.up * 0.01f;
-    const Vec3 np{g_base_p.x - fwd.x * b + up.x * u, g_base_p.y - fwd.y * b + up.y * u, g_base_p.z - fwd.z * b + up.z * u};
-    const float h = PITCH_SIGN * k.pitch * PI / 360.0f, s = std::sin(h);
-    const Quat turn{right.x * s, right.y * s, right.z * s, std::cos(h)};
-    Quat nq = qmul(turn, g_base_q);
-    const float n = std::sqrt(nq.x * nq.x + nq.y * nq.y + nq.z * nq.z + nq.w * nq.w);
-    if (n > 1e-6f) { nq.x /= n; nq.y /= n; nq.z /= n; nq.w /= n; }
-    if (jointwriter::move_hand_target_now(ik, np, nq)) { g_wrote = true; g_wrote_p = np; g_wrote_q = nq; }
-    if (k.back > g_peak_back) g_peak_back = k.back;
+    const bool right = in_play && gun::in_right() && fireclip::shot(frame);
+    kick_hand(g_right, right, frame, g.transform, digits(g.id), leftgrip::ik_right);
+    const int i = sparerule::index_of(s.item);
+    const bool left = in_play && s.out && i >= 0 && sparefire::shot(frame);
+    kick_hand(g_left, left, frame, s.transform, i >= 0 ? digits(sparerule::PISTOLS[i].number) : std::string(), leftgrip::ik_left);
 }
 
 } // namespace vr8::kick

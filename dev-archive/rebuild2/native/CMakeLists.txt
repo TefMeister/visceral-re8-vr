@@ -72,6 +72,7 @@ add_library(visceral_re8 SHARED
     src/fireclip.cpp
     src/gunpick.cpp
     src/spare.cpp
+    src/sparefire.cpp
     src/holsters.cpp
     src/crosshide.cpp
     src/scopelens.cpp

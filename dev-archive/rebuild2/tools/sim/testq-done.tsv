@@ -44,3 +44,18 @@ RT-043	2026-12-29 12:52	2026-12-29 13:12	steerround F2	re8_vr.lua; visceral_re8_
 RT-044	2026-12-29 12:52	2026-12-29 13:13	accround	re8_vr.lua; visceral_re8_bridge.lua; visceral_re8_smooth.lua; bridge.h; plugin.cpp; smoothgate.cpp; smoothgate.h; smoothmath.h	pass	PASS (0 fail)
 RT-045	2026-12-29 12:52	2026-12-29 13:16	optround	visceral_re8_smooth.lua; options.mdf2.19; options.mesh.2101050001; options.tex.30; options.cpp; options.h; optionsfile.cpp; optionsfile.h; optionslist.h; optionsmath.h; smoothgate.cpp; smoothgate.h; smoothmath.h	pass	PASS
 RT-046	2026-12-29 12:52	2026-12-29 13:16	magseen LEMI	puppet.cpp	pass	PASS (0 fail)
+RT-047	2026-12-30 20:21	2026-12-30 20:30	magseen LEMI M1911 SYG-12	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	pass	PASS (0 fail)
+RT-048	2026-12-30 20:21	2026-12-30 20:31	spareround M1911	floormag.cpp; leftgrip.cpp; leftgrip.h; reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS
+RT-049	2026-12-30 20:21	2026-12-30 20:32	rackround LEMI empty	floormag.cpp; leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	pass	PASS (kept 10, the part shut after the rack: True)
+RT-050	2026-12-30 20:21	2026-12-30 20:32	maground LEMI F2	floormag.cpp; leftgrip.cpp; leftgrip.h; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	pass	2 of 2 pass
+RT-051	2026-12-30 20:21	2026-12-30 20:33	slowpull LEMI F2	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-052	2026-12-30 20:21	2026-12-30 20:34	slowpull worn LEMI F2	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-053	2026-12-30 20:21	2026-12-30 20:36	potround swap	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	pass	PASS: every sum stayed
+RT-054	2026-12-30 20:21	2026-12-30 20:38	steerround F2 M1897 LEMI	leftgrip.cpp; leftgrip.h	pass	3 of 3 pass
+RT-055	2026-12-30 20:21	2026-12-30 20:39	steerround F2:mag	leftgrip.cpp; leftgrip.h	pass	1 of 1 pass
+RT-056	2026-12-30 20:21	2026-12-30 20:40	pumpround W870	leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	pass	PASS (shots 0, 0, 1; pumped True)
+RT-057	2026-12-30 20:21	2026-12-30 20:40	boltrightround	leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	pass	PASS
+RT-058	2026-12-30 20:21	2026-12-30 20:42	gripround	leftgrip.cpp; leftgrip.h; approach.cpp; sides.h; sidestable.h	pass	PASS: 24 of 24 pass
+RT-059	2026-12-30 20:21	2026-12-30 20:44	rackround SYG-12 empty	partmove.cpp; rack.cpp	pass	PASS (kept 10, the part shut after the rack: True)
+RT-060	2026-12-30 20:21	2026-12-30 20:46	caseround M1897	partmove.cpp; rack.cpp	pass	PASS
+RT-061	2026-12-30 20:21	2026-12-30 20:46	hammerround	partmove.cpp; rack.cpp	pass	PASS
