@@ -35,4 +35,8 @@ crosshide.*                                   -> crossround
 steadylight.*                                 -> none
 fireclip.*, kick.*, base.cpp, base.h          -> accround; magseen LEMI
 jointwriter.*, puppet.*, switches.*           -> magseen LEMI; playround trip
+# 2026-12-30 (RE8-273 / RE8-274): which hand holds the gun; a free hand near a part; the left-on-gun flag
+sides.h, sidestable.h                         -> magseen LEMI M1911 SYG-12; rackround LEMI empty; maground LEMI F2; gripround
+approach.*                                    -> gripround
+haptics.*                                     -> none
 scopelens.*                                   -> none

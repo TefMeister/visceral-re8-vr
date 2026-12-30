@@ -7,6 +7,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -73,7 +74,7 @@ void pose() {
     // the app's hand on an approach (HAND APPROACH): puppet.cpp places and shifts it; here only what the fingers ask
     std::string zone, move;
     float step = 0.0f;
-    if (puppet::on()) {
+    if (leftgrip::app_has_hand()) {
         if (!puppet::part_step(zone, move, step) || row_of_move(move) != zone) return;
         const auto v = puppet::track_view(move.c_str());
         if (!v.ok) return;
@@ -93,7 +94,7 @@ void pose() {
     g_row = row_of(in);
     Vec3 centre{}, hand{};
     float r = 0.0f;
-    if (g_row.empty() || !leftgrip::zone_place(g_row, centre, r) || r <= 0.001f || !leftgrip::real_left_hand(hand)) return;
+    if (g_row.empty() || !leftgrip::zone_place(g_row, centre, r) || r <= 0.001f || !leftgrip::real_work_hand(hand)) return;
     g_move = PREFIX + g_row;
     const auto v = puppet::track_view(g_move.c_str());
     if (!v.ok) { g_move.clear(); return; }               // no move for this row: nothing is done
@@ -113,16 +114,16 @@ void pose() {
     Quat gq{}, tq{};
     if (!tf_position().value(g.transform, &gp, sizeof gp) || !tf_rotation().value(g.transform, &gq, sizeof gq) || !std::isfinite(gq.w)) return;
     gq = qnorm(gq);
-    if (!leftgrip::ik_target_left(tp, tq)) return;
-    const Vec3 dp = rotate(gq, key_pos);
-    const Quat dq = qnorm(qmul(qmul(gq, key_rot), conjugate(gq)));
+    if (!leftgrip::ik_target_work(tp, tq)) return;
+    const Vec3 dp = rotate(gq, sides::fit(key_pos));
+    const Quat dq = qnorm(qmul(qmul(gq, sides::fit(key_rot)), conjugate(gq)));
     // MOVED NOW, not asked: the hand wall reads this target after us and pushes on top of it (approach.h)
-    g_wrote = jointwriter::move_hand_target_now(leftgrip::ik_left(), tp + dp, qnorm(qmul(dq, tq)));
+    g_wrote = jointwriter::move_hand_target_now(leftgrip::ik_work(), tp + dp, qnorm(qmul(dq, tq)));
     g_shift = key_pos;
     g_turn = key_rot;
     if (g_row != g_said_row && g_lines++ < MAX_LINES) {
         g_said_row = g_row;
-        LOGI("%s approach: the left hand is in the %s zone with a move for it (%s, %d steps): depth %.2f, the drawn hand shifted %.1f mm%s", TAG,
+        LOGI("%s approach: the work hand is in the %s zone with a move for it (%s, %d steps): depth %.2f, the drawn hand shifted %.1f mm%s", TAG,
              g_row.c_str(), g_move.c_str(), g_steps, g_depth, amount * 1000.0f, g_wrote ? "" : " (NOT written: the hand's target could not be moved)");
     }
 }

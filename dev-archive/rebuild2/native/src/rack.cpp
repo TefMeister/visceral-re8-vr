@@ -10,6 +10,7 @@
 #include "gun.h"
 #include "partmove.h"
 #include "shells.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -101,8 +102,8 @@ void pump_frame(const gun::Now& g, bool new_gun) {
         if (g_pump_back && (!held || p <= PUMP_HOME)) {
             owed = false;
             g_pump_back = false;
-            bridge::pulse(0, 0.8f);
-            bridge::pulse(1, 0.5f);
+            bridge::pulse(sides::work_hand().hand, 0.8f);
+            bridge::pulse(sides::gun_hand().hand, 0.5f);
             LOGI("%s rack: the %s is %s: it fires again", TAG, g.kind->name, g.kind->pump ? "PUMPED" : "BOLTED");
         }
     }
@@ -157,8 +158,8 @@ void frame() {
         ammo::tell_display();
         if (in > 0) {
             partmove::close_now();
-            bridge::pulse(0, 0.8f);
-            bridge::pulse(1, 0.8f);
+            bridge::pulse(sides::work_hand().hand, 0.8f);
+            bridge::pulse(sides::gun_hand().hand, 0.8f);
         }
         LOGI("%s rack: the %s is RACKED: %d round(s) in, it fires again (%d of %d from the carried ammo, %d held here)%s", TAG, now.kind->name, in, got, owed, held,
              got < owed ? "; the carried ammo no longer had them all" : "");

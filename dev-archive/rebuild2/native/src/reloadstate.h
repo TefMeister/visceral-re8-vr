@@ -26,6 +26,7 @@
 #include "rack.h"
 #include "ready.h"
 #include "reloadhook.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -99,7 +100,8 @@ inline int g_extra_fall_rounds = 0;
 
 inline unsigned g_gun_generation = ~0u, g_player_generation = ~0u;
 inline std::string g_gun_id;
-inline MO* g_lhand = nullptr;
+inline MO* g_whand = nullptr;           // the work hand's wrist joint (sides.h), and which hand that was looked up for
+inline int g_whand_side = -1;
 inline bool g_rest_ok = false;
 inline Pose g_rest_local, g_rest2_local, g_seat, g_j2_rel;   // the magazine's own local pose; the second joint's; the seat in the gun's space
 inline bool g_have_j2 = false;
@@ -138,7 +140,7 @@ inline const char* st_name(St s) {
 inline void set_state(St s, const char* why) {
     if (g_lines++ < MAX_LINES) LOGI("%s reload: %s magazine: %s -> %s (%s)", TAG, g_gun_id.c_str(), st_name(g_st), st_name(s), why);
     g_st = s;
-    if (s != St::NOMAG) bridge::pulse(0, 0.6f);   // RE8-221: every step of the magazine by hand is felt in the left hand; not its landing (DC-009)
+    if (s != St::NOMAG) bridge::pulse(sides::work_hand().hand, 0.6f);   // RE8-221: every step of the magazine by hand is felt in the hand that does it; not its landing (DC-009)
     g_t0 = now_s();
 }
 
@@ -166,7 +168,7 @@ inline bool gun_world(Pose& out) {
     out.q = qnorm(out.q);
     return finite(out);
 }
-inline bool hand_world(Pose& out) { return joint_world(g_lhand, out); }
+inline bool hand_world(Pose& out) { return joint_world(g_whand, out); }
 // WHERE THE HAND JOINT ENDS UP AGAINST THE IK'S TARGET: the hand is placed by moving the left hand IK's target, but this
 // file thinks in the hand JOINT (the magazine's hold is measured against it). The two as they stood after last frame's
 // last solve are read at the start of each frame and their difference kept, so "the joint here" can be asked for.
@@ -174,25 +176,25 @@ inline bool hand_world(Pose& out) { return joint_world(g_lhand, out); }
 inline bool g_t2j_ok = false;
 inline Pose g_t2j;                      // the hand joint in the target's frame
 inline void measure_target(const Pose& hand) {
-    MO* target = field_obj(leftgrip::ik_left(), "Target");
+    MO* target = field_obj(leftgrip::ik_work(), "Target");
     Pose t{};
     if (target == nullptr || !tf_position().value(target, &t.p, sizeof t.p) || !tf_rotation().value(target, &t.q, sizeof t.q)) return;
     t.q = qnorm(t.q);
     const Pose d = rel(t, hand);
     if (!finite(d) || length(d.p) > 0.15f) return;
     if (!g_t2j_ok && g_lines++ < MAX_LINES)
-        LOGI("%s reload: the left hand joint sits %.3f %.3f %.3f from its IK target (turn %.3f %.3f %.3f %.3f)", TAG, d.p.x, d.p.y, d.p.z, d.q.x, d.q.y, d.q.z, d.q.w);
+        LOGI("%s reload: the work hand joint sits %.3f %.3f %.3f from its IK target (turn %.3f %.3f %.3f %.3f)", TAG, d.p.x, d.p.y, d.p.z, d.q.x, d.q.y, d.q.z, d.q.w);
     g_t2j = d;
     g_t2j_ok = true;
 }
 inline void ask_hand(const Pose& joint_pose) {
     const Pose t = g_t2j_ok ? mul(joint_pose, inverse(g_t2j)) : joint_pose;
-    jointwriter::ask_hand_target(jointwriter::Owner::Reload, leftgrip::ik_left(), t.p, t.q);
+    jointwriter::ask_hand_target(jointwriter::Owner::Reload, leftgrip::ik_work(), t.p, t.q);
 }
 // the hand while a released magazine rides it: the docked hand moved by the controller's travel since B
 inline bool pulled_hand(const Pose& gun_pose, Pose& out) {
     Vec3 c{};
-    if (!g_pull_ok || !leftgrip::real_left_hand(c)) return false;
+    if (!g_pull_ok || !leftgrip::real_work_hand(c)) return false;
     const Vec3 moved = rotate(conjugate(gun_pose.q), c - gun_pose.p) - g_pull_c0;
     out = mul(gun_pose, Pose{g_pull_hand0.p + moved, g_pull_hand0.q});
     return finite(out);
@@ -287,7 +289,7 @@ inline void seat_rounds(bool fresh, int own_rounds) {
         if (chamber == 0 && rack::wanted()) {   // RE8-223, shape B: nothing goes into the gun until the part is worked
             const int top_up = fresh ? std::clamp(cap - std::max(0, in), 0, std::max(0, ammo::carried())) : 0;
             rack::owe(std::max(0, in), top_up);
-            bridge::pulse(1, 0.7f);
+            bridge::pulse(sides::gun_hand().hand, 0.7f);
             LOGI("%s reload: a %s magazine is in an EMPTY gun: %d round(s) wait for the rack (%d of its own or kept, %d from the carried, capacity %d)", TAG,
                  fresh ? "fresh" : "kept", std::max(0, in) + top_up, std::max(0, in), top_up, cap);
             return;
@@ -295,7 +297,7 @@ inline void seat_rounds(bool fresh, int own_rounds) {
         ammo::set_loaded(chamber + std::max(0, in));
         const int took = fresh ? ammo::fill_from_carried() : 0;
         ammo::tell_display();
-        bridge::pulse(1, 0.7f);   // RE8-221: the gun hand feels the magazine seat
+        bridge::pulse(sides::gun_hand().hand, 0.7f);   // RE8-221: the gun hand feels the magazine seat
         LOGI("%s reload: a %s magazine is in: %d round(s) now (%d of its own or kept, %d from the carried, %d was in the chamber, capacity %d)", TAG,
              fresh ? "fresh" : "kept", ammo::loaded(), std::max(0, in), took, chamber, cap);
     });
@@ -306,7 +308,7 @@ inline void seat_rounds(bool fresh, int own_rounds) {
 inline void place_well(const Pose& gun_pose, const Pose& seat) {
     Vec3 off{0, 0, 0};
     float r = 0.0f;
-    if (leftgrip::zone_numbers("well", off, r)) { g_well_c = seat.p + rotate(gun_pose.q, off); g_well_r = r; }
+    if (leftgrip::zone_numbers("well", off, r)) { g_well_c = seat.p + rotate(gun_pose.q, sides::fit(off)); g_well_r = r; }
     else { g_well_c = seat.p; g_well_r = g_well_m; }
     g_well_ok = true;
 }
@@ -314,10 +316,20 @@ inline void place_well(const Pose& gun_pose, const Pose& seat) {
 inline Pose default_hold() { return {{DEFAULT_HOLD[0], DEFAULT_HOLD[1], DEFAULT_HOLD[2]}, from_ypr(DEFAULT_HOLD[3], DEFAULT_HOLD[4], DEFAULT_HOLD[5])}; }
 inline const Pose& base_hold() { static Pose d = default_hold(); return g_hold_ok ? g_hold : d; }
 // 2026-12-16 (RE8-151 / RE8-152, magtune.h): the measured hold and the built-in second place, each times the app's shift
-inline Pose hold() { const auto h = magtune::held(g_gun_id, {base_hold().p, base_hold().q}); return {h.p, h.q}; }
-inline Pose spare_off() { const auto s = magtune::spare(g_gun_id, {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}); return {s.p, s.q}; }
+// 2026-12-30 (sides.h): both are kept for a gun in the RIGHT hand. For one in the left they are mirrored: across the GUN's middle, so
+// through the turn the magazine sits in the gun with (the magazine joint's own axes need not be the gun's)
+inline Pose sit() { return {{0, 0, 0}, g_seat.q}; }
+inline Pose fit(const Pose& a) { return {sides::fit(a.p), sides::fit(a.q)}; }
+inline Pose fit_hold(const Pose& h) { return sides::flipped() ? mul(fit(mul(h, inverse(sit()))), sit()) : h; }
+inline Pose fit_on_mag(const Pose& s) { return sides::flipped() ? mul(inverse(sit()), mul(fit(mul(sit(), mul(s, inverse(sit())))), sit())) : s; }
+inline Pose kept_hold() { const auto h = magtune::held(g_gun_id, {base_hold().p, base_hold().q}); return {h.p, h.q}; }
+inline Pose hold() { return fit_hold(kept_hold()); }
+inline Pose spare_off() { const auto s = magtune::spare(g_gun_id, {{SPARE_OFF_M[0], SPARE_OFF_M[1], SPARE_OFF_M[2]}, {0, 0, 0, 1}}); return fit_on_mag({s.p, s.q}); }
+// the magazine's way in (tracks.json, the gun's axes), for the side the gun is on
+inline Vec3 way_point(float s) { return sides::fit(puppet::track_point(GUIDE_MOVE, s)); }
+inline float way_nearest(const Vec3& off, float& d) { return puppet::track_nearest(GUIDE_MOVE, sides::fit(off), d); }
 
-// the left controller in the pouch spot (room space, as the bridge hands it over)
+// the work hand's controller in the pouch spot (room space, as the bridge hands it over)
 inline bool pouch_room(Vec3& spot) {   // RE8-155's rule, shared with the weapon holsters since 2026-12-17 (holsters.h)
     return holsters::body_spot(g_pouch[0], g_pouch[1], g_pouch[2], spot);
 }
@@ -329,14 +341,15 @@ inline float g_pouch_d = -1.0f;            // the left controller's distance fro
 inline const char* g_pouch_why = "";       // why the pouch cannot be reached now ("" = it can)
 inline void track_pouch() {
     Vec3 spot{};
-    const Vec3 left{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
+    const sides::Side& side = sides::work_hand();
+    const Vec3 at{bridge::read_at(side.at, 0), bridge::read_at(side.at, 1), bridge::read_at(side.at, 2)};
     const bool was = g_in_pouch;
     g_pouch_entered = false;
     g_pouch_d = -1.0f;
-    g_pouch_why = puppet::on() ? "the app holds the left hand (HAND ON or a move)" : bridge::flag(bridge::S_LEFT_ASLEEP) ? "the left controller is asleep"
+    g_pouch_why = leftgrip::app_has_hand() ? "the app holds the left hand (HAND ON or a move)" : bridge::flag(side.asleep) ? "that hand's controller is asleep"
                 : ready::now().screen_open ? "one of the game's screens is open" : !pouch_room(spot) ? "the headset could not be read" : "";
     if (*g_pouch_why != 0) { g_in_pouch = false; return; }   // a puppet hand is never at the pouch (step 1)
-    const float d = dist(left, spot);
+    const float d = dist(at, spot);
     g_pouch_d = d;
     if (!g_in_pouch && d < g_pouch[3]) g_in_pouch = true;
     else if (g_in_pouch && d > g_pouch[3] * POUCH_LEAVE_K) g_in_pouch = false;
@@ -407,6 +420,6 @@ inline void capture_rest(const Pose& gun_pose) {
              g_seat.p.x, g_seat.p.y, g_seat.p.z, g_have_j2 ? " (the second magazine joint rides along)" : "", g_hold_ok ? "this gun's kept one" : "the stand-in until the hand has sat docked under it once");
 }
 
-inline Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p + rotate(gun_pose.q, puppet::track_point(GUIDE_MOVE, s)), seat.q}; }
+inline Pose on_path(const Pose& gun_pose, const Pose& seat, float s) { return {seat.p + rotate(gun_pose.q, way_point(s)), seat.q}; }
 
 } // namespace vr8::reload::own

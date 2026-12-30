@@ -10,6 +10,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <algorithm>
@@ -266,17 +267,17 @@ void pose() {
         live = move == MOVE_RACK_LEFT ? MOVE_RACK_LEFT : MOVE_RACK;
         hold = true;
     } else {
-        const leftgrip::Part docked = puppet::on() ? leftgrip::Part::NONE : leftgrip::docked();
+        const leftgrip::Part docked = leftgrip::app_has_hand() ? leftgrip::Part::NONE : leftgrip::docked();
         const char* m = move_of(*g.kind, docked);
         Pose gun{};
         Vec3 hand{};
-        const bool lt = bridge::flag(bridge::S_L_TRIGGER);
+        const bool lt = bridge::flag(sides::work_hand().trigger);   // the work hand's: LT, or RT on a gun in the left hand
         // THE THIRD SOURCE (2026-12-22, boltright.h): the RIGHT hand on the bolt; boltright.cpp measures its controller along
         // the bolt's line on the rifle as the left hand carries it
         float u = 0.0f;
         bool have_u = !puppet::on() && boltright::pull_u(u);
         if (have_u) m = MOVE_RACK;
-        else if (m[0] != 0 && lt && gun_world(gun) && leftgrip::real_left_hand(hand)) {
+        else if (m[0] != 0 && lt && gun_world(gun) && leftgrip::real_work_hand(hand)) {
             // the controller along the part's travel line, in the gun's own frame (moving the whole gun pulls nothing)
             const Vec3 tr0 = travel_for(m);
             u = dot(hand - gun.p, rotate(parent_turn(gun), scaled(tr0, 1.0f / std::max(length(tr0), 1e-6f))));
@@ -371,8 +372,8 @@ bool hand_shift(leftgrip::Part part, Vec3& world_dp, Quat& world_dq, bool ride) 
         Vec3 hold_pos{};
         Quat hold_rot{0, 0, 0, 1};
         if (hold[0] == 0 || !puppet::track_hand(hold, 0.0f, hold_pos, hold_rot)) return false;
-        world_dp = rotate(gun.q, hold_pos);
-        world_dq = qnorm(qmul(qmul(gun.q, hold_rot), conjugate(gun.q)));
+        world_dp = rotate(gun.q, sides::fit(hold_pos));
+        world_dq = qnorm(qmul(qmul(gun.q, sides::fit(hold_rot)), conjugate(gun.q)));
         return std::isfinite(world_dp.x) && std::isfinite(world_dq.w);
     }
     Vec3 key_pos{};
@@ -381,8 +382,8 @@ bool hand_shift(leftgrip::Part part, Vec3& world_dp, Quat& world_dq, bool ride) 
     const Quat pq = parent_turn(gun);
     // ride: the whole travel so far (a kept hold is in the gun hand's frame); else none (the zone the hand was placed from
     // already sits on the part as drawn: leftgrip.cpp adds joint_lag() to its anchor)
-    world_dp = rotate(pq, ride ? scaled(travel_for(move), g_p) : Vec3{0, 0, 0}) + rotate(gun.q, key_pos);
-    world_dq = qnorm(qmul(qmul(gun.q, key_rot), conjugate(gun.q)));
+    world_dp = rotate(pq, ride ? scaled(travel_for(move), g_p) : Vec3{0, 0, 0}) + rotate(gun.q, sides::fit(key_pos));
+    world_dq = qnorm(qmul(qmul(gun.q, sides::fit(key_rot)), conjugate(gun.q)));
     return std::isfinite(world_dp.x) && std::isfinite(world_dq.w);
 }
 bool hand_shift_row(const std::string& window_row, Vec3& world_dp, Quat& world_dq, bool ride) {

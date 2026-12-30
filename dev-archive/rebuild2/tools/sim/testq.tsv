@@ -1,0 +1,15 @@
+RT-047	2026-12-30 20:21	magseen LEMI M1911 SYG-12	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	open
+RT-048	2026-12-30 20:21	spareround M1911	floormag.cpp; leftgrip.cpp; leftgrip.h; reload.cpp; reloadpose.cpp; reloadstate.h	open
+RT-049	2026-12-30 20:21	rackround LEMI empty	floormag.cpp; leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	open
+RT-050	2026-12-30 20:21	maground LEMI F2	floormag.cpp; leftgrip.cpp; leftgrip.h; reload.cpp; reloadpose.cpp; reloadstate.h; sides.h; sidestable.h	open
+RT-051	2026-12-30 20:21	slowpull LEMI F2	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	open
+RT-052	2026-12-30 20:21	slowpull worn LEMI F2	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	open
+RT-053	2026-12-30 20:21	potround swap	floormag.cpp; reload.cpp; reloadpose.cpp; reloadstate.h	open
+RT-054	2026-12-30 20:21	steerround F2 M1897 LEMI	leftgrip.cpp; leftgrip.h	open
+RT-055	2026-12-30 20:21	steerround F2:mag	leftgrip.cpp; leftgrip.h	open
+RT-056	2026-12-30 20:21	pumpround W870	leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	open
+RT-057	2026-12-30 20:21	boltrightround	leftgrip.cpp; leftgrip.h; partmove.cpp; rack.cpp	open
+RT-058	2026-12-30 20:21	gripround	leftgrip.cpp; leftgrip.h; approach.cpp; sides.h; sidestable.h	open
+RT-059	2026-12-30 20:21	rackround SYG-12 empty	partmove.cpp; rack.cpp	open
+RT-060	2026-12-30 20:21	caseround M1897	partmove.cpp; rack.cpp	open
+RT-061	2026-12-30 20:21	hammerround	partmove.cpp; rack.cpp	open

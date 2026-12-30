@@ -17,6 +17,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <cmath>
@@ -72,6 +73,8 @@ std::filesystem::file_time_type g_main_time{}, g_learned_time{};
 float g_checked = -1000.0f;
 
 MO* g_ik[2]{};                              // [0] right, [1] left
+MO* gun_ik() { return g_ik[sides::gun_hand().ik]; }     // the hand that holds the gun, the hand that works on it (sides.h)
+MO* work_ik() { return g_ik[sides::work_hand().ik]; }
 unsigned g_ik_generation = ~0u;
 Part g_docked = Part::NONE;
 Vec3 g_target_p{};               // the docked hand's IK target as asked at the last pose()
@@ -148,6 +151,8 @@ pool::Colour colour_of(Part p) {
 }
 
 std::string key(const std::string& gun, Part p) { return gun + " " + part_name(p); }
+// the kept holds are for a gun in the right hand; for one in the left they are read (and learned) mirrored (sides.h)
+Hold fitted(const Hold& h) { return {sides::fit(h.p), sides::fit(h.q)}; }
 
 // "zone <gun> <part> <r> <x> <y> <z>" and "hold <gun> <part> <x> <y> <z> <qx> <qy> <qz> <qw>"; # starts a comment
 void read_one(const std::wstring& path) {
@@ -185,7 +190,8 @@ void read_files() {
     LOGI("%s leftgrip: %zu holds read", TAG, g_holds.size());
 }
 
-void learn(const std::string& k, const Hold& h) {
+void learn(const std::string& k, const Hold& as_held) {
+    const Hold h = fitted(as_held);
     g_holds[k] = h;
     FILE* f = _wfopen(paths::data(L"gripdata-learned.txt").c_str(), L"a");
     if (f == nullptr) return;
@@ -298,7 +304,7 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     return z;
 }
 
-// the REAL left hand (the controller) in the game world, as b178 measured every grab (2026-11-04, Tefa: "real hand
+// the REAL work hand (its controller) in the game world, as b178 measured every grab (2026-11-04, Tefa: "real hand
 // please"; the drawn hand sits about 7 cm from it, measured 2026-12-01): the camera is the headset placed in the world
 bool room_point(const Vec3& room, Vec3& out) {
     static Call cam_pos("via.Transform", "get_Position", 0), cam_rot("via.Transform", "get_Rotation", 0);
@@ -322,11 +328,13 @@ bool room_turn(const Quat& room, Quat& out) {
     out = qnorm(qmul(qmul(qnorm(cq), conjugate(hq)), qnorm(room)));
     return std::isfinite(out.w);
 }
-bool real_left(Vec3& out) {
-    if (puppet::on()) return puppet::left_controller(out);   // 2026-12-05: the app's hand is the hand (puppet.h)
-    const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
-    if (bridge::flag(bridge::S_LEFT_ASLEEP)) return false;
-    return room_point(lc, out);
+bool controller_of(const sides::Side& s, Vec3& out) {
+    if (bridge::flag(s.asleep)) return false;
+    return room_point({bridge::read_at(s.at, 0), bridge::read_at(s.at, 1), bridge::read_at(s.at, 2)}, out);
+}
+bool real_work(Vec3& out) {
+    if (app_has_hand()) return puppet::left_controller(out);   // 2026-12-05: the app's hand is the hand (puppet.h)
+    return controller_of(sides::work_hand(), out);
 }
 
 // 2026-12-21 (F-504, Tefa: "i can't put my hand into a grip zone for the magazine"; the robot on the simulator: the drawn
@@ -334,19 +342,19 @@ bool real_left(Vec3& out) {
 // the CONTROLLER's point, which sits several cm off the hand as drawn, and the small magazine zone (4.6 cm) missed it.
 // Now they are measured from the PALM AS DRAWN (the finger wall's palm: the wrist to the middle finger's knuckle, its
 // middle), where Tefa sees the hand; the controller only when the finger wall has no arms. The reload's well and the
-// moves keep the controller's point (real_left_hand), as tuned.
+// moves keep the controller's point (real_work_hand), as tuned.
 bool zone_hand(Vec3& out) {
     // 2026-12-22 (found by maground.py): the APP's hand is put on a named zone by its point, not by its palm; measured
     // from the palm, a hand the app put on "mag" read as in "slide" and the magazine could not be taken. So: its point.
-    if (puppet::on()) return real_left(out);
+    if (app_has_hand()) return real_work(out);
     if (!switches::off("fingerwall")) {
         if (const fingermath::Arm* arms = fingerwall::arms()) {
-            const fingermath::Tube& palm = arms[0].shape[fingermath::PALM];   // arm 0 = the left
+            const fingermath::Tube& palm = arms[sides::work_hand().hand].shape[fingermath::PALM];   // arm 0 = the left
             const Vec3 p{(palm.a.x + palm.b.x) * 0.5f, (palm.a.y + palm.b.y) * 0.5f, (palm.a.z + palm.b.z) * 0.5f};
             if (std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && (p.x != 0.0f || p.y != 0.0f || p.z != 0.0f)) { out = p; return true; }
         }
     }
-    return real_left(out);
+    return real_work(out);
 }
 
 // zones.json "_visual": { "see_through": false } turns the lit-when-inside look off
@@ -418,7 +426,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         const Zone z = zone_of(kind, p);
         if (!z.on) return;
         if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
-        const Vec3 centre = anchor + rotate(gq, z.off);
+        const Vec3 centre = anchor + rotate(gq, sides::fit(z.off));
         const Vec3 ax = rotate(gq, axis_vec(z.axis)), half{ax.x * z.len * 0.5f, ax.y * z.len * 0.5f, ax.z * z.len * 0.5f};   // RE8-180: the stretched zone's line
         const Vec3 a = centre - half, b = centre + half;
         const float d = hand != nullptr ? seg_dist(*hand, a, b) : -1.0f;
@@ -449,7 +457,7 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         // F-726 (2026-12-29): on a pistol the zone hangs from the held hand's PALM, which is what the hand is measured by; the long guns'
         // front grips keep the wrist's place, as tuned and worn
         const Vec3 palm = kind.shape == gun::Shape::PISTOL && kind.reload == gun::Reload::MAG ? rotate(h->second.q, Vec3{griprules::PALM_FROM_WRIST_M, 0.0f, 0.0f}) : Vec3{0, 0, 0};
-        Vec3 at = rp + rotate(rq, h->second.p + palm);
+        Vec3 at = rp + rotate(rq, sides::fit(h->second.p + palm));
         Quat turn{0, 0, 0, 1};
         breech::carry_hand(Part::GRIP, at, turn);   // the GM 79's front grip swings with its barrel
         consider(Part::GRIP, true, at);
@@ -492,7 +500,7 @@ void write_state(int gun, const std::vector<Seen>& seen) {
     if (gun != 0 && well_now(well_c, well_r, well_d)) {
         char buf[160];
         std::snprintf(buf, sizeof buf, "%s{\"key\":\"well\",\"on\":true,\"r_cm\":%.1f,\"hand_cm\":%.1f}", zones.empty() ? "" : ",",
-                      well_r * 100.0f, well_d >= 0.0f ? well_d * 100.0f : real_left(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
+                      well_r * 100.0f, well_d >= 0.0f ? well_d * 100.0f : real_work(hand) ? dist(hand, well_c) * 100.0f : -1.0f);
         zones += buf;
         only += std::string(only.empty() ? "" : ",") + "\"well\"";
     }
@@ -506,7 +514,7 @@ void write_state(int gun, const std::vector<Seen>& seen) {
 
 void undock(const char* why) {
     if (g_docked == Part::NONE) return;
-    LOGI("%s leftgrip: the left hand let go of the %s (%s)", TAG, part_name(g_docked), why);
+    LOGI("%s leftgrip: the %s hand let go of the %s (%s)", TAG, sides::work_hand().word, part_name(g_docked), why);
     g_docked = Part::NONE;
 }
 } // namespace
@@ -543,10 +551,10 @@ void pose() {
     read_zones();
     Vec3 rp{}, lp{};
     Quat rq{}, lq{};
-    if (!target_pose(g_ik[0], rp, rq) || !target_pose(g_ik[1], lp, lq)) return;
+    if (!target_pose(gun_ik(), rp, rq) || !target_pose(work_ik(), lp, lq)) return;   // rp, rq: the gun hand; lp, lq: the work hand
     boltright::gun_hand(rp, rq);   // 2026-12-22 (RE8-223): the rifle is carried by the left hand: the grip's frame is the carried gun's
     gateload::gun_hand(rp, rq);    // 2026-12-25 (RE8-224): ... and the Wolfsbane while the right hand loads it
-    puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
+    if (app_has_hand()) puppet::left_target(lp, lq);   // 2026-12-05: while puppet is on, the hand "as it came" is the app's (puppet.h)
     const std::string gun = g.kind->id;
     Vec3 real{};
     const bool have_real = zone_hand(real);   // F-504: the palm as drawn
@@ -611,10 +619,10 @@ void pose() {
             const bool carried = from_mag && reload::mag_hand_target(Vec3{0, 0, 0}, lp, lq);
             g_carried_dock = false;
             if (g_masked) {
-                g_rel = grip->second;
+                g_rel = fitted(grip->second);
                 how = "drawn in the two-handed grip";
             } else if (auto it = g_holds.find(k); it != g_holds.end()) {
-                g_rel = it->second;
+                g_rel = fitted(it->second);
             } else if (carried) {   // no hold of its own yet: it stays as it carried the magazine in, and that is not kept as one
                 const Quat inv = conjugate(rq);
                 g_rel = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
@@ -632,8 +640,8 @@ void pose() {
                 g_glide_from = Hold{rotate(inv, lp - rp), qnorm(qmul(inv, lq))};
                 g_glide_at = now_s();
             }
-            bridge::pulse(0, 0.5f);   // RE8-221: the hand feels it take hold
-            LOGI("%s leftgrip: LG took the %s of the %s (%s; glides on over %.2f s)", TAG, part_name(p), g.kind->name, how, GLIDE_S);
+            bridge::pulse(sides::work_hand().hand, 0.5f);   // RE8-221: the hand feels it take hold
+            LOGI("%s leftgrip: %s took the %s of the %s (%s; glides on over %.2f s)", TAG, sides::work_hand().right() ? "RG" : "LG", part_name(p), g.kind->name, how, GLIDE_S);
         }
     }
     if (g_docked == Part::NONE) return;
@@ -648,7 +656,7 @@ void pose() {
     breech::carry_hand(g_docked, g_target_p, g_target_q);   // 2026-12-25 (RE8-224): the hand rides the drum or the barrel as far as it is open
     g_socket = rotate(conjugate(rq), g_target_p - rp);
     g_target_ok = true;
-    jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, g_ik[1], g_target_p, g_target_q);
+    jointwriter::ask_hand_target(jointwriter::Owner::LeftGrip, work_ik(), g_target_p, g_target_q);
 }
 
 // where the dock asked the hand's IK target to be at this pose() (false = not docked this frame)
@@ -677,13 +685,13 @@ bool masked() { return g_masked && (g_docked == Part::MAG || g_docked == Part::M
 bool mag_hold_counts() { return (g_docked == Part::MAG || g_docked == Part::MAG_HC) && !g_masked && !g_carried_dock; }
 void release(const char* why) { undock(why); }
 void find_hand_iks() { find_iks(ready::now()); }
-bool real_left_hand(Vec3& world) { return real_left(world); }
-bool controller_left(Vec3& world) {
-    const Vec3 lc{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
-    return !bridge::flag(bridge::S_LEFT_ASLEEP) && room_point(lc, world);
-}
+bool real_work_hand(Vec3& world) { return real_work(world); }
+bool controller_work(Vec3& world) { return controller_of(sides::work_hand(), world); }
+bool controller_left(Vec3& world) { return controller_of(sides::LEFT, world); }
+bool ik_target_work(Vec3& p, Quat& q) { MO* ik = work_ik(); return ik != nullptr && is_managed(ik) && target_pose(ik, p, q); }
 bool ik_target_left(Vec3& p, Quat& q) { return g_ik[1] != nullptr && is_managed(g_ik[1]) && target_pose(g_ik[1], p, q); }
-bool grip_held() { return puppet::on() ? puppet::lg() : bridge::flag(bridge::S_L_GRIP); }
+bool app_has_hand() { return puppet::on() && !sides::work_hand().right(); }
+bool grip_held() { return app_has_hand() ? puppet::lg() : bridge::flag(sides::work_hand().grip); }
 bool room_to_world(const Vec3& room, Vec3& world) { return room_point(room, world); }
 bool zone_numbers(const char* key, Vec3& offset, float& radius_m) {
     const auto& g = gun::now();
@@ -704,7 +712,7 @@ bool hand_inside(const Vec3& centre, float radius_m) { return hand_inside_line(c
 bool hand_inside_line(const Vec3& a, const Vec3& b, float radius_m) {
     if (!see_through()) return false;
     Vec3 hand{};
-    return real_left(hand) && seg_dist(hand, a, b) < radius_m;
+    return real_work(hand) && seg_dist(hand, a, b) < radius_m;
 }
 bool sphere_wanted(const char* window_key) { return spheres_on() || (!g_open_key.empty() && g_open_key == window_key); }
 bool spheres_on() {
@@ -729,6 +737,7 @@ bool controller_world(bool right, Vec3& p, Quat& q) {
     if (rq.x * rq.x + rq.y * rq.y + rq.z * rq.z + rq.w * rq.w < 0.5f) return false;   // the bridge has no turn for it
     return room_point({bridge::read_at(at, 0), bridge::read_at(at, 1), bridge::read_at(at, 2)}, p) && room_turn(rq, q);
 }
+MO* ik_work() { return work_ik(); }
 MO* ik_left() { return g_ik[1]; }
 MO* ik_right() { return g_ik[0]; }
 const std::vector<ZoneNow>& zones_now() { return g_zones_now; }

@@ -1,7 +1,6 @@
 // floormag.cpp -- see floormag.h
 #include "floormag.h"
 
-#include "bridge.h"
 #include "gun.h"
 #include "leftgrip.h"
 #include "paths.h"
@@ -136,7 +135,7 @@ void pose() {
     if (switches::off("floormag")) return;
     {   // the hand's place every picture (the controller itself, never the app's hand); asleep or not known = forgotten
         Vec3 hand{};
-        if (!bridge::flag(bridge::S_LEFT_ASLEEP) && leftgrip::controller_left(hand)) g_swing.add({hand.x, hand.y, hand.z}, now_s());
+        if (leftgrip::controller_work(hand)) g_swing.add({hand.x, hand.y, hand.z}, now_s());
         else g_swing.forget();
     }
     read_settings();

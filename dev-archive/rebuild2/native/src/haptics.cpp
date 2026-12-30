@@ -4,6 +4,7 @@
 #include "bridge.h"
 #include "leftgrip.h"
 #include "paths.h"
+#include "sides.h"
 #include "switches.h"
 
 #include <cstdio>
@@ -36,7 +37,7 @@ void read_file() {
 
 void pose() {
     read_file();
-    bridge::write(bridge::S_LEFT_ON_GUN, leftgrip::docked() != leftgrip::Part::NONE ? 1.0f : 0.0f);
+    bridge::write(bridge::S_LEFT_ON_GUN, leftgrip::docked() != leftgrip::Part::NONE && !sides::work_hand().right() ? 1.0f : 0.0f);   // the LEFT hand on a gun in the right one
     bridge::write(bridge::S_RUMBLE_SCALE, 1.0f + g_scale);   // +1: the script tells "the plugin wrote it" from a bare 0
 }
 } // namespace vr8::haptics

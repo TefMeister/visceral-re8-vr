@@ -74,9 +74,9 @@ void go_in(const Pose& gun_pose, const Pose& seat, const Pose& in_hand, const ch
     if (!g_puppet && v.ok && v.finish > 0.0f) {
         float d = 0.0f;
         Vec3 c{};
-        g_s = puppet::track_nearest(GUIDE_MOVE, off_of(gun_pose, seat, in_hand), d);
-        g_guide_off0 = puppet::track_point(GUIDE_MOVE, g_s);   // the push starts where it sits on the path, not in the palm
-        g_guide_c0 = leftgrip::real_left_hand(c) ? rotate(conjugate(gun_pose.q), c - gun_pose.p) : Vec3{0, 0, 0};
+        g_s = way_nearest(off_of(gun_pose, seat, in_hand), d);
+        g_guide_off0 = way_point(g_s);   // the push starts where it sits on the path, not in the palm
+        g_guide_c0 = leftgrip::real_work_hand(c) ? rotate(conjugate(gun_pose.q), c - gun_pose.p) : Vec3{0, 0, 0};
         set_state(St::GUIDED, "at the well: on its tuned path, pushed by the hand up to the finish mark");
         return;
     }
@@ -93,7 +93,7 @@ void frame() {
     const auto& g = gun::now();
     const float now = now_s();
     if (player.generation != g_player_generation) {
-        g_player_generation = player.generation; g_lhand = nullptr;
+        g_player_generation = player.generation; g_whand = nullptr;
         // 2026-12-23: the plugin outlives a load (rack.cpp has the same rule): rounds of dropped magazines and "this gun was
         // put away without its magazine" belong to the player they happened to. After a load the save's own gun came back
         // with no magazine in it, and the next fresh one got 3 rounds that save never had [verified-live, simulator, n=1].
@@ -112,7 +112,7 @@ void frame() {
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
     const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
-    const magrelease::Asked mag_ask = magrelease::rule().step(g.kind == nullptr || g.kind->shape == gun::Shape::PISTOL, bbutton::managing() ? bbutton::tapped() : b && !g_b_was, bridge::flag(bridge::S_L_TRIGGER), leftgrip::docked() == leftgrip::Part::MAG || leftgrip::docked() == leftgrip::Part::MAG_HC, lg, switches::off("ltrelease"));
+    const magrelease::Asked mag_ask = magrelease::rule().step(g.kind == nullptr || g.kind->shape == gun::Shape::PISTOL, bbutton::managing() ? bbutton::tapped() : b && !g_b_was, bridge::flag(sides::work_hand().trigger), leftgrip::docked() == leftgrip::Part::MAG || leftgrip::docked() == leftgrip::Part::MAG_HC, lg, switches::off("ltrelease"));
     const bool lg_pressed = lg && !g_lg_was, b_pressed = mag_ask.release;   // 2026-12-26 (RE8-286, magrelease.h): a long gun's magazine goes by the LEFT TRIGGER with the left hand on it; B (its tap, bbutton.h) only on pistols
     g_lg_was = lg;
     g_b_was = b;
@@ -120,7 +120,7 @@ void frame() {
     if (g_bullet == 0) g_bullet = ammo::bullet();   // not known yet when the gun came
     read_file(now);
     pool::want_mag_copy();
-    if (g_lhand == nullptr) g_lhand = jointwriter::joint_by_name(player.transform, L"L_Hand");
+    if (const auto& w = sides::work_hand(); g_whand == nullptr || g_whand_side != w.hand) { if (g_whand_side >= 0 && g_whand_side != w.hand) g_t2j_ok = false; g_whand = jointwriter::joint_by_name(player.transform, w.wrist); g_whand_side = w.hand; }
     Pose gun_pose{}, hand{};
     if (!gun_world(gun_pose)) return;
     const bool have_hand = hand_world(hand);
@@ -146,15 +146,15 @@ void frame() {
             const Pose h = rel(hand, mag);
             if (finite(h) && length(h.p) < 0.25f) {
                 const bool first = !g_hold_ok;
-                g_hold = h;
+                g_hold = fit_hold(h);   // kept as for a gun in the right hand (sides.h)
                 g_hold_ok = true;
-                if (first) { save_hold(g_gun_id, h); say("the hand's hold of this gun's magazine is kept now (%.3f %.3f %.3f from the hand joint)", h.p.x, h.p.y, h.p.z); }
+                if (first) { save_hold(g_gun_id, g_hold); say("the hand's hold of this gun's magazine is kept now (%.3f %.3f %.3f from the hand joint)", h.p.x, h.p.y, h.p.z); }
             }
         }
     }
     Pose pulled{};
     const bool have_pulled = g_st == St::PULLED && pulled_hand(gun_pose, pulled);
-    magtune::fade(have_pulled ? dist(mul(pulled, base_hold()).p, seat.p) / std::max(0.01f, g_pull_m) : 1.0f);   // the seat wins at the seat
+    magtune::fade(have_pulled ? dist(mul(pulled, fit_hold(base_hold())).p, seat.p) / std::max(0.01f, g_pull_m) : 1.0f);   // the seat wins at the seat
     const Pose in_hand = have_pulled ? mul(pulled, hold()) : have_hand ? mul(hand, hold()) : seat;   // where a magazine in the hand is
     place_well(gun_pose, seat);
     const float d_seat = dist(in_hand.p, seat.p);                    // how far a released magazine has been pulled
@@ -166,8 +166,8 @@ void frame() {
         say("LG pressed near the pouch but not in it: %.0f cm from its middle, it is %.0f cm big", g_pouch_d * 100.0f, g_pouch[3] * 100.0f);
     if (lg_pressed && *g_pouch_why != 0) {
         static int told = 0;
-        if (told++ < 5) say(puppet::on() ? "LG pressed: the pouch cannot be reached now: the app holds the left hand (HAND ON or a move)"
-                          : bridge::flag(bridge::S_LEFT_ASLEEP) ? "LG pressed: the pouch cannot be reached now: the left controller is asleep"
+        if (told++ < 5) say(leftgrip::app_has_hand() ? "LG pressed: the pouch cannot be reached now: the app holds the left hand (HAND ON or a move)"
+                          : bridge::flag(sides::work_hand().asleep) ? "LG pressed: the pouch cannot be reached now: that hand's controller is asleep"
                           : "LG pressed: the pouch cannot be reached now: the headset could not be read");
     }
     if (can_grab) say(lg_pressed ? "the pouch: LG pressed in it (state %.0f, extra %.0f)" : "the pouch: the hand came in with LG held (state %.0f, extra %.0f)", (float)(int)g_st, (float)(int)g_extra);
@@ -181,11 +181,11 @@ void frame() {
             g_armed = false;
             if (on_mag && lg) {
                 Vec3 c{};
-                g_pull_ok = have_hand && leftgrip::real_left_hand(c);
+                g_pull_ok = have_hand && leftgrip::real_work_hand(c);
                 if (g_pull_ok) {
                     g_pull_hand0 = g_ease_from = rel(gun_pose, hand);
                     g_pull_c0 = rotate(conjugate(gun_pose.q), c - gun_pose.p);
-                    if (!leftgrip::mag_hold_counts()) { g_pull_hand0 = mul(g_seat, inverse(base_hold())); g_ease_t0 = now; }   // RE8-353: the pull is the magazine's; the hand glides onto it
+                    if (!leftgrip::mag_hold_counts()) { g_pull_hand0 = mul(g_seat, inverse(fit_hold(base_hold()))); g_ease_t0 = now; }   // RE8-353: the pull is the magazine's; the hand glides onto it
                 }
                 else say("B with the hand docked, but the hand or the controller could not be read: the hand goes to the controller");
                 leftgrip::release("B: the magazine comes out onto the hand");
@@ -282,8 +282,8 @@ void frame() {
     case St::GUIDED: {
         float d = 0.0f;
         Vec3 c{};
-        const Vec3 off_h = leftgrip::real_left_hand(c) ? g_guide_off0 + (rotate(conjugate(gun_pose.q), c - gun_pose.p) - g_guide_c0) : off_of(gun_pose, seat, in_hand);
-        const float s_h = puppet::track_nearest(GUIDE_MOVE, off_h, d);
+        const Vec3 off_h = leftgrip::real_work_hand(c) ? g_guide_off0 + (rotate(conjugate(gun_pose.q), c - gun_pose.p) - g_guide_c0) : off_of(gun_pose, seat, in_hand);
+        const float s_h = way_nearest(off_h, d);
         const auto v = puppet::track_view(GUIDE_MOVE);
         if (!lg) {   // before the finish mark: it drops (Tefa's "a")
             drop_mag(on_path(gun_pose, seat, g_s), "left grip let go before the finish mark: it drops");

@@ -16,11 +16,11 @@ void pose() {
     if (!gun_world(gun_pose)) return;
     g_draw = "yes";
     bool have_hand = hand_world(hand);             // the hand as praydog's layer placed it this frame
-    if (have_hand) hand.p = hand.p + armstretch::shift(true, hand.p);   // ... and as the rubber arm will draw it
+    if (have_hand) hand.p = hand.p + armstretch::shift(!sides::work_hand().right(), hand.p);   // ... and as the rubber arm will draw it
     // 2026-12-05 (puppet.h): the app's hand is drawn where the puppet's ask puts it at the flush, as a docked one is. Read BEFORE the glides since
     // 2026-12-29 (F-766): a glide that headed for the controller while the app held the hand threw the magazine 34 cm aside, and back into the well
     Pose pup{};
-    if (puppet::left_target(pup.p, pup.q)) { hand = g_t2j_ok ? mul(pup, g_t2j) : pup; have_hand = true; }
+    if (leftgrip::app_has_hand() && puppet::left_target(pup.p, pup.q)) { hand = g_t2j_ok ? mul(pup, g_t2j) : pup; have_hand = true; }
     const Pose ctl = hand;                         // (the controller's: the glide back after a finished way in ends there)
     const bool have_ctl = have_hand;
     const Pose seat = mul(gun_pose, g_seat);

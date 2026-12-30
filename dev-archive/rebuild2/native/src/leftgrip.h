@@ -42,7 +42,12 @@ bool masked();            // the hand holds the magazine but is drawn in the two
 bool mag_hold_counts();   // the hand sits on the magazine by the magazine's OWN hold: what reload.h measures its carrying hold from
 void release(const char* why);   // let go now; a fresh LG press takes hold again
 void find_hand_iks();     // looks the two hand IKs up now (wall.h needs them with no gun in the hand)
-bool real_left_hand(Vec3& world);                    // the left controller in the game world
+// 2026-12-30 (sides.h): THE WORK HAND: the one that works on the gun in hand: the left one, and the right one on a gun in the left hand
+bool real_work_hand(Vec3& world);                    // its controller in the game world (the app's hand while puppet is on)
+bool controller_work(Vec3& world);                   // ... never the puppet
+MO* ik_work();                                       // its hand IK, and that IK's target as it stands right now
+bool ik_target_work(Vec3& p, Quat& q);
+bool app_has_hand();                                 // the app (puppet.h) holds the work hand: it only ever holds the left one
 bool room_to_world(const Vec3& room, Vec3& world);   // a point of the bridge's room space in the game world
 // 2026-12-14 (RE8-136): the sphere of a zone the left hand (the controller, or the app's hand) is inside is drawn
 // see-through, so the hand and the part show; off with zones.json "_visual" "see_through": false
@@ -55,11 +60,11 @@ bool spheres_on();        // ALL the tuning spheres are wanted: zones.json "_vis
 bool sphere_wanted(const char* window_key);
 // a zone's numbers from zones.json for the gun in hand (its own over "default"): false when the file names none
 bool zone_numbers(const char* key, Vec3& offset, float& radius_m);
-// 2026-12-05 (puppet.h): the hand's source. real_left_hand() and the grip below hand back the app's puppet hand while
+// 2026-12-05 (puppet.h): the hand's source. real_work_hand() and the grip below hand back the app's puppet hand while
 // puppet mode is on, the controller otherwise; controller_left() is always the controller itself.
 bool controller_left(Vec3& world);                   // the left controller in the game world, never the puppet
 bool ik_target_left(Vec3& p, Quat& q);               // the left hand IK's target as it stands right now
-bool grip_held();                                    // the left grip: the controller's, or the app's while puppet is on
+bool grip_held();                                    // the work hand's grip: the controller's, or the app's while puppet is on
 // 2026-12-22 (boltright.h): a controller itself (never the puppet) in the game world, its place and its turn
 bool controller_world(bool right, Vec3& p, Quat& q);
 bool controller_room(bool right, Vec3& p, Quat& q);    // ... and in the bridge's room space, as the loader reports it

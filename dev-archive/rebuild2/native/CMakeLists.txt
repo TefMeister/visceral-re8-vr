@@ -163,6 +163,12 @@ if(MSVC)
     target_compile_options(shellruletest PRIVATE /utf-8 /W4)
 endif()
 
+# which hand holds the gun and which works on it, and the mirror (RE8-273, RE8-274): the shipped src/sidestable.h, no game
+add_executable(sidestest EXCLUDE_FROM_ALL tests/sidestest.cpp)
+if(MSVC)
+    target_compile_options(sidestest PRIVATE /utf-8 /W4)
+endif()
+
 # when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game
 add_executable(gripruletest EXCLUDE_FROM_ALL tests/gripruletest.cpp)
 if(MSVC)
