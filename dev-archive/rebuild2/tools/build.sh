@@ -30,8 +30,8 @@ echo "scans: clean"
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
 # 2026-12-29: an anonymous namespace in a header gives every file its own copy of what it declares (reloadparts.h: the magazine stayed drawn on the gun)
 if grep -lE "^[[:space:]]*namespace[[:space:]]*\{" "$HERE"/native/src/*.h; then echo "HEADER WITH AN ANONYMOUS NAMESPACE (above): give it a name"; exit 1; fi
-rm -f "$DLL" "$BUILD"/Release/{sidestest,sparetest,mathtest,optionstest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --parallel 4 --target visceral_re8 sidestest sparetest mathtest optionstest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{spreadtest,pulltest,sidestest,sparetest,mathtest,optionstest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --parallel 4 --target visceral_re8 spreadtest pulltest sidestest sparetest mathtest optionstest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -46,6 +46,8 @@ check mathtest "MATHS CHECK FAILED"
 check walltest "WALL TEST FAILED"
 # the finger shapes' sums (RE8-164): the shipped src/fingermath.h against cases worked out by hand (native/tests/fingertest.cpp)
 check fingertest "FINGER TEST FAILED"
+# fingers that give way sideways (RE8-170): the shipped src/spreadmath.h, no game
+check spreadtest "SPREAD TEST FAILED"
 # the guns that open to load (RE8-224): the shipped src/breechmath.h, every rule played through (native/tests/breechtest.cpp)
 check breechtest "BREECH TEST FAILED"
 # the magazine's look (RE8-225): the shipped src/magroundsmath.h against the game's own rule, no game
@@ -66,6 +68,8 @@ check journaltest "journaltest FAILED"
 check gripruletest "GRIP RULE TEST FAILED"
 # which hand holds the gun, which works on it, and the mirror (RE8-273, RE8-274): the shipped src/sidestable.h, no game
 check sidestest "SIDES TEST FAILED"
+# when a trigger pulled by an amount counts as pressed (RE8-210): the shipped src/pullmath.h, and src/xrmini.h against the real openxr.h, no game
+check pulltest "PULL TEST FAILED"
 # which pistol lives in the spare holster (RE8-273): the shipped src/sparerule.h, no game
 check sparetest "SPARE TEST FAILED"
 # two shells per pouch grab (RE8-296): the shipped src/shellrules.h, no game

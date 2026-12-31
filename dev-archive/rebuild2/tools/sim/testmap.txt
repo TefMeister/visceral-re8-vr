@@ -32,7 +32,7 @@ handpose.*, zones.json                      -> gripround; maground LEMI F2
 CMakeLists.txt, build.sh, files.txt, install.sh, keepcheck.py, *test.lua, *test.cpp -> none
 # 2026-12-29: the DRAWN magazine is looked at (magseen, note 2026-12-29a section 13); the calm hands, the light, TILT, the cross, the kick
 fingers.*, fingersway.h                       -> calmround
-fingerwall.*, fingermath.h                    -> tiltlook __pycache__/tilt.png
+fingerwall.*, fingermath.h, spreadmath.h, fingersettings.h   -> spreadround; tiltlook __pycache__/tilt.png
 crosshide.*                                   -> crossround
 steadylight.*                                 -> none
 fireclip.*, kick.*, base.cpp, base.h          -> accround; magseen LEMI
@@ -44,5 +44,6 @@ haptics.*                                     -> none
 scopelens.*                                   -> none
 sparefire.*, kick.*                          -> spareshot; spareshot lemi; sparemany; accround    # 2026-12-30 (RE8-273)
 gun.*, gamevalues.*                         -> magseen LEMI M1911 SYG-12; playround trip; secondgun    # 2026-12-30: which gun is described, for which hand
-trigger.*                                   -> tiltlook __pycache__/tilt.png; spareshot                 # 2026-12-30: the finger on the trigger, each hand
+trigger.*                                   -> pullround; spareshot                 # 2026-12-30: the finger on the trigger, each hand
+pullread.*, pullmath.h, xrmini.h            -> pullround; spareshot; holsters; optround    # 2026-12-31 (RE8-210): every press of a trigger passes through it
 gate.*                                      -> none    # 2026-12-30: a new kind of request is one name in a list; every check goes through the gate

@@ -17,6 +17,7 @@
 #include "leftgrip.h"
 #include "medhand.h"
 #include "partmove.h"
+#include "pullread.h"
 #include "puppet.h"
 #include "ready.h"
 #include "gateload.h"
@@ -260,9 +261,10 @@ void forget_everything() {
     for (auto& hand : g_hand) hand = HandState{};
 }
 
-// one hand: its spot, its file, the blend, the asks
+// one hand: its spot, its file, the blend, the asks. `pull` (2026-12-31, RE8-210): how far the trigger is pulled when the chain is the
+// pulled trigger's: the fingers stand that far between the gun's own pose and the pulled one; below 0 = whole poses, as everywhere else
 void run_hand(Hand side, const std::string& gun, const std::vector<std::string>& chain, const std::string& spot,
-              const std::string& own_file, MO* transform) {
+              const std::string& own_file, MO* transform, float pull = -1.0f) {
     auto& hand = g_hand[side];
     hand.spot = spot;
     if (hand.spot != hand.spot_said) {
@@ -285,6 +287,9 @@ void run_hand(Hand side, const std::string& gun, const std::vector<std::string>&
     const PoseFile* fb = nullptr;
     float k = 0.0f;
     std::string ease_key = name;
+    if (pull >= 0.0f && f != nullptr && !own_file.empty() && name != own_file) {
+        if (const PoseFile* own = file_for(side, own_file)) { fb = f; f = own; k = pull; ease_key = "trigger of " + gun; name = own_file; }
+    }
     if (side == sides::work_hand().hand && !spot.empty() && !switches::off("partmove")) {
         std::string move, move_spot;
         float frame = 0.0f;
@@ -405,6 +410,16 @@ std::string live_json(int side) {
 
 bool holds(int side) { return side >= 0 && side < HANDS && g_hand[side].holding; }
 const std::string& spot(int side) { return side >= 0 && side < HANDS ? g_hand[side].spot : EMPTY; }
+// the holding hand's trigger: does the pulled pose have a say now, and how much of it (-1 = all of it: only yes / no is known)
+struct Trigger { bool pressed = false, in = false; float amount = -1.0f; };
+Trigger trigger_of(const sides::Side& side, const std::string& own_file) {
+    Trigger t;
+    t.pressed = t.in = bridge::read(side.trigger) > TRIGGER_DOWN;
+    if (!pullread::live(side.hand) || file_for((Hand)side.hand, own_file) == nullptr) return t;   // nothing to stand between: as before
+    t.amount = pullread::amount(side.hand);
+    t.in = t.amount > 0.0f;
+    return t;
+}
 // 2026-12-17 (the app's spot list, step D): where each hand REALLY is, before a shown spot takes over
 std::string g_at[HANDS];
 const std::string& spot_at(int side) { return side >= 0 && side < HANDS ? g_at[side] : EMPTY; }
@@ -436,10 +451,10 @@ void pose() {
     const bool beside = spare::beside();
     if (beside) {
         const std::string pistol = gunpick::name_of_item(spare::now().item);
-        const bool pull = bridge::read(sides::LEFT.trigger) > TRIGGER_DOWN;
         g_mirrored = true;
-        g_at[LEFT] = pull ? "trigger pulled" : "";
-        run_hand(LEFT, pistol, pull ? std::vector<std::string>{"trigger pulled"} : std::vector<std::string>{}, g_at[LEFT], pistol, player.transform);
+        const Trigger pull = trigger_of(sides::LEFT, pistol);
+        g_at[LEFT] = pull.pressed ? "trigger pulled" : "";
+        run_hand(LEFT, pistol, pull.in ? std::vector<std::string>{"trigger pulled"} : std::vector<std::string>{}, g_at[LEFT], pistol, player.transform, pull.amount);
     }
     g_mirrored = sides::flipped();
     if (g.transform == nullptr) {   // no gun out: each hand's own "empty hand" pose ("no gun @ empty hand", then "any gun @ ...")
@@ -472,16 +487,17 @@ void pose() {
         run_hand(worker, gun, lchain, lspot, "", player.transform);
     }
 
-    const bool trigger = bridge::read(sides::gun_hand().trigger) > TRIGGER_DOWN;
+    const Trigger trigger = trigger_of(sides::gun_hand(), gun);
+    float pull = -1.0f;
     std::vector<std::string> rchain;
     std::string rspot;
     // 2026-12-25 (RE8-224): the right hand off the Wolfsbane's grip, loading it: never the grip's own pose
     const bool loading = gateload::right_free();
     if (loading) { rspot = gateload::rounds() > 0 ? "round in hand" : "loading"; rchain.push_back(rspot); }
-    else if (trigger) { rspot = "trigger pulled"; rchain.push_back(rspot); }
+    else if (trigger.in) { if (trigger.pressed) rspot = "trigger pulled"; rchain.push_back("trigger pulled"); pull = trigger.amount; }
     g_at[holder] = rspot;
-    if (puppet::show_spot(holder, shown)) { rspot = shown; rchain = {shown}; }
-    run_hand(holder, gun, rchain, rspot, loading ? std::string() : gun, player.transform);
+    if (puppet::show_spot(holder, shown)) { rspot = shown; rchain = {shown}; pull = -1.0f; }
+    run_hand(holder, gun, rchain, rspot, loading ? std::string() : gun, player.transform, pull);
 }
 
 } // namespace vr8::handpose

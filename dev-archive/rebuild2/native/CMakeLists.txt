@@ -66,6 +66,7 @@ add_library(visceral_re8 SHARED
     src/gunshapes.cpp
     src/shells.cpp
     src/trigger.cpp
+    src/pullread.cpp
     src/bbutton.cpp
     src/fingers.cpp
     src/handpose.cpp
@@ -112,6 +113,12 @@ add_executable(walltest EXCLUDE_FROM_ALL tests/walltest.cpp)
 target_include_directories(walltest PRIVATE src)
 if(MSVC)
     target_compile_options(walltest PRIVATE /utf-8 /W4)
+endif()
+
+# fingers that give way sideways (RE8-170): the shipped src/spreadmath.h, two hands made of numbers, no game
+add_executable(spreadtest EXCLUDE_FROM_ALL tests/spreadtest.cpp)
+if(MSVC)
+    target_compile_options(spreadtest PRIVATE /utf-8 /W4)
 endif()
 
 # the finger shapes' SHIPPED sums (src/fingermath.h) against cases worked out by hand, no game (2026-12-16, RE8-164)
@@ -169,6 +176,19 @@ endif()
 add_executable(sidestest EXCLUDE_FROM_ALL tests/sidestest.cpp)
 if(MSVC)
     target_compile_options(sidestest PRIVATE /utf-8 /W4)
+endif()
+# when a trigger pulled by an amount counts as pressed, and the headset library's shapes (RE8-210): the shipped src/pullmath.h and src/xrmini.h, no game
+add_executable(pulltest EXCLUDE_FROM_ALL tests/pulltest.cpp)
+file(GLOB PULLTEST_XR "$ENV{USERPROFILE}/github-backups/*/third_party/openxr/openxr.h")   # another project's copy of the standard's header, when it is on this PC
+if(PULLTEST_XR)
+    list(GET PULLTEST_XR 0 PULLTEST_XR)
+    get_filename_component(PULLTEST_XR "${PULLTEST_XR}" DIRECTORY)
+    get_filename_component(PULLTEST_XR "${PULLTEST_XR}" DIRECTORY)
+    target_include_directories(pulltest PRIVATE "${PULLTEST_XR}")
+    target_compile_definitions(pulltest PRIVATE PULLTEST_OPENXR)
+endif()
+if(MSVC)
+    target_compile_options(pulltest PRIVATE /utf-8 /W4)
 endif()
 # which pistol lives in the spare holster (RE8-273): the shipped src/sparerule.h, no game
 add_executable(sparetest EXCLUDE_FROM_ALL tests/sparetest.cpp)

@@ -25,7 +25,22 @@ bool in_play() {
 }
 } // namespace
 
+// 2026-12-31: how often each button was SEEN going down, for the robot: on a busy PC a 0.15 s press can fall between two pictures, and a
+// check then blames the mod for a press nobody had (puppet.py tap looks here and presses again)
+namespace { struct Seen { const char* name; int slot; bool was; unsigned count; };
+Seen g_seen[] = {{"lg", bridge::S_L_GRIP, false, 0}, {"rg", bridge::S_R_GRIP, false, 0}, {"lt", bridge::S_L_TRIGGER, false, 0},
+                 {"rt", bridge::S_R_TRIGGER, false, 0}, {"b", bridge::S_R_B, false, 0}};
+}
+static void count_presses() {
+    for (Seen& s : g_seen) {
+        const bool down = bridge::flag((bridge::Slot)s.slot);
+        if (down && !s.was) ++s.count;
+        s.was = down;
+    }
+}
+
 void frame() {
+    count_presses();
     const float now = now_s();
     g_tapped = false;
     const bool manage = !switches::off("bbutton") && in_play();
@@ -76,7 +91,12 @@ std::string state_json() {
     char t[160];
     std::snprintf(t, sizeof t, ",\"bbutton\":{\"managing\":%s,\"held\":%s,\"held_s\":%.2f,\"taps\":%u,\"holds\":%u,\"game\":%d,\"flick\":%.1f}",
                   g_managing ? "true" : "false", g_held ? "true" : "false", held_s(), g_taps, g_holds, g_mode, thumb_deg());
-    return t;
+    std::string out = t;
+    for (const Seen& s : g_seen) {
+        std::snprintf(t, sizeof t, "%s\"%s\":%u", &s == g_seen ? ",\"seen\":{" : ",", s.name, s.count);
+        out += t;
+    }
+    return out + "}";
 }
 
 } // namespace vr8::bbutton

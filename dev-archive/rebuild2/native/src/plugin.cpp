@@ -47,6 +47,8 @@
 //   puppet       the left hand on a move's pose while the desktop app says so; the fly switch (2026-12-05, RE8-107)
 //   fireclip     FIRE on the app's timeline: the next shot's clips held on the slider's frame (2026-12-09, RE8-110)
 //   handpose     a hand at a spot on the gun takes Hand Poser's pose for it, eased (2026-12-09, RE8-107 2e)
+//   fingerspread fingers touched from the side part, the neighbours go along (2026-12-31, RE8-170); a switch inside fingerwall
+//   pullread     how far each trigger is pulled, from the headset itself; a pull counts as pressed from half way (2026-12-31, RE8-210)
 //   gamevalues   THE MCP GAME BRIDGE: the tuning files' numbers by name, on a pipe; nothing on the frame (2026-12-11, DRK-039)
 // Not built yet (each comes with the first feature that needs it): the arm-solver hook (rule 8), the performance
 // recorder.
@@ -98,6 +100,7 @@
 #include "bodyposer.h"
 #include "kick.h"
 #include "pool.h"
+#include "pullread.h"
 #include "poolshow.h"
 #include "tablets.h"
 #include "puppet.h"
@@ -265,6 +268,7 @@ extern "C" __declspec(dllexport) bool reframework_plugin_initialize(const REFram
         return true;
     }
     LOGI("%s loaded: %s, the frame + still fingers + carry arms + body turn + sleeping hands + still spine + game arms + doors by hand + the recorders + the lean fix (measuring)", TAG, SERIES);
+    pullread::install();         // 2026-12-31 (RE8-210): how far each trigger is pulled; NOW: praydog's layer names its controls to the headset once, soon after this
     gamevalues::start(SERIES);   // 2026-12-11 (DRK-039): the MCP Game Bridge: the tuning files' numbers by name
     param->functions->on_pre_application_entry("UpdateBehavior", []() { on_update(); });
     param->functions->on_post_application_entry("UpdateHID", []() { menubutton::hid(); });   // 2026-12-25 (RE8-256): the press is there only now

@@ -97,3 +97,12 @@ RT-092	2026-12-30 21:13	2026-12-30 22:09	slowpull worn LEMI F2	magrelease.h; rel
 RT-093	2026-12-30 21:13	2026-12-30 22:11	rackround SYG-12 empty	partmove.cpp	pass	PASS (kept 10, the part shut after the rack: True)
 RT-094	2026-12-30 21:13	2026-12-30 22:13	caseround M1897	partmove.cpp	pass	PASS
 RT-095	2026-12-30 21:13	2026-12-30 22:14	hammerround	partmove.cpp	pass	PASS
+RT-096	2026-12-30 21:13	2026-12-31 02:17	optround	smoothgate.cpp	pass	PASS
+RT-097	2026-12-30 21:21	2026-12-31 02:18	soundround rackround LEMI empty	dryclick.cpp; dryclick.h	pass	PASS (kept 10, the part shut after the rack: True)
+RT-099	2026-12-30 21:49	2026-12-31 02:18	medround	gunpick.cpp; gunpick.h	pass	PASS
+RT-100	2026-12-30 21:49	2026-12-31 02:19	steerround F2	plugin.cpp	pass	1 of 1 pass
+RT-101	2026-12-30 21:49	2026-12-31 02:21	accround	plugin.cpp; sparefire.cpp; sparefire.h	pass	PASS (0 fail)
+RT-102	2026-12-30 21:49	2026-12-31 02:22	secondgun	spare.cpp	pass	PASS
+RT-103	2026-12-30 21:49	2026-12-31 02:23	sparework	spare.cpp	pass	PASS
+RT-104	2026-12-30 21:49	2026-12-31 02:24	sparework empty	spare.cpp	pass	PASS
+RT-105	2026-12-30 21:49	2026-12-31 02:27	spareshot	spare.cpp; sparefire.cpp; sparefire.h	pass	PASS

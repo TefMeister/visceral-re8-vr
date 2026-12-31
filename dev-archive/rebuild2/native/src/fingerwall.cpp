@@ -19,6 +19,7 @@
 #include "pool.h"
 #include "ready.h"
 #include "sides.h"
+#include "spreadmath.h"
 #include "switches.h"
 #include "wall.h"
 
@@ -101,6 +102,12 @@ float g_said_at[2][FINGERS]{};
 int g_lines = 0;
 float g_bend[2][FINGERS]{};                // degrees, drawn next frame
 bool g_gone[2][FINGERS]{};
+// 2026-12-31 (RE8-170, spreadmath.h): THE SPREAD: each finger's turn sideways, at its knuckle alone, plus = toward the little finger.
+// The line it turns about is square to the bend's (the knuckle's own z) and to the bone: a fixed line in the knuckle's own axes, whose
+// way round (which end is up) is settled once a body from where the little finger is
+spreadmath::Hand g_spread[2];
+V g_line[2][FINGERS]{};
+float g_line_sign[2][FINGERS]{};            // 0 = not settled yet
 float g_along[2][FINGERS]{}, g_lever[2][FINGERS]{};   // the last bend sum's inputs, for the trace
 // ---- the trace (2026-12-16 night: the twitch Tefa still sees on b246 is not understood; the state file's 4 readings a
 // second cannot show it). EVERY frame with a finger nearer than TRACE_NEAR_MM or bent, one line to fingertrace.csv in
@@ -141,6 +148,7 @@ Sizes sizes() {
     return {g_set[S::KNUCKLE_MM] * 0.001f, g_set[S::MIDDLE_MM] * 0.001f, g_set[S::TIP_MM] * 0.001f, g_set[S::THUMB_MM] * 0.001f,
             g_set[S::PALM_MM] * 0.001f, g_set[S::FOREARM_MM] * 0.001f};
 }
+float spread_max(int f) { return f == FINGERS - 1 ? std::fmin(g_set[S::SPREAD_MAX_DEG], g_set[S::THUMB_BEND_MAX_DEG]) : g_set[S::SPREAD_MAX_DEG]; }
 float bend_max(int f) { return f == FINGERS - 1 ? g_set[S::THUMB_BEND_MAX_DEG] : g_set[S::BEND_MAX_DEG]; }
 Airs airs() {
     return {g_set[S::KNUCKLE_AIR_MM] * 0.001f, g_set[S::MIDDLE_AIR_MM] * 0.001f, g_set[S::TIP_AIR_MM] * 0.001f, g_set[S::THUMB_AIR_MM] * 0.001f,
@@ -402,6 +410,45 @@ bool arm_of(int s, Arm& out) {
     out = build(finger, wrist, elbow, sizes(), airs());
     return true;
 }
+Quat turn_about(V line, float deg) { const float h = deg * 3.14159265f / 360.0f, s = std::sin(h); return Quat{line.x * s, line.y * s, line.z * s, std::cos(h)}; }
+Quat times(Quat a, Quat b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+// a knuckle's bending line in the world: its own z, as it stood before the spread turned the joint about its other line
+V bend_line(int s, int f, const Quat& kq) {
+    const Vec3 a = rotate(times(kq, turn_about(g_line[s][f], -g_spread[s].s[f])), Vec3{0, 0, 1});
+    return {a.x, a.y, a.z};
+}
+// each finger's spread line in the world, from the joints as drawn (and g_line, the same in the knuckle's own axes, for the next frame's turn)
+bool spread_lines(int s, const Arm& me, spreadmath::Side& out) {
+    const V palm = me.shape[PALM].b - me.shape[PALM].a, across = me.shape[3 * BONES].a - me.shape[0].a;   // wrist to the middle knuckle; index knuckle to little knuckle
+    const float pl = len(palm), al = len(across);
+    if (pl < 0.01f || al < 0.01f) return false;
+    for (int f = 0; f < FINGERS; ++f) {
+        Quat kq{};
+        const V bone = me.shape[f * BONES].b - me.shape[f * BONES].a;
+        const float bl = len(bone);
+        out.line[f] = {me.shape[f * BONES].a, V{0, 0, 0}};
+        out.straight[f] = f == FINGERS - 1 || bl < 1e-4f ? 1.0f : dot(bone, palm) / (bl * pl);
+        if (me.gone[f] || bl < 1e-4f) continue;                      // a line of no length: nothing turns about it
+        if (!joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) || !std::isfinite(kq.w)) return false;
+        const Vec3 own = rotate(conjugate(kq), Vec3{bone.x / bl, bone.y / bl, bone.z / bl});
+        V line = cross(V{0, 0, 1}, V{own.x, own.y, own.z});
+        const float ll = len(line);
+        if (ll < 0.2f) return false;                                // the bone lies along the bend's own line: not a finger we know
+        line = line * (1.0f / ll);
+        const Vec3 w = rotate(kq, Vec3{line.x, line.y, line.z});
+        float& sign = g_line_sign[s][f];
+        if (sign == 0.0f) {
+            const float way = f == FINGERS - 1 ? 1.0f : dot(cross(V{w.x, w.y, w.z}, bone), across) / (bl * al);
+            if (std::fabs(way) < 0.3f) return false;                // seen edge on (a fist): settled on a frame where it is plain
+            sign = way > 0.0f ? 1.0f : -1.0f;
+        }
+        g_line[s][f] = line * sign;
+        out.line[f].axis = V{w.x, w.y, w.z} * sign;
+    }
+    return true;
+}
 } // namespace
 
 void pose() {
@@ -411,10 +458,13 @@ void pose() {
             // RE8-209: the right index's trigger pull rides on its bend (jointwriter takes one extra turn a joint a frame)
             const float total = g_bend[s][f] + (f == 0 ? trigger::finger_deg(s) : 0.0f)
                               + (s == 1 && f == FINGERS - 1 ? bbutton::thumb_deg() : 0.0f);   // RE8-246 T1: the thumb's flick off B
-            if (std::fabs(total) < BEND_ASK_MIN) continue;
+            const float side = g_spread[s].s[f];                                  // RE8-170: the knuckle's turn sideways, on top of the bend
+            const bool bent = std::fabs(total) >= BEND_ASK_MIN;
+            if (!bent && std::fabs(side) < BEND_ASK_MIN) continue;
             for (int b = 0; b < BONES; ++b) {
-                const float half = total * BEND_SHARE[b] * 3.14159265f / 360.0f;
-                jointwriter::ask_extra_turn(g_finger[s][f][b], Quat{0, 0, std::sin(half), std::cos(half)});
+                const Quat bend = turn_about(V{0, 0, 1}, bent ? total * BEND_SHARE[b] : 0.0f);
+                if (b == 0) jointwriter::ask_extra_turn(g_finger[s][f][b], times(bend, turn_about(g_line[s][f], side)));
+                else if (bent) jointwriter::ask_extra_turn(g_finger[s][f][b], bend);
             }
         }
 }
@@ -428,8 +478,7 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
     V knuckle{};
     Quat kq{};
     if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
-        const Vec3 axis = rotate(kq, Vec3{0, 0, 1});                     // the knuckle's bending line in the world
-        const Knuckle k{knuckle, V{axis.x, axis.y, axis.z}};
+        const Knuckle k{knuckle, bend_line(s, f, kq)};                   // the knuckle's bending line in the world
         if (g.gap[f] < 0.0f) {                                           // inside: every shape it is inside has a say (fingermath.h)
             const Turn t = turn_of(me, other, f, k, rule().lever_min_m);
             lever = t.lever_m;
@@ -455,8 +504,7 @@ void bend_one(int s, int f, const Gaps& g, const Arm& me, const Arm& other) {
         V knuckle{};
         Quat kq{};
         if (at(g_finger[s][f][0], knuckle) && joint_rotation().value(g_finger[s][f][0], &kq, sizeof kq) && std::isfinite(kq.w)) {
-            const Vec3 axis = rotate(kq, Vec3{0, 0, 1});
-            const Turn t = toward_of(Knuckle{knuckle, V{axis.x, axis.y, axis.z}}, gg.at[f], gg.normal[f]);
+            const Turn t = toward_of(Knuckle{knuckle, bend_line(s, f, kq)}, gg.at[f], gg.normal[f]);
             tw = t.along; tl = t.lever_m;
         }
         if (s == 0) g_toward[f] = tw;
@@ -474,7 +522,7 @@ void trace() {
     bool worth = false;
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f)
-            if (g_gaps[s].with[f] >= 0 && (g_gaps[s].gap[f] * 1000.0f < TRACE_NEAR_MM || g_bend[s][f] != 0.0f)) worth = true;
+            if (g_gaps[s].with[f] >= 0 && (g_gaps[s].gap[f] * 1000.0f < TRACE_NEAR_MM || g_bend[s][f] != 0.0f || g_spread[s].s[f] != 0.0f)) worth = true;
     if (!worth) return;
     if (g_trace == nullptr) {
         if (g_trace_tried) return;
@@ -484,12 +532,15 @@ void trace() {
         std::fprintf(g_trace, "t");
         for (const char* side : {"L", "R"})
             for (int f = 0; f < FINGERS; ++f) std::fprintf(g_trace, ",%s%d_gap,%s%d_with,%s%d_bend,%s%d_along,%s%d_lever", side, f, side, f, side, f, side, f, side, f);
+        for (const char* side : {"L", "R"})                                       // RE8-170: behind the older columns
+            for (int f = 0; f < FINGERS; ++f) std::fprintf(g_trace, ",%s%d_spread,%s%d_side", side, f, side, f);
         std::fprintf(g_trace, "\n");
     }
     std::fprintf(g_trace, "%.4f", now_s());
     for (int s = 0; s < 2; ++s)
         for (int f = 0; f < FINGERS; ++f)
             std::fprintf(g_trace, ",%.2f,%d,%.2f,%.2f,%.1f", g_gaps[s].with[f] < 0 ? 999.0f : g_gaps[s].gap[f] * 1000.0f, g_gaps[s].with[f], g_bend[s][f], g_along[s][f], g_lever[s][f] * 1000.0f);
+    for (int s = 0; s < 2; ++s) for (int f = 0; f < FINGERS; ++f) std::fprintf(g_trace, ",%.2f,%.2f", g_spread[s].s[f], g_spread[s].along[f]);
     std::fprintf(g_trace, "\n");
     if (++g_trace_lines % TRACE_FLUSH_LINES == 0) std::fflush(g_trace);
 }
@@ -504,7 +555,7 @@ void after_flush() {
     g_have = false;
     g_arm_ok = false;
     const auto& player = ready::now();
-    if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; g_left_hand_mesh = nullptr; g_lost_checked = -100.0f; }
+    if (player.generation != g_generation) { g_generation = player.generation; g_found = false; g_missing_told = false; for (auto& hand : g_line_sign) for (float& sign : hand) sign = 0.0f; g_spread[0] = g_spread[1] = {}; g_left_hand_mesh = nullptr; g_lost_checked = -100.0f; }
     read_settings();
     read_handzones();
     if (player.transform == nullptr || !player.hands_are_players || !find(player.transform)) return;
@@ -559,6 +610,7 @@ void after_flush() {
     // (the hands-apart check comes after the wrap decision since 2026-12-19, so a let-go far from the gun is seen too)
     if (len(arm[0].shape[PALM].a - arm[1].shape[PALM].a) > reach_m()) {
         for (auto& side : g_inside) for (bool& in : side) in = false;
+        for (auto& hand : g_spread) hand.rest();
         for (int sd = 0; sd < 2; ++sd)
             for (int f = 0; f < FINGERS; ++f) {
                 float& b = g_bend[sd][f];
@@ -577,6 +629,15 @@ void after_flush() {
     if (!switches::off("fingerbend"))
         for (int s = 0; s < 2; ++s)
             for (int f = 0; f < FINGERS; ++f) bend_one(s, f, g_gaps[s], arm[s], s == 0 ? other_l : other_r);
+    // RE8-170: sideways. Only the other arm's own shapes count, never the gun's; a hand that holds something keeps its fingers where they hold
+    spreadmath::Hand next[2] = {g_spread[0], g_spread[1]};                   // both answer the hands as drawn
+    for (int s = 0; s < 2; ++s) {
+        const bool holds = s == sides::work_hand().hand ? g_wrap : g_right_gun;
+        spreadmath::Side side{};
+        if (holds || g_set[S::SPREAD_MAX_DEG] <= 0.0f || switches::off("fingerspread") || switches::off("fingerbend") || !spread_lines(s, arm[s], side)) next[s].rest();
+        else next[s].step(arm[s], arm[1 - s], side, spread_max(0), spread_max(FINGERS - 1));
+    }
+    g_spread[0] = next[0]; g_spread[1] = next[1];
     trace();
     const float now = now_s();
     for (int s = 0; s < 2; ++s)
@@ -593,6 +654,7 @@ void after_flush() {
 }
 
 std::string state_fingers();
+std::string state_spread();   // RE8-170
 
 namespace {
 // RE8-179 / RE8-182: the added zone spheres for the app: how many, the picked one's middle and its joint's turn (the
@@ -613,7 +675,14 @@ std::string state_json() {
     for (int f = 0; f < FINGERS; ++f) if (!g_wrap || g.with[f] < 0) g.gap[f] = 0.999f;
     std::snprintf(t, sizeof t, ",\"wrap\":{\"on\":%s,\"gun_mm\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"toward\":[%.2f,%.2f,%.2f,%.2f,%.2f]}", g_wrap ? "true" : "false",
                   g.gap[0] * 1000, g.gap[1] * 1000, g.gap[2] * 1000, g.gap[3] * 1000, g.gap[4] * 1000, g_toward[0], g_toward[1], g_toward[2], g_toward[3], g_toward[4]);
-    return state_fingers() + handzones_json() + t;
+    return state_fingers() + state_spread() + handzones_json() + t;
+}
+
+std::string state_spread() {
+    char t[200];
+    const auto& l = g_spread[0].s; const auto& r = g_spread[1].s;
+    std::snprintf(t, sizeof t, ",\"l_spread\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"r_spread\":[%.1f,%.1f,%.1f,%.1f,%.1f]", l[0], l[1], l[2], l[3], l[4], r[0], r[1], r[2], r[3], r[4]);
+    return t;
 }
 
 std::string state_fingers() {

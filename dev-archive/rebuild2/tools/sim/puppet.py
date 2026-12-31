@@ -104,6 +104,25 @@ def follow(hand, head):
     x, y, z = hand[0], hand[1] - 1.7, hand[2]
     return [hx + c * x + s * z, hy + y, hz - s * x + c * z, hand[3] + hyaw, hand[4]]
 
+# 2026-12-31 (RT-107): ON A BUSY PC A SHORT PRESS FALLS BETWEEN TWO PICTURES. The 3D window had the processor at 85 %, the game drew 26
+# pictures a second with holes in between, and a 0.15 s RG was never seen: the check then blamed the mod. The mod counts the presses it
+# saw ("seen" in its state file, bbutton.cpp); a tap it did not see is made once more, and said. A press that WAS seen is never repeated.
+def seen(button):
+    try: s = json.load(open(STATE_FILE)); return s["seen"][button], s["t"]
+    except Exception: return None, 0.0
+def tap(button, secs):
+    for go in (1, 2, 3):
+        n0, _ = seen(button)
+        d = load(); d[button] = 1; save(d); time.sleep(secs)
+        d = load(); d[button] = 0; save(d); t1 = seen(button)[1]
+        if n0 is None: break                                       # a library that does not count, another game, or a button it does not count
+        end = time.time() + 1.5; n, t = seen(button)
+        while n == n0 and t < t1 + 0.3 and time.time() < end: time.sleep(0.03); n, t = seen(button)   # one state file written after the press (4 a second)
+        if n != n0: break
+        print("the game never saw this press (a busy PC): press %d" % (go + 1), flush=True)
+        with open(os.path.join(HERE, "__pycache__", "lost-presses.txt"), "a") as f: f.write("%s %s press %d not seen\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), button, go))
+    print("tapped", button)
+
 STUCK_S = 30        # the keeper gives up only after the bench's file could not be written for this long
 def write(d, w):
     inp = I.Input().mode(poses="set", buttons="set")
@@ -149,8 +168,7 @@ if __name__ == "__main__":
         d = load(); d.update(hold_for(game)); save(d)
         print("the gun hold for", game if game in HOLD_WRIST else game + " (no wrist row yet: 'other')", d["right"], d["left"])
     elif act == "tap":
-        d = load(); d[sys.argv[2]] = 1; save(d); time.sleep(float(sys.argv[3]) if len(sys.argv) > 3 else 0.25)
-        d = load(); d[sys.argv[2]] = 0; save(d); print("tapped", sys.argv[2])
+        tap(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 0.25)
     elif act == "glide":
         hand = sys.argv[2]; to = [float(x) for x in sys.argv[3].split(",")]; secs = float(sys.argv[4]) if len(sys.argv) > 4 else 0.6
         d = load(); frm = list(d[hand]); n = max(2, int(secs / 0.02))

@@ -1,11 +1,2 @@
-RT-096	2026-12-30 21:13	optround	smoothgate.cpp	FAIL 2026-12-30 22:16 FAIL: 2 of the checks
-RT-097	2026-12-30 21:21	soundround rackround LEMI empty	dryclick.cpp; dryclick.h	open
-RT-099	2026-12-30 21:49	medround	gunpick.cpp; gunpick.h	open
-RT-100	2026-12-30 21:49	steerround F2	plugin.cpp	open
-RT-101	2026-12-30 21:49	accround	plugin.cpp; sparefire.cpp; sparefire.h	open
-RT-102	2026-12-30 21:49	secondgun	spare.cpp	open
-RT-103	2026-12-30 21:49	sparework	spare.cpp	open
-RT-104	2026-12-30 21:49	sparework empty	spare.cpp	open
-RT-105	2026-12-30 21:49	spareshot	spare.cpp; sparefire.cpp; sparefire.h	open
-RT-107	2026-12-30 21:49	spareaside	spare.cpp	open
+RT-107	2026-12-30 21:49	spareaside	spare.cpp	FAIL 2026-12-31 02:31 FAIL: 1 of the checks
 RT-109	2026-12-30 21:49	spareload	spare.cpp	open
