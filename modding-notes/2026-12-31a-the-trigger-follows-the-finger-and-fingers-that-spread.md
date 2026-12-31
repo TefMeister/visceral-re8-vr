@@ -168,3 +168,23 @@ The two that were still open when section 11 was written, on the same library: o
 2026-12-31 03:31 to 03:37, library `b1fa3f325a2f2f88`: spareround M1911, caseround M1897, caseround W870, rackround LEMI empty, rackround M1911, rackround V61: PASS, 6 of 6. Then the PC ran low on
 memory (another window making 3D models beside Village) and the robot's programs were stopped: not a fault of the mod. Tefa's word for this case: "if you do run low on memory, please pause until the
 other session finishes work, then carry on". Still to play: rackround USM-AI on to potround, then b326. The installed library is not a numbered build until then.
+
+## 14. b326 is made `[verified-live 2026-12-31, simulator, n=1]`
+
+The 3D window finished at 04:2x; the suite went on where it stopped, on the same library: 20 of 20 PASS. The fly camera's stomach with the new library: `Spine_0` stays within 1 degree of its own pose
+(-0.4 to -0.7) at all eight camera angles, 0 to 180 and -45, -90 (it turned by up to 90 before). Numbered build v0.1.0-b320 = **b326** = b325 + RE8-273, 210, 170, 108. It is THE WEAR.
+`reloadsuite.sh` can be taken up again (`RESUME=1`), and `robot_boot_slot.sh` refuses to start without the robot's hands (it sat at the title for a minute once, tonight).
+
+## 15. RE8-274, the left-handed profile: its first run `[verified-live 2026-12-31, simulator, n=1 to 2 per gun]`
+
+`leftyround.py` on `786df073a11ff752`, all PASS: the LEMI loaded and empty, the M1911, the SYG-12.
+
+- hangs on the left hand exactly as far from its wrist as it hung from the right one (9.1 / 9.2 / 8.3 cm); fingers as the right hand's, mirrored: 0.1 to 6.2 degrees off (the LEMI's little finger: the
+  right hand's own grip still moves a little between the two readings).
+- LT fires, RT does not; B drops a pistol's magazine; a long gun's: RG on it and RT; RG at the RIGHT hip gives the new one, it seats, the rack by the right hand.
+- LG at the LEFT shoulder puts the gun away and draws it again; it hangs left again. `handed.txt` "right": back on the right hand, RT fires.
+
+One fault found and mended: `reload.cpp` told the magazine's rule "the spare" for any gun in the left hand, so B did nothing. It asks `g.spare` now.
+
+**Not looked at yet:** V61, USM-AI, Samurai, WCX, Dragoon; a cutscene, a load, a door with the gun on the left; the round counter's place (it stood at the right hand's side in the last picture); the free right
+hand against walls; steering; what the headset shows. Everything in section 12's stage B is still right-handed.

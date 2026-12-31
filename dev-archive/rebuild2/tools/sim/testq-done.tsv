@@ -127,3 +127,7 @@ RT-124	2026-12-31 03:02	2026-12-31 03:21	pullround	pullmath.h; pullread.cpp; pul
 RT-125	2026-12-31 03:02	2026-12-31 03:22	spareshot	pullmath.h; pullread.cpp; pullread.h; trigger.cpp; trigger.h; xrmini.h	pass	PASS
 RT-127	2026-12-31 03:02	2026-12-31 03:30	optround	pullmath.h; pullread.cpp; pullread.h; xrmini.h	checked by hand	optround: play, pause, bare PASS; rows PASS twice after the robot's own late let-go was mended (note 2026-12-31a section 10)
 RT-129	2026-12-31 03:02	2026-12-31 03:30	playround holsters	pullread.cpp, xrmini.h	checked by hand	playround holsters PASS
+RT-145	2026-12-31 05:04	2026-12-31 05:05	leftyround	handed.cpp; handed.h	checked by hand	leftyround PASS on 786df073a11ff752: LEMI, M1911, SYG-12
+RT-146	2026-12-31 05:04	2026-12-31 05:05	leftyround empty	handed.cpp; handed.h	checked by hand	leftyround empty PASS on 786df073a11ff752: LEMI
+RT-152	2026-12-31 05:04	2026-12-31 05:05	magseen LEMI	kick.cpp	dropped	part of RT-144 (the LEMI is in it)
+RT-131	2026-12-31 05:04	2026-12-31 05:05	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; smoothgate.cpp	dropped	part of RT-161 (the F2 is in it)

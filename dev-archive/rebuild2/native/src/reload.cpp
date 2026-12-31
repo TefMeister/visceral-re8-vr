@@ -112,7 +112,7 @@ void frame() {
     if (blocked != 0 && g_blocked_told == 0) say("the game's own reload was skipped for the first time");
     g_blocked_told = blocked;
     const bool lg = leftgrip::grip_held(), b = bridge::flag(bridge::S_R_B);   // 2026-12-05: the app's grip while puppet is on
-    const magrelease::Asked mag_ask = magrelease::rule().step(g.kind == nullptr || g.kind->shape == gun::Shape::PISTOL, bbutton::managing() ? bbutton::tapped() : b && !g_b_was, bridge::flag(sides::work_hand().trigger), leftgrip::docked() == leftgrip::Part::MAG || leftgrip::docked() == leftgrip::Part::MAG_HC, lg, switches::off("ltrelease"), sides::flipped(), leftgrip::docked() != leftgrip::Part::NONE);
+    const magrelease::Asked mag_ask = magrelease::rule().step(g.kind == nullptr || g.kind->shape == gun::Shape::PISTOL, bbutton::managing() ? bbutton::tapped() : b && !g_b_was, bridge::flag(sides::work_hand().trigger), leftgrip::docked() == leftgrip::Part::MAG || leftgrip::docked() == leftgrip::Part::MAG_HC, lg, switches::off("ltrelease"), g.spare, leftgrip::docked() != leftgrip::Part::NONE);
     const bool lg_pressed = lg && !g_lg_was, b_pressed = mag_ask.release;   // 2026-12-26 (RE8-286, magrelease.h): a long gun's magazine goes by the LEFT TRIGGER with the left hand on it; B (its tap, bbutton.h) only on pistols
     g_lg_was = lg;
     g_b_was = b;

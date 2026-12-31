@@ -4,7 +4,7 @@ handed.txt says "left" for the run (what it said before is put back at the end):
   hung     the gun in hand sits on the LEFT hand, as far from its wrist as it sat from the right one; the mod works on it as a gun in the left hand
   fingers  the left hand's fingers stand as the right one's did round the grip, mirrored
   fires    LT: one round, RT: none; the gun kicks
-  eject    B: the magazine is out
+  eject    B: the magazine is out (a long gun: RG on the magazine and RT, then let go)
   pouch    RG at the RIGHT hip: a magazine in the right hand
   in       brought to the well: seated
   rack     (when due) RG and RT on the slide, pulled back, let go
@@ -19,6 +19,7 @@ import evp, maground as M, playround as P, probe, rackround as R, secondgun as G
 FILE = os.path.join(evp.DATA, "handed.txt")
 ARGS = sys.argv[1:]; EMPTY = "empty" in ARGS; NAMES = {g[0]: g[1] for g in M.GUNS}
 GUN = next((a for a in ARGS if a in NAMES), "LEMI"); FOLDER = next((a for a in ARGS if a != "empty" and a not in NAMES), None)
+LONG = ("SYG-12", "WCX", "Dragoon")
 AWAY, POUCH = [0.32, 1.25, -0.30], [0.20, 1.08, -0.02]
 LUA = r"""
 local function read()
@@ -53,7 +54,7 @@ def wait_hung(want, secs=8.0):
     end = time.time() + secs
     while time.time() < end and bool(handed().get("hung")) != want: time.sleep(0.25)
     time.sleep(0.6); return handed()
-def rounds(): return G.guns()[GUN]["rounds"] if GUN in G.guns() else probe_rounds()
+def rounds(): return int(float(G.guns()[GUN]["rounds"])) if GUN in G.guns() else probe_rounds()
 def probe_rounds():
     r = probe.run('local v = rawget(_G, "re8vr"); local w = v and v.weapon; return "ROUNDS " .. tostring(w and w:call("get_work"):call("get_includeStackSize"))')
     return int(float(r.split("ROUNDS ")[1].split()[0]))
@@ -77,7 +78,12 @@ def main():
         a = rounds(); n0 = P.log_len(); pull("lt"); b = rounds(); time.sleep(0.6); pull("rt"); c = rounds()
         P.check(b == a - 1 and c == b, "fires: LT %d -> %d, then RT %d -> %d | %s" % (a, b, b, c, " / ".join(l[:90] for l in P.log_since(n0, "kick:")[:2])))
     m = R.hand_map(); G.mirrored_hold(); W.right(AWAY)
-    n0 = P.log_len(); R.pup("tap", "b", "0.12"); time.sleep(1.6); st = W.mag_state(); P.check(st in (3, 4), "eject: B: the magazine's state %d | %s" % (st, " / ".join(l[:110] for l in P.log_since(n0, "reload:")[:2])))
+    if GUN in LONG:      # magrelease.h: a long gun's: the working hand on the magazine, its own trigger; then the hand away and open: it falls
+        n0 = P.log_len(); _, off = W.steer(m, "mag", 0.4); R.pup("set", "rg=1"); time.sleep(0.8); on = evp.fresh_state().get("dock"); pull("rt"); st = W.mag_state()
+        P.check(st not in (0, 3), "release: the right hand on the magazine (%.1f cm, docked %s) and RT: the magazine's state %d | %s" % (off, on, st, " / ".join(l[:110] for l in P.log_since(n0, "reload:")[:3])))
+        W.right(AWAY); R.pup("set", "rg=0"); time.sleep(1.6); st = W.mag_state(); P.check(st in (3, 4), "... let go away from the gun: state %d (out)" % st)
+    else:
+        n0 = P.log_len(); R.pup("tap", "b", "0.12"); time.sleep(1.6); st = W.mag_state(); P.check(st in (3, 4), "eject: B: the magazine's state %d | %s" % (st, " / ".join(l[:110] for l in P.log_since(n0, "reload:")[:2])))
     W.right(POUCH, 0.8); n0 = P.log_len(); R.pup("set", "rg=1"); time.sleep(1.0); s = evp.fresh_state(); G.picture(FOLDER, "magazine")
     P.check(s.get("mag") == 2, "pouch: RG at the right hip: magazine state %s (2 = in the hand) | %s" % (s.get("mag"), " / ".join(l[:110] for l in P.log_since(n0, "reload:", "holsters:")[:2])))
     _, off = W.steer(m, "well", 0.3, lambda s: s["mag_w"][:3] if s.get("mag") == 2 else None); time.sleep(1.5); s = evp.fresh_state(); due = (s.get("rack") or {}).get("due")

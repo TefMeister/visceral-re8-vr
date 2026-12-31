@@ -6,6 +6,9 @@
 S="$(cd "$(dirname "$0")" && pwd)"; G="/c/Steam/steamapps/common/Resident Evil Village BIOHAZARD VILLAGE"; SLOT="${1:-1}"
 nap() { python -c "import time; time.sleep($1)"; }
 if tasklist 2>/dev/null | grep -qi "re8.exe"; then echo "NOT STARTED: Village is already running"; exit 2; fi
+# 2026-12-31: started without them, it sat at the title for a minute and stopped there: the hands press the menu buttons
+if [ "$SLOT" != "you" ] && ! powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'puppet\.py\"? run' -and \$_.Name -like 'py*' }) { 'hands' }" | grep -q hands; then
+  echo "NOT STARTED: the robot's hands are not running (puppet.py run, in the background, first)"; exit 7; fi
 # 2026-12-11: one stick step too many in the main menu (New Game sits two above Continue, Load Game one) started a New
 # Game, whose autosave wrote over the Auto Save slot. So the whole save folder is copied away before every start.
 SAVES="$(ls -d /c/Steam/userdata/*/1196590/remote/win64_save 2>/dev/null | head -1)"

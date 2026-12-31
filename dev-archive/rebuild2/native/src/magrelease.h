@@ -24,7 +24,7 @@ class Rule {
 public:
     // pistol: gun::Shape::PISTOL; b_tap: B's tap this frame; lt: the left trigger now; on_mag: the left hand is docked on the
     // magazine's zone; lg: the left grip is held; old_rule: the switch is off
-    // spare: the gun is the one in the left hand; on_gun: the working hand is docked on a part of it
+    // spare: the gun is the spare handgun (gun::now().spare; NOT any gun in the left hand: the left-handed profile drops its pistol by B as ever); on_gun: the working hand is docked on a part of it
     Asked step(bool pistol, bool b_tap, bool lt, bool on_mag, bool lg, bool old_rule, bool spare = false, bool on_gun = false) {
         const bool lt_pressed = lt && !lt_was_;
         lt_was_ = lt;
