@@ -2,6 +2,7 @@
 #include "gun.h"
 
 #include "bridge.h"
+#include "handed.h"
 #include "jointwriter.h"
 #include "medhand.h"
 #include "sides.h"
@@ -116,7 +117,13 @@ void refresh() {
     const auto& sp = spare::now();
     const bool right = bridge::flag(bridge::S_WEAPON), left = !right && sp.out && !medhand::held();
     if (player.player == nullptr || !(right || left)) { clear(); g_looked = -1000.0f; return; }
-    if (left != g_now.left) g_looked = -1000.0f;
+    if (left != g_now.spare) g_looked = -1000.0f;
+    // 2026-12-31 (RE8-274): its body went over to the other hand: for everything that works on it that is another gun
+    if (const bool hung = handed::hung_on_left(g_go); g_now.transform != nullptr && !g_now.spare && !left && hung != g_now.left) {
+        g_now.left = hung;
+        ++g_now.generation;
+        sides::gun_is_in(hung);
+    }
     if (now_s() - g_looked < LOOK_S && is_managed(g_go) && is_managed(g_now.transform)) return;
     g_looked = now_s();
     MO* go = left ? sp.object : find_gun_object(player.player);
@@ -132,8 +139,9 @@ void refresh() {
     ++g_now.generation;
     g_go = go;
     g_now.object = go;
-    g_now.left = left;
-    sides::gun_is_in(left);
+    g_now.spare = left;
+    g_now.left = left || handed::hung_on_left(go);
+    sides::gun_is_in(g_now.left);
     g_now.core = is_managed(g_core) ? g_core : nullptr;
     g_now.transform = dyn_ptr(go, "get_Transform");
     const std::string raw = read_string(dyn_ptr(go, "get_Name"));

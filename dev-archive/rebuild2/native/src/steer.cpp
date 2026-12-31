@@ -30,6 +30,7 @@ void pose() {
     const bool on_mag = part == leftgrip::Part::MAG || part == leftgrip::Part::MAG_HC;
     if (switches::off("steer")) why = "switched off";
     else if (g.kind == nullptr || g.transform == nullptr || g.kind->shape != gun::Shape::LONG) why = "no long gun in hand";
+    else if (g.left) why = "the gun is in the left hand: steering by the right one is not built yet (RE8-274)";
     else if (!ready::now().hands_are_players) why = "the hands are not the player's";
     else if (puppet::on()) why = "the app places a hand";
     else if (part != leftgrip::Part::GRIP && !on_mag) why = "the left hand is not on the gun's front or its magazine";

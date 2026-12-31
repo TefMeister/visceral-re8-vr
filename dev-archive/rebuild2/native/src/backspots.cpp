@@ -3,6 +3,7 @@
 
 #include "breech.h"
 #include "bridge.h"
+#include "handed.h"
 #include "heal.h"
 #include "journal.h"
 #include "leftgrip.h"
@@ -11,6 +12,7 @@
 #include "puppet.h"
 #include "ready.h"
 #include "reload.h"
+#include "sides.h"
 #include "shells.h"
 #include "spare.h"
 #include "sparefire.h"
@@ -39,7 +41,7 @@ void read_file() {
 
 bool left_hand_in(bool closed) {
     const Vec3 hand{bridge::read_at(bridge::S_LEFT_AT, 0), bridge::read_at(bridge::S_LEFT_AT, 1), bridge::read_at(bridge::S_LEFT_AT, 2)};
-    if (closed || puppet::on() || bridge::flag(bridge::S_LEFT_ASLEEP) || !std::isfinite(hand.x)) return false;
+    if (closed || sides::left_handed() || puppet::on() || bridge::flag(bridge::S_LEFT_ASLEEP) || !std::isfinite(hand.x)) return false;
     if (!spare::now().out && (reload::in_pouch() || shells::in_pouch() || breech::in_pouch())) return false;   // the pouch has the hand (not with the spare in it)
     Vec3 at{};
     float r = 0.0f;
@@ -55,6 +57,13 @@ bool place(int i, Vec3& room, float& radius_m) {
 }
 
 void right_hand(int i) { g_right = i; }
+void right_hand_alone(bool closed) {
+    const Vec3 hand{bridge::read_at(bridge::S_RIGHT_AT, 0), bridge::read_at(bridge::S_RIGHT_AT, 1), bridge::read_at(bridge::S_RIGHT_AT, 2)};
+    Vec3 at{};
+    float r = 0.0f;
+    const bool in = !closed && !bridge::flag(bridge::S_RIGHT_ASLEEP) && std::isfinite(hand.x) && place(RIGHT_BACK, at, r) && length(hand - at) < r * (g_right == RIGHT_BACK ? holsters::LEAVE_K : 1.0f);
+    g_right = in ? (int)RIGHT_BACK : -1;
+}
 
 void frame() {
     journal::frame();
@@ -92,7 +101,7 @@ std::string state_json() {
     char t[160];
     std::snprintf(t, sizeof t, ",\"backspots\":{\"right_hand\":\"%s\",\"left_hand\":\"%s\",\"drinks\":%u}", g_right >= 0 ? TABLE[g_right].key : "",
                   g_left_in ? TABLE[LEFT_BACK].key : "", g_drinks);
-    return t + heal::state_json() + medhand::state_json() + journal::state_json() + spare::state_json() + sparefire::state_json();
+    return t + heal::state_json() + medhand::state_json() + journal::state_json() + spare::state_json() + handed::state_json() + sparefire::state_json();
 }
 
 } // namespace vr8::backspots

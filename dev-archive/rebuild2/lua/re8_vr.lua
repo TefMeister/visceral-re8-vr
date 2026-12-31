@@ -379,6 +379,9 @@ local function update_pad_device(device)
 
     local right_joystick = vrmod:get_right_joystick()
     local left_joystick = vrmod:get_left_joystick()
+    -- VISCERAL 2026-12-31 (RE8-274, native/src/handed.h): the hand that holds the gun, and the other one. Behind a screen: right and left, as ever
+    local visceral_holder, visceral_worker = right_joystick, left_joystick
+    if rawget(_G, "__visceral_gun_left") == true and not is_inventory_open and not is_map_open then visceral_holder, visceral_worker = left_joystick, right_joystick end
 
     local is_minimap_active = vrmod:is_action_active(action_minimap, right_joystick) or vrmod:is_action_active(action_minimap, left_joystick)
     -- VISCERAL 2026-12-25 (RE8-262, lua/visceral_re8_throw.lua): a bomb or a mine in the hand: the right trigger held is the
@@ -391,7 +394,7 @@ local function update_pad_device(device)
     if is_inventory_open then visceral_bomb = nil end   -- in the case the buttons are the case's
 
     -- VISCERAL 2026-12-22 (RE8-223, native/src/rack.h): no shot while the plugin says a pump is due
-    if visceral_bomb == nil and vrmod:is_action_active(action_trigger, right_joystick) and (is_inventory_open or rawget(_G, "__visceral_block_fire") ~= true) then
+    if visceral_bomb == nil and vrmod:is_action_active(action_trigger, visceral_holder) and (is_inventory_open or rawget(_G, "__visceral_block_fire") ~= true) then
         device:call("set_AnalogR", 1.0)
         cur_button = cur_button | via.hid.GamePadButton.RTrigBottom
 
@@ -402,7 +405,7 @@ local function update_pad_device(device)
 
     -- gripping right joystick causes "left trigger" to be pressed (aiming)
     -- VISCERAL 2026-12-22 (RE8-223, native/src/boltright.h): not while the plugin says the right grip works the bolt
-    if visceral_wound or (visceral_bomb == nil and vrmod:is_action_active(action_grip, right_joystick) and rawget(_G, "__visceral_block_aim") ~= true) then
+    if visceral_wound or (visceral_bomb == nil and vrmod:is_action_active(action_grip, visceral_holder) and rawget(_G, "__visceral_block_aim") ~= true) then
         cur_button = cur_button | via.hid.GamePadButton.LTrigBottom
         device:call("set_AnalogL", 1.0)
     end
@@ -463,7 +466,7 @@ local function update_pad_device(device)
         cur_button = cur_button | via.hid.GamePadButton.CLeft
     end
 
-    re8vr.is_holding_left_grip = vrmod:is_action_active(action_grip, left_joystick)
+    re8vr.is_holding_left_grip = vrmod:is_action_active(action_grip, visceral_worker)
 
     if re8vr.wants_block or vrmod:is_action_active(action_block, left_joystick) or vrmod:is_action_active(action_block, right_joystick) then
         cur_button = cur_button | via.hid.GamePadButton.LTrigTop
@@ -2182,16 +2185,17 @@ local function re8_on_pre_order_vibration(args)
     local vscale = rawget(_G, "__visceral_rumble_scale")
     if vscale ~= nil then left_power = math.min(1.5, left_power * vscale); right_power = math.min(1.5, right_power * vscale) end
 
+    -- 2026-12-31 (RE8-274): the gun in the left hand: the game's "right" is the hand that holds it
+    local left_joystick, right_joystick = vrmod:get_left_joystick(), vrmod:get_right_joystick()
+    if rawget(_G, "__visceral_gun_left") == true then left_joystick, right_joystick = right_joystick, left_joystick end
+
     if left_power > 0 then
-        local left_joystick = vrmod:get_left_joystick()
         vrmod:trigger_haptic_vibration(0.0, duration, 1, left_power, left_joystick)
     elseif re8vr.was_gripping_weapon or rawget(_G, "__visceral_left_on_gun") then
-        local left_joystick = vrmod:get_left_joystick()
         vrmod:trigger_haptic_vibration(0.0, duration, 1, right_power, left_joystick)
     end
 
     if right_power > 0 then
-        local right_joystick = vrmod:get_right_joystick()
         vrmod:trigger_haptic_vibration(0.0, duration, 1, right_power, right_joystick)
     end
 end

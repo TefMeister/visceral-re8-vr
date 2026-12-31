@@ -168,10 +168,18 @@ uint32_t right_hand_item(MO* controller) {
 } // namespace
 
 const Now& now() { return g_now; }
+bool mounting(uint32_t item, bool mirrored, Vec3& p, Quat& q) {
+    MO* controller = equip_controller();
+    if (controller == nullptr || !mounting(controller, item, p, q)) return false;
+    if (!mirrored) { p = sides::mirrored_place(p); q = sides::mirrored_turn(q); }   // (the one above gives it mirrored: twice = as it was)
+    return true;
+}
+uint32_t item_in_right_place() { return right_hand_item(equip_controller()); }
 bool beside() { return g_now.out && !sides::flipped(); }
 
 void frame() {
     const auto& player = ready::now();
+    if (sides::left_handed() && g_now.out && !g_asked) press("the left-handed profile: the left hand is the gun hand");   // RE8-274: it goes back the proper way
     if (switches::off("spare") || player.player == nullptr) { gone(player.player == nullptr ? "no player: a load or the title" : "switched off"); g_now.item = 0; g_asked = false; return; }
     read_file();
     if (player.generation != g_player_generation) { g_player_generation = player.generation; g_looked = -1000.0f; g_asked = false; gone("another player: a load"); }
@@ -225,6 +233,7 @@ void pose() {
 void press(const char* who) {
     if (switches::off("spare") || g_asked) return;
     const bool back = g_now.out;
+    if (!back && sides::left_handed()) { LOGI("%s spare: %s: not in the left-handed profile yet (handed.h)", TAG, who); return; }
     if (!back && g_now.item == 0) { LOGI("%s spare: %s: the spare holster is empty", TAG, who); return; }
     g_asked = true;
     const uint32_t item = g_now.item;

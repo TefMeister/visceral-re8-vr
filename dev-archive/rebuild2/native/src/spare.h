@@ -43,6 +43,10 @@ const Now& now();
 // spare is then the gun that is worked on (gun.cpp, sides.h)
 bool beside();
 void frame();                    // UpdateBehavior pre, after ready::refresh() and before gun::refresh(): is it still there, which gun is it
+// 2026-12-31 (RE8-274, handed.cpp), inside a request of the gate: a gun's own mounting in the right hand, or the same mirrored for the left one;
+// false = the game has none. And the item number of what the game has in its right-hand place, 0 = nothing
+bool mounting(uint32_t item, bool mirrored, Vec3& p, Quat& q);
+uint32_t item_in_right_place();
 void pose();                     // PrepareRendering post, before every part that reads a gun: the left hand's weapon joint put back on the hand
 void press(const char* who);     // the grip in its spot: out, or back
 std::string state_json();        // ,"spare":{...}

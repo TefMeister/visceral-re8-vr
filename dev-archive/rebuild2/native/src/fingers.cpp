@@ -4,12 +4,15 @@
 #include "base.h"
 #include "bridge.h"
 #include "fingersway.h"
+#include "handed.h"
 #include "handpose.h"
 #include "jointwriter.h"
 #include "posemath.h"
 #include "ready.h"
+#include "sides.h"
 #include "switches.h"
 
+#include <cmath>
 #include <cstdio>
 
 namespace vr8::fingers {
@@ -103,6 +106,27 @@ float still_for(MO* transform) {
 }
 } // namespace
 
+// the left hand round the gun as the game has the right one round it now. The motion writes the right hand anew every frame; what still stands as we
+// wrote it is not the game's: the last true one counts then
+void grip_of_the_right_hand(MO* transform) {
+    if (!find_joints(RIGHT, transform)) return;
+    static Quat grip[FINGER_JOINTS];
+    static bool have = false;
+    auto& right = g_hand[RIGHT];
+    Quat now[FINGER_JOINTS];
+    bool ours = right.have_rest;
+    for (int i = 0; i < FINGER_JOINTS; ++i) {
+        if (!jointwriter::read_local_rotation(right.joints[i], now[i])) return;
+        const Quat& r = right.rest[i];
+        ours = ours && std::fabs(now[i].x * r.x + now[i].y * r.y + now[i].z * r.z + now[i].w * r.w) > 0.999999f;
+    }
+    if (!ours) { for (int i = 0; i < FINGER_JOINTS; ++i) grip[i] = sides::mirrored_turn(now[i]); have = true; }
+    if (!have) return;
+    for (int i = 0; i < FINGER_JOINTS; ++i) jointwriter::ask_local_rotation(jointwriter::Owner::FingersRest, g_hand[LEFT].joints[i], grip[i]);
+}
+
+bool empty_hand_known() { return g_hand[LEFT].have_rest; }
+
 std::string state_json() {
     char b[60];
     std::snprintf(b, sizeof b, ",\"calm\":{\"sway\":%.2f}", g_sway_k);
@@ -125,14 +149,20 @@ void pose() {
     g_last = now;
     g_sway_k = posemath::toward(g_sway_k, stand_down == nullptr && !bridge::flag(bridge::S_WEAPON) && !switches::off("fingersway") ? 1.0f : 0.0f, dt, SWAY_EASE_S);
 
+    const bool changed = handed::hung();   // RE8-274: the gun is in the left hand
     for (int s = 0; s < HANDS; ++s) {
         const Hand side = (Hand)s;
         const char* why = stand_down;
-        if (why == nullptr && side == RIGHT && bridge::flag(bridge::S_WEAPON)) why = "a weapon in the hand";
+        if (why == nullptr && side == RIGHT && !changed && bridge::flag(bridge::S_WEAPON)) why = "a weapon in the hand";
         if (why == nullptr && handpose::holds(side)) why = "a hand pose (handpose.h)";   // 2026-12-09
         if (why != nullptr) { set_holding(side, false, why); continue; }
         if (!find_joints(side, player.transform)) continue;
         auto& hand = g_hand[side];
+        if (changed && side == LEFT) { grip_of_the_right_hand(player.transform); set_holding(side, true, "the gun is in it: the right hand's grip, mirrored"); continue; }
+        if (changed && !hand.have_rest && g_hand[LEFT].have_rest) {      // never read off the game now: it has that hand round the gun
+            for (int i = 0; i < FINGER_JOINTS; ++i) hand.rest[i] = sides::mirrored_turn(g_hand[LEFT].rest[i]);
+            hand.have_rest = true;
+        }
         if (!hand.have_rest) {
             if (still_s < REST_STILL_S || !read_rest(side)) continue;
         }

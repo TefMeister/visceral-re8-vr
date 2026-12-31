@@ -175,7 +175,7 @@ void frame() {
         g_shot_at = -1000.0f;
     }
     const auto& player = ready::now();
-    const bool worked = sides::flipped();   // the right hand is empty: what holds a shot back there holds it back here
+    const bool worked = gun::now().spare;   // the right hand is empty: what holds a shot back there holds it back here
     const bool can = on && player.hands_are_players && !player.screen_open && bridge::live() && !bridge::flag(bridge::S_CUTSCENE) && !bridge::flag(bridge::S_LEFT_ASLEEP) &&
                      !(worked && bridge::flag(bridge::S_BLOCK_FIRE));
     const bool held = bridge::read(sides::LEFT.trigger) > TRIGGER_DOWN;

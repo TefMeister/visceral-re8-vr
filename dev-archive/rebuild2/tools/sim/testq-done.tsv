@@ -116,3 +116,14 @@ RT-113	2026-12-31 03:02	2026-12-31 03:08	steerround F2	visceral_re8_bridge.lua; 
 RT-114	2026-12-31 03:02	2026-12-31 03:10	accround	visceral_re8_bridge.lua; plugin.cpp	pass	PASS (0 fail)
 RT-115	2026-12-31 03:02	2026-12-31 03:10	playround bhold	bbutton.cpp	pass	PASS
 RT-116	2026-12-31 03:02	2026-12-31 03:11	playround tabletpick	bbutton.cpp	pass	PASS
+RT-117	2026-12-31 03:02	2026-12-31 03:12	calmround	fingers.cpp	pass	PASS (0 fail)
+RT-118	2026-12-31 03:02	2026-12-31 03:14	spreadround	fingersettings.h; fingerwall.cpp; spreadmath.h	checked by hand	spreadround: PASS twice after its measure was mended (the share between the fingers varies with the sway; now: opposite ways, apart, never inside)
+RT-119	2026-12-31 03:02	2026-12-31 03:15	tiltlook __pycache__/tilt.png	fingersettings.h; fingerwall.cpp; spreadmath.h	pass	PASS (pixels changed against TILT 0: tilt 45 2062, tilt 80 1404, turn 45 3448)
+RT-120	2026-12-31 03:02	2026-12-31 03:17	magseen LEMI M1911 SYG-12	gamevalues.cpp	pass	PASS (0 fail)
+RT-121	2026-12-31 03:02	2026-12-31 03:18	secondgun	gamevalues.cpp	pass	PASS
+RT-122	2026-12-31 03:02	2026-12-31 03:20	gripround	handpose.cpp	pass	PASS: 24 of 24 pass
+RT-123	2026-12-31 03:02	2026-12-31 03:21	maground LEMI F2	handpose.cpp	pass	2 of 2 pass
+RT-124	2026-12-31 03:02	2026-12-31 03:21	pullround	pullmath.h; pullread.cpp; pullread.h; trigger.cpp; trigger.h; xrmini.h	pass	PASS
+RT-125	2026-12-31 03:02	2026-12-31 03:22	spareshot	pullmath.h; pullread.cpp; pullread.h; trigger.cpp; trigger.h; xrmini.h	pass	PASS
+RT-127	2026-12-31 03:02	2026-12-31 03:30	optround	pullmath.h; pullread.cpp; pullread.h; xrmini.h	checked by hand	optround: play, pause, bare PASS; rows PASS twice after the robot's own late let-go was mended (note 2026-12-31a section 10)
+RT-129	2026-12-31 03:02	2026-12-31 03:30	playround holsters	pullread.cpp, xrmini.h	checked by hand	playround holsters PASS

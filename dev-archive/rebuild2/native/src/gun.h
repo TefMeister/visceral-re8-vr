@@ -41,8 +41,9 @@ struct Now {
     bool custom_mag = false;      // the gun's custom (high-capacity) magazine is fitted: app.WeaponGunCore.get_customizeMagazine
                                   // (b178 magdisp.cpp); read at every look, so a change at the shop is seen
     unsigned generation = 0;      // +1 whenever the gun object changes (or goes away)
-    bool left = false;            // 2026-12-30 (RE8-273): it is the spare, in the LEFT hand (spare.h): the right hand is empty and works on it.
+    bool left = false;            // it is in the LEFT hand: the spare (2026-12-30, RE8-273), or any gun in the left-handed profile (2026-12-31, RE8-274).
                                   // sides.h says the same to the parts that work on a gun
+    bool spare = false;           // it is the spare (spare.h): the game's right-hand place is empty
 };
 
 // 2026-12-22 (RE8-207): the joint a shotgun's shell rides, by gun (gun survey 2026-10-24: the M1897 has "Bullet", the
@@ -50,7 +51,7 @@ struct Now {
 inline const wchar_t* const SHELL_JOINTS[] = {L"Bullet", L"ShotgunCartridge_FK_0"};
 void refresh();          // UpdateBehavior pre, after ready::refresh()
 const Now& now();
-inline bool in_right() { return now().transform != nullptr && !now().left; }   // something is in the RIGHT hand (a gun, the knife, a bomb)
+inline bool in_right() { return now().transform != nullptr && !now().spare; }   // something is in the game's RIGHT-HAND PLACE (a gun, the knife, a bomb), whichever hand its body hangs on
 bool is(const char* kind_id);   // the gun in hand is this one ("ri3046_Inventory")
 // F-592: the game's OWN reload is playing: the loader's own test (RE8VR.cpp: the player updater's status, get_isReload). While it
 // is, the loader puts the left hand on the reload motion instead of on its controller

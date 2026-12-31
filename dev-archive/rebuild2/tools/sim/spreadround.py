@@ -77,7 +77,10 @@ def main(folder):
     j1 = joints(); wide1 = between(j1); reads = []
     for _ in range(6): reads.append(spreads()); time.sleep(0.2)
     picture(folder, "in", j1, m); l, r, f = reads[-1]
-    P.check(l[0] * l[1] < 0 and min(abs(l[0]), abs(l[1])) > 2 and wide1 - wide0 > 4, "part: left %s, right %s; the left index and middle finger %.1f -> %.1f mm apart; gaps left %s right %s mm" % (l, r, wide0, wide1, f.get("l_mm"), f.get("r_mm")))
+    # how the opening is shared between the two fingers hangs on where the slow sway has them (-9.2 / +3.9 one run, -1.5 / +1.2 another): what counts is
+    # that each goes its own way, that the drawn bones stand apart, and that nothing is inside anything (the gaps: finger to finger, mm)
+    gap = min((f.get("l_mm") or [-99])[:2] + (f.get("r_mm") or [-99])[:1])
+    P.check(l[0] * l[1] < 0 and abs(l[0]) + abs(l[1]) > 2 and wide1 - wide0 > 4 and gap > -1.0, "part: left %s, right %s; the left index and middle finger %.1f -> %.1f mm apart; gaps left %s right %s mm" % (l, r, wide0, wide1, f.get("l_mm"), f.get("r_mm")))
     n, step, swings = held_record(t0, evp.fresh_state()["t"])
     P.check(n > 20 and step <= 3.05 and swings == 0 and max(map(abs, l + r)) <= 15.05, "calm: %d pictures, the widest step %.2f degrees, swung back %d times" % (n, step, swings))
     slide(end, near, 0.8); slide(near, at, 0.5); time.sleep(1.2); l, r, _ = spreads(); wide2 = between(joints())

@@ -77,7 +77,7 @@ smoothmath::Held held_now(const gun::Now& g) {
     using smoothmath::Held;
     using things::Thing;
     if (medhand::held()) return Held::OTHER;
-    if (g.left) return Held::BARE;   // 2026-12-30 (RE8-273): the gun is the spare, in the other hand
+    if (g.spare) return Held::BARE;   // 2026-12-30 (RE8-273): the gun is the spare, in the other hand
     if (g.transform == nullptr) return bridge::flag(bridge::S_WEAPON) ? Held::OTHER : Held::BARE;   // the script sees a weapon the plugin does not: not bare
     if (g.core != nullptr) return Held::GUN;
     const things::Copy* c = things::of_object(g.id.c_str());
@@ -106,27 +106,28 @@ void frame() {
     smoothmath::Now n;
     n.held = held_now(g);
     n.in_play = ready::now().hands_are_players;
-    n.asleep = bridge::flag(bridge::S_RIGHT_ASLEEP);
+    const bool changed = g.left && !g.spare;   // 2026-12-31 (RE8-274): the left hand is the gun hand: the two hands' numbers change places
+    n.asleep = bridge::flag(changed ? bridge::S_LEFT_ASLEEP : bridge::S_RIGHT_ASLEEP);
     n.puppet = puppet::on();
     n.pistol = g.kind != nullptr && g.kind->shape == gun::Shape::PISTOL;
     n.left_on_gun = leftgrip::docked() != leftgrip::Part::NONE;
     const std::string id = g.id.substr(0, g.id.find('_'));
     const float s = smoothmath::strength(n, g_set);
-    bridge::write(bridge::S_SMOOTH_R, s);
     // RE8-359: the left hand with nothing in it, "bare hands" ON
     smoothmath::Left l;
     l.in_play = n.in_play; l.puppet = n.puppet;
-    l.asleep = bridge::flag(bridge::S_LEFT_ASLEEP);
+    l.asleep = bridge::flag(changed ? bridge::S_RIGHT_ASLEEP : bridge::S_LEFT_ASLEEP);
     l.busy = left_busy();
     float left = smoothmath::left_free(l, g_set);
     // RE8-273: the spare in the left hand is a gun in a hand: smoothed as the right hand's pistol is, a quarter of it with the other hand on it
     if (spare::now().out) {
         smoothmath::Now h;
         h.held = smoothmath::Held::GUN; h.in_play = n.in_play; h.asleep = l.asleep; h.puppet = n.puppet; h.pistol = true;
-        h.left_on_gun = g.left && n.left_on_gun;
+        h.left_on_gun = g.spare && n.left_on_gun;
         left = smoothmath::strength(h, g_set);
     }
-    bridge::write(bridge::S_SMOOTH_FREE_L, left);
+    bridge::write(bridge::S_SMOOTH_R, changed ? left : s);
+    bridge::write(bridge::S_SMOOTH_FREE_L, changed ? s : left);
     if (left != g_said_left) {
         if (g_said_left >= 0.0f || left > 0.0f) LOGI("%s smoothgate: the left hand, %s, is %s (strength %.1f)", TAG, spare::now().out ? "with the spare in it" : "free", left > 0.0f ? "smoothed" : "RAW", left);
         g_said_left = left;

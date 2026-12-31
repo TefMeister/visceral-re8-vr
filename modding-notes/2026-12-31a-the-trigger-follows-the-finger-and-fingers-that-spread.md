@@ -131,3 +131,34 @@ Not tried: a gun change, a save loaded, a cutscene, a reload with the gun on the
 
 `restart_save.py` read the "load the last save?" screen once, 2 seconds after the press; on the busy PC it was still fading in (RT-109's fail was this, no load
 was asked for). It now waits up to 4 seconds for the lit answer, and keeps a picture when it stops.
+
+`spreadround.py` (RT-118) asked for 2 degrees from EACH of the two fingers, a number from one single run; how the spread is shared between them changes with
+the calm sway. It now asks what the player would see: the two go opposite ways, more than 2 degrees together, the bones over 4 mm further apart, nothing
+more than 1 mm inside the metal. PASS twice since (33.6 and 40.8 mm between the bones).
+
+`optround.py` (RT-127): "Brightness: place 5 -> 8" for one push, another row on the next run. Each push was two started programs (0.14 s each on
+a quiet moment); with the processor taken by another window's 3D work the let-go came over half a second late, and the options screen rightly stepped on by itself
+(`optionsmath.h` `HOLD_S` 0.40). The push is made inside the check now, timed, and a hold that was too long is said as the robot's own.
+
+## 11. The queue on `b1fa3f325a2f2f88` (spare + pull amount + finger spread + still stomach) `[verified-live 2026-12-31, simulator, n=1 each]`
+
+PASS: spareload, stomachround, playround trip / bhold / tabletpick, steerround F2, accround, calmround, spreadround, tiltlook, magseen LEMI M1911 SYG-12,
+secondgun, gripround, maground LEMI F2, pullround, spareshot; on the library before it (`fbaf1c38cbb9f39d`): spareaside.
+
+## 12. RE8-274, the left-handed profile, stage A: how it is built `[compile-verified 2026-12-31]`, OFF unless switched on
+
+One new part, `native/src/handed.h/.cpp` (its head comment is the map). `handed.txt` in the data folder, first word "left" or "right", read every 2 s, no file =
+right; `off.txt` `handed`. The gun stays the game's own RIGHT-hand weapon; only its body hangs on `L_Wep`, by its own mounting mirrored. Then every part asks
+`sides.h` "the gun's hand" or "the other hand" and gets the other answer.
+
+- **Which guns:** a magazine and no bolt (LEMI, M1911, V61, USM-AI, Samurai, WCX, Dragoon, SYG-12). All others stay right-handed in every way for now.
+- **`gun::now()`** has two words where it had one: `left` = in the left hand, `spare` = it is the spare handgun. Six places that meant "the spare" ask for `spare` now.
+- **Buttons** (`lua/re8_vr.lua`, bridge slot 82 `S_GUN_LEFT`): the holder's trigger shoots, its grip aims, the other hand's grip is the "left grip"; rumble changes sides.
+  Sticks, menus, A / B / X / Y as they were (Tefa: "no they stay the same", said of the sticks; the face buttons are still to be asked).
+- **Holsters and pouch:** mirrored across the body, the left hand draws. The two spots on the back stay where they are; the spare handgun is off meanwhile.
+- **Fingers:** the left hand takes the grip the game gives the right one, mirrored; the right one is an empty hand.
+- **Back on the right hand:** in a cutscene, while the game moves the arms, when the gun leaves, when the profile is switched off.
+- **Stage B, not built:** steering a long gun by the right hand, the F2's bolt, shells and shotguns, the revolvers, the GM 79, med, knife, bombs.
+- **The robot's check:** `tools/sim/leftyround.py` (LEMI by default; `empty` = the rack too). Not run yet when this was written.
+
+The two that were still open when section 11 was written, on the same library: optround PASS (after section 10's mend), playround holsters PASS. The queue is empty.

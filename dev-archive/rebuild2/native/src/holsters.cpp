@@ -141,7 +141,7 @@ MO* slot_item(int s, const char* who) {
 // 2026-12-25 (RE8-270): and the item must be one too: with the knife in hand a bomb's spot put the knife away instead of giving the bomb.
 bool in_hand(MO* item) {
     auto* td = is_managed(item) ? item->get_type_definition() : nullptr;
-    if (td == nullptr || gun::now().left) return false;   // (the spare in the left hand is not in this one)
+    if (td == nullptr || gun::now().spare) return false;   // (the spare in the left hand is not in this one)
     if (item == gun::now().core) return true;
     const things::Copy* thing = thing_in_hand();
     if (thing != nullptr && thing->thing == Thing::KNIFE) return td->is_derived_from("app.WeaponMeleeCore");
@@ -251,7 +251,7 @@ void read_second() {
     for (int s = 0; s < SPOTS; ++s) LOGI("%s holsters: %s: RG held %.2f s = %s", TAG, TABLE[s].key, holstermath::HOLD_S, g_second[s] == Thing::NONE ? "nothing of its own (one meaning)" : things::name(g_second[s]));
 }
 
-bool spot_room(int s, Vec3& room) { return body_spot(g_cm[s][0] * 0.01f, g_cm[s][1] * 0.01f, g_cm[s][2] * 0.01f, room); }
+bool spot_room(int s, Vec3& room) { return body_spot(sides::body_side(g_cm[s][0] * 0.01f), g_cm[s][1] * 0.01f, g_cm[s][2] * 0.01f, room); }
 } // namespace
 
 bool read_places(const wchar_t* file, const Spot* table, int n, float (*cm)[4]) {
@@ -306,15 +306,16 @@ void frame() {
     read_file();
     read_second();
     const int was = g_in;
-    const Vec3 hand{bridge::read_at(bridge::S_RIGHT_AT, 0), bridge::read_at(bridge::S_RIGHT_AT, 1), bridge::read_at(bridge::S_RIGHT_AT, 2)};
-    const bool awake = bridge::live() && !bridge::flag(bridge::S_RIGHT_ASLEEP) && std::isfinite(hand.x);
+    const auto& side = sides::draw_hand();   // 2026-12-31 (RE8-274): the right hand; the left one of a left-handed person, whose spots are on the other side
+    const Vec3 hand{bridge::read_at(side.at, 0), bridge::read_at(side.at, 1), bridge::read_at(side.at, 2)};
+    const bool awake = bridge::live() && !bridge::flag(side.asleep) && std::isfinite(hand.x);
     constexpr int ALL = SPOTS + backspots::SPOTS;   // the four and the two on the back: the nearer middle has the hand
     float d[ALL], r[ALL];
     for (int i = 0; i < ALL; ++i) {
         Vec3 c{};
         bool there = awake;
         if (i < SPOTS) { there = there && spot_room(i, c); r[i] = g_cm[i][3] * 0.01f; }
-        else { r[i] = 0.0f; there = there && backspots::place(i - SPOTS, c, r[i]); }
+        else { r[i] = 0.0f; there = there && side.right() && backspots::place(i - SPOTS, c, r[i]); }   // the two on the back stay where they are
         d[i] = there ? length(hand - c) : -1.0f;
     }
     g_right_in = holstermath::nearest(d, r, ALL, g_right_in, LEAVE_K);
@@ -324,18 +325,19 @@ void frame() {
     // 2026-12-25 (RE8-224): nor while the right hand loads the Wolfsbane: its RG at the hip takes rounds
     // 2026-12-30 (RE8-273): nor in the ammo pouch while the spare in the left hand waits for its magazine: the pouch and the left hip are one place,
     // and that hand's RG there takes the magazine. With a magazine in the spare the left hip is a holster as ever
-    const bool pouch = sides::flipped() && reload::in_pouch() && !reload::mag_seated();
+    const bool pouch = gun::now().spare && reload::in_pouch() && !reload::mag_seated();
     const bool closed = !awake || bridge::flag(bridge::S_CUTSCENE) || ready::now().screen_open || gateload::active() || pouch;
-    backspots::right_hand(!closed && g_right_in >= SPOTS ? g_right_in - SPOTS : -1);
+    if (side.right()) backspots::right_hand(!closed && g_right_in >= SPOTS ? g_right_in - SPOTS : -1);
+    else backspots::right_hand_alone(closed);
     // step B: the right grip's PRESS in a spot (a level held into a spot does nothing: an edge, as the pouch's LG press)
-    const bool rg = bridge::flag(bridge::S_R_GRIP);
+    const bool rg = bridge::flag(side.grip);
     if (!rg) g_aim_back = !closed && g_right_in >= 0;   // before the press: the script hands the grip over a frame before this part sees it
     // ... and it stays the holster's while a press waits for its meaning, until draw_item / draw_from says otherwise
     holstermath::Means can = holstermath::Means::TWO;
     if (g_press.begins(rg, g_in, closed)) {
         can = means(g_in);
         g_press_hand = hand;
-        bridge::pulse(1, 0.6f);   // RE8-221
+        bridge::pulse(side.hand, 0.6f);   // RE8-221
     }
     const holstermath::Does does = g_press.step(rg, g_in, closed, can, now_s(), length(hand - g_press_hand));
     if (does != holstermath::Does::NOTHING) {
@@ -346,7 +348,7 @@ void frame() {
                                   second ? "still held in the spot" : rg ? "pulled out of the spot" : "let go", g_press.held_s, length(hand - g_press_hand) * 100.0f);
         LOGI("%s holsters: RG in the %s holster, %s: %s: asked of the request gate", TAG, TABLE[s].key, how, second ? things::name(g_second[s]) : "its quick slot's weapon");
         if (second) {
-            if (waited && things::in_case(g_second[s]) != nullptr) bridge::pulse(1, 0.9f);   // it tripped; nothing there = nothing felt
+            if (waited && things::in_case(g_second[s]) != nullptr) bridge::pulse(side.hand, 0.9f);   // it tripped; nothing there = nothing felt
             ask_thing(g_second[s], std::string("RG held in ") + TABLE[s].key);
         } else {
             gate::ask(gate::Kind::GunPick, [s]() { draw_from(s, "RG in"); });

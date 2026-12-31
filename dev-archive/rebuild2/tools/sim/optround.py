@@ -12,7 +12,7 @@ import math, os, re, sys, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
-import evp, gameshot, playround as P, rackround as R
+import evp, gameshot, playround as P, puppet, rackround as R
 import options_pictures as O
 
 NAMES = ("play", "rows", "pause", "bare")
@@ -38,7 +38,12 @@ def until(what, secs):
     return False
 
 
-def push(stick, x, y): R.pup("set", "%s=%s,%s" % (stick, x, y)); time.sleep(0.15); R.pup("set", "%s=0,0" % stick); time.sleep(0.2)
+def push(stick, x, y):
+    """one step of the stick. 2026-12-31 (RT-127): by two puppet.py programs the let-go came over 0.6 s late on a busy PC, and the screen rightly stepped on
+    by itself (optionsmath.h HOLD_S 0.40): 5 -> 8 for one push. Now from in here, and a hold that was too long all the same is SAID, not blamed on the screen"""
+    d = puppet.load(); d[stick] = [float(x), float(y)]; puppet.save(d); t0 = time.time(); time.sleep(0.15)
+    d = puppet.load(); d[stick] = [0.0, 0.0]; puppet.save(d); held = time.time() - t0; time.sleep(0.25)
+    if held > 0.33: print("      THE ROBOT held the stick %.2f s (a busy PC): the screen steps on by itself after 0.40" % held, flush=True)
 def tap(button): R.pup("tap", button, "0.12"); time.sleep(0.35)
 
 
@@ -119,7 +124,7 @@ def rows():
             P.check(place == start + turn and wrote and taken, "%s: %g, place %d -> %d; %s %s; %s" % (r["label"], value, start, place, r["file"], "says it" if wrote else "says %s" % number(bytes_of(r["file"]), r["word"]), words))
         now = bytes_of(r["file"])
         if before is not None and number(before, r["word"]) is not None: P.check(re.sub(rb"\s+", b" ", now) == re.sub(rb"\s+", b" ", before), "... and back: the file is what it was")
-    go(3); tap("a"); shot("4-melee-on"); P.check(st()["places"][3] == 1, "A flips an on / off row"); tap("a"); tap("b")
+    there = go(3); was = st()["places"][3]; tap("a"); flipped = until(lambda: st()["places"][3] == 1 - was, 1.5); shot("4-melee-on"); P.check(there and flipped, "A flips an on / off row (%d -> %d)" % (was, st()["places"][3])); tap("a"); P.check(until(lambda: st()["places"][3] == was, 1.5), "... and back"); tap("b")
 
 
 def pause():

@@ -155,7 +155,7 @@ void pose() {
     const bool in_play = player.transform != nullptr && player.hands_are_players;
     float frame = 0.0f;
     const bool right = in_play && gun::in_right() && fireclip::shot(frame);
-    kick_hand(g_right, right, frame, g.transform, digits(g.id), leftgrip::ik_right);
+    kick_hand(g_right, right, frame, g.transform, digits(g.id), g.left ? leftgrip::ik_left : leftgrip::ik_right);   // (left: RE8-274)
     const int i = sparerule::index_of(s.item);
     const bool left = in_play && s.out && i >= 0 && sparefire::shot(frame);
     kick_hand(g_left, left, frame, s.transform, i >= 0 ? digits(sparerule::PISTOLS[i].number) : std::string(), leftgrip::ik_left);

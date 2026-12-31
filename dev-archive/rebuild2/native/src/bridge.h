@@ -68,7 +68,8 @@ enum Slot : int {
     S_RAW_LX = 77,         // 77, 78 the left stick, 79, 80 the right one, as the controllers have them (turned by nothing)
     S_RAW_RX = 79,
     S_PAUSE_UP = 81,       // 1 = the game's pause menu was drawn just now (lua/re8_vr.lua sees each of the game's screens by its name: "GUIPause")
-    S_COUNT = 82,          // the array's length
+    S_GUN_LEFT = 82,       // 2026-12-31 (RE8-274, handed.h), WRITTEN BY THE PLUGIN: 1 = the gun hangs on the LEFT hand: its trigger shoots, its grip aims
+    S_COUNT = 83,          // the array's length
 };
 
 void frame();                 // once per frame, game thread (UpdateBehavior pre): attach / let go

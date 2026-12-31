@@ -12,6 +12,9 @@
 // 2026-12-29 (RE8-228): with nothing in the hands at all the fingers drift slowly (fingersway.h; switch fingersway). b178's other half, the grip of a
 // shot just fired kept on the gun, is not here: measured, the fingers on a gun stay put by themselves, after a shot and while walking.
 //
+// 2026-12-31 (RE8-274, handed.h): with the gun hung on the left hand that one takes the grip the game gives the right one, mirrored, and the right
+// one is an empty hand; the skeleton's two hands are each other's exact mirror [measured 2026-12-30, q_mirror_joints.lua].
+//
 // It writes no joint itself (rule 3) and makes nothing (rule 4). Its switch in off.txt: fingers.
 #pragma once
 #include <string>
@@ -20,5 +23,6 @@ namespace vr8::fingers {
 
 void pose();      // post-PrepareRendering, before the joint writer's flush
 std::string state_json();   // ,"fingers":{...}: how far the sway is in, 0..1
+bool empty_hand_known();       // 2026-12-31 (RE8-274, handed.cpp): the left hand's own rest pose has been read (the right one can be its mirror)
 
 } // namespace vr8::fingers

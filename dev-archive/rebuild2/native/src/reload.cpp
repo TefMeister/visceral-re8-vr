@@ -195,7 +195,7 @@ void frame() {
             }
             break;
         }
-        if (can_grab && g_extra == Extra::NONE && !sides::flipped()) {   // (Tefa 2026-12-30, the spare: "no 2 mags in hand for it")
+        if (can_grab && g_extra == Extra::NONE && !g.spare) {   // (Tefa 2026-12-30, the spare: "no 2 mags in hand for it")
             const int carried = ammo::carried();
             if (carried == 0 && kept() == 0) say("LG at the pouch: no rounds carried, no spare");
             else if (!pool::mag_copy_ready()) say("LG at the pouch: the second magazine is not made yet (the pool is still at it): try again in a moment");

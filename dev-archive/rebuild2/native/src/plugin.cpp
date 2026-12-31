@@ -124,6 +124,7 @@
 #include "spinestill.h"
 #include "sides.h"
 #include "switches.h"
+#include "handed.h"
 #include "haptics.h"
 #include "smoothgate.h"
 #include "spare.h"
@@ -148,7 +149,8 @@ void on_update() {
     menubutton::frame();                           // 2026-12-25 (RE8-256): the menu press reaches the game with a pad connected too
     spare::frame();                                // 2026-12-30 (RE8-273): the spare handgun: which one it is, is it still in the left hand; before gun::refresh()
     gun::refresh();                                // a reader: the gun in hand (gun.h), for the recorders and the gun parts
-    if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); padpress::let_go(); return; }
+    if (switches::off("frame")) { bridge::write(bridge::S_GAME_B, 0.0f); bridge::write(bridge::S_GUN_LEFT, 0.0f); padpress::let_go(); return; }
+    handed::frame();                               // 2026-12-31 (RE8-274): the left-handed profile: does this gun's body hang on the left hand
     bbutton::frame();                              // 2026-12-22 (RE8-246 T1): B's tap and hold, before every part that reads them
     if (!switches::off("puppet")) puppet::frame();   // 2026-12-05: the app's file: puppet mode, the fly switch
     if (!switches::off("puppet")) gunpick::frame();  // 2026-12-17 (RE8-174): which known guns the case holds, once a second
@@ -196,6 +198,7 @@ void measure() {                                   // after the joints are writt
 void on_prepare_rendering() {
     if (switches::off("frame")) { measure(); return; }
     spare::pose();         // 2026-12-30 (RE8-273): the spare on the left hand whatever the right hand's gun does to its joint; first: the kick and the hands read the gun
+    handed::pose();        // 2026-12-31 (RE8-274): ... and the gun of a left-handed person
     sparefire::after();    // 2026-12-30: this frame's shot of the spare, before its kick
     if (!switches::off("crosshide")) { crosshide::install(); crosshide::pose(); }   // 2026-12-26 (RE8-220): the old four-name cross is out (the cards took its place); the game's own cross stays hidden
     steadylight::pose();   // 2026-12-29 (RE8-236): the automatic brightness held, after the game's late update; its own switch puts it back
@@ -213,7 +216,7 @@ void on_prepare_rendering() {
     if (!switches::off("partmove") && !switches::off("leftgrip")) partmove::pose();   // 2026-12-14 (RE8-140): the part's pull, before the hands read it
     breech::pose();                                    // 2026-12-25 (RE8-224): the open drum / barrel, before the hands read it
     if (boltright_on) boltright::hand();               // ... and the right hand on the bolt as far as it is pulled now
-    if (holsters::aim_back() || sides::flipped()) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // (RE8-273: with the spare out and the right hand empty RG works on the spare)
+    if (holsters::aim_back() || gun::now().spare) bridge::write(bridge::S_BLOCK_AIM, 1.0f);   // (RE8-273: with the spare out and the right hand empty RG works on the spare)
     // 2026-12-25 (RE8-260): a holster's grip press is no aim; after boltright's word
     if (!switches::off("puppet")) puppet::pose();       // 2026-12-05: before the hand parts: the app's hand, if any
     if (!switches::off("leftgrip")) leftgrip::pose();   // 2026-12-01 (RE8-105 step 2): the left hand on the gun

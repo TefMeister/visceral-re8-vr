@@ -31,6 +31,7 @@ constexpr holsters::Spot TABLE[SPOTS] = {     // (no quick slot belongs to these
 };
 
 bool place(int i, Vec3& room, float& radius_m);   // false = not there now (switched off, no head)
+void right_hand_alone(bool closed);   // 2026-12-31 (RE8-274): the left hand draws: is the right one in the right back spot
 void right_hand(int i);                           // holsters::frame() says so every frame: the right hand's spot of these, -1 = none
 void frame();                                     // UpdateBehavior pre, right after holsters::frame() and before gate::run()
 void pose();                                      // PrepareRendering post, beside holsters::pose(): the open row's sphere

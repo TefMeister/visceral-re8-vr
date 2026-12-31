@@ -331,7 +331,7 @@ inline float way_nearest(const Vec3& off, float& d) { return puppet::track_neare
 
 // the work hand's controller in the pouch spot (room space, as the bridge hands it over)
 inline bool pouch_room(Vec3& spot) {   // RE8-155's rule, shared with the weapon holsters since 2026-12-17 (holsters.h)
-    return holsters::body_spot(g_pouch[0], g_pouch[1], g_pouch[2], spot);
+    return holsters::body_spot(sides::body_side(g_pouch[0]), g_pouch[1], g_pouch[2], spot);
 }
 // 2026-12-13 (RE8-144, Tefa: the AMMO trip "comes back with no ammo in hand", and "with LG already held, when not gripping any
 // part of a weapon, should automatically put ammo in hand"): the hand coming INTO the pouch with LG already held counts as a
