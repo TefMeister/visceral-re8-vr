@@ -13,6 +13,15 @@ def level(box):   # the mean brightness of a part of the 960 x 710 picture
     im = gameshot.grab()[0].convert("L").resize((960, 710)).crop(box); h = im.histogram()
     return sum(i * n for i, n in enumerate(h)) / max(1, sum(h))
 YES, NO = (426, 361, 556, 377), (426, 376, 556, 392)      # the frames' left ends of the two answers [measured 2026-12-23]
+def lit(want_no, secs=4.0):
+    """waits until the wanted answer is the lighter one, twice running (2026-12-31: on a busy PC the screen was still fading in when it was read once)"""
+    end = time.time() + secs; good = 0
+    while True:
+        y, n = level(YES), level(NO); good = good + 1 if (n > y if want_no else y > n) else 0
+        if good >= 2 or time.time() > end: return good >= 2, y, n
+        time.sleep(0.3)
+def stopped(why):
+    p = os.path.join(HERE, "__pycache__", "restart-stopped.png"); gameshot.grab()[0].save(p); print("STOPPED: " + why + " (picture: __pycache__/restart-stopped.png)"); return 1
 def here(n=b"player is here"):
     with open(R.LOG, "rb") as f: return sum(1 for l in f if n in l)
 
@@ -25,11 +34,12 @@ def main():
         if not evp.fresh_state()["bbutton"]["managing"]: break
     else: print("STOPPED: the pause menu does not open; nothing else was pressed"); return 1
     R.pup("tap", "a", "0.12"); time.sleep(2.0)
-    y, n = level(YES), level(NO)
-    if not n > y: print("STOPPED: not the question with No lit (yes %.1f no %.1f)" % (y, n)); return 1
-    R.pup("set", "lstick=0,1"); time.sleep(0.05); R.pup("set", "lstick=0,0"); time.sleep(1.5)
-    y, n = level(YES), level(NO)
-    if not y > n: print("STOPPED: Yes is not lit (yes %.1f no %.1f)" % (y, n)); return 1
+    ok, y, n = lit(True)
+    if not ok: return stopped("not the question with No lit (yes %.1f no %.1f)" % (y, n))
+    for held in (0.05, 0.12):      # one step up; not taken (No still lit: the flick fell between two pictures) = once more, a little longer
+        R.pup("set", "lstick=0,1"); time.sleep(held); R.pup("set", "lstick=0,0"); time.sleep(1.0); ok, y, n = lit(False, 2.0)
+        if ok: break
+    if not ok: return stopped("Yes is not lit (yes %.1f no %.1f)" % (y, n))
     R.pup("tap", "a", "0.12")
     end = time.time() + 60
     while time.time() < end and here() == n0: time.sleep(0.5)

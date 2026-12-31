@@ -19,7 +19,7 @@ def spread(seconds):
     while time.time() - t0 < seconds: got.append(read()); time.sleep(0.25)
     return [max(deg(a[j], b[j]) for a in got for b in got) for j in range(6)], len(got)
 def say(v): return "left " + " ".join("%.1f" % x for x in v[:3]) + ", right " + " ".join("%.1f" % x for x in v[3:])
-def fg(): return evp.fresh_state().get("fingers") or {}
+def fg(): return evp.fresh_state().get("calm") or {}
 
 if __name__ == "__main__":
     want = sys.argv[1:] or ["sway", "still", "shot"]; R.pup("set", "wobble=0"); R.pup("hold", "village")

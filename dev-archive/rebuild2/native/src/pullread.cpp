@@ -30,6 +30,8 @@ std::atomic<xr::Handle> g_theirs{0}, g_ours{0};
 xr::Path g_left = 0, g_right = 0;                    // the two hands, as the headset's library numbers them
 std::atomic<int> g_bound{0}, g_refused{0}, g_asked{0};
 bool g_in = false;
+const char* g_why = "the loader's own file was not found";   // early() cannot log: install() says it
+std::atomic<int> g_made{-9999};                      // the headset's answer to our own action; -9999 = not asked yet
 bool g_told = false;
 
 // the headset's library itself: never the old table entry (that is the loader's first-call stub: it would write itself back over ours)
@@ -42,7 +44,7 @@ xr::Result __stdcall create_action(xr::Handle set, const xr::ActionCreateInfo* i
     static auto next = real<xr::CreateActionFn>("xrCreateAction");
     if (next == nullptr) return -1;
     const xr::Result r = next(set, info, action);
-    if (r < 0 || info == nullptr || action == nullptr || info->kind != xr::INPUT_BOOL || std::strcmp(info->name, THEIR_ACTION) != 0) return r;
+    if (r < 0 || info == nullptr || action == nullptr || switches::off("pullread") || info->kind != xr::INPUT_BOOL || std::strcmp(info->name, THEIR_ACTION) != 0) return r;
     xr::ActionCreateInfo mine = *info;               // the same set, the same two hands
     mine.kind = xr::INPUT_FLOAT;
     strcpy_s(mine.name, "visceral_trigger_pull");
@@ -52,6 +54,7 @@ xr::Result __stdcall create_action(xr::Handle set, const xr::ActionCreateInfo* i
     g_theirs = *action;
     g_ours = m < 0 ? 0 : ours;
     g_bound = 0;
+    g_made = m;
     LOGI("%s pullread: %s (%d)", TAG, m < 0 ? "the headset's library refused an action of our own: the trigger stays yes / no" : "our own action for the pull amount is made", m);
     return r;
 }
@@ -133,17 +136,30 @@ bool put(void** slot, void* ours) {
 }
 } // namespace
 
-void install() {
-    if (g_in || g_param == nullptr || switches::off("pullread")) return;
-    auto module = reinterpret_cast<HMODULE>(g_param->reframework_module);
+void early() {
+    // praydog's file by its full path: Windows' own library has the same name
+    wchar_t path[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return;
+    wchar_t* cut = wcsrchr(path, L'\\');
+    if (cut == nullptr || wcscpy_s(cut + 1, MAX_PATH - (size_t)(cut + 1 - path), L"dinput8.dll") != 0) return;
+    HMODULE module = GetModuleHandleW(path);
     if (module == nullptr) return;
     void** make = late_slot(module, LIBRARY, "xrCreateAction");
     void** bind = late_slot(module, LIBRARY, "xrSuggestInteractionProfileBindings");
     void** ask = late_slot(module, LIBRARY, "xrGetActionStateBoolean");
-    if (make == nullptr || bind == nullptr || ask == nullptr) { LOGW("%s pullread: this loader does not reach the headset the way we know: the trigger stays yes / no", TAG); return; }
+    if (make == nullptr || bind == nullptr || ask == nullptr) { g_why = "this loader does not reach the headset the way we know"; return; }
     // the question first, the making last: whatever fails in between, nothing of ours is asked for
     g_in = put(ask, reinterpret_cast<void*>(&state_bool)) && put(bind, reinterpret_cast<void*>(&suggest)) && put(make, reinterpret_cast<void*>(&create_action));
-    LOGI("%s pullread: %s", TAG, g_in ? "waiting for the headset: the trigger's amount will be asked for" : "the table could not be written: the trigger stays yes / no");
+    if (!g_in) g_why = "the table could not be written";
+}
+
+void install() {
+    if (switches::off("pullread")) return;
+    if (!g_in) { LOGW("%s pullread: %s: the trigger stays yes / no", TAG, g_why); return; }
+    const int made = g_made;
+    if (made == -9999) LOGI("%s pullread: in the headset's table; its controls are not made yet", TAG);
+    else LOGI("%s pullread: in the headset's table; our own action for the pull amount was made before this start (%d, %d kinds of controller bound)", TAG, made, (int)g_bound);
 }
 
 bool live(int hand) { return hand >= 0 && hand < 2 && now_s() - g_hand[hand].at < FRESH_S; }

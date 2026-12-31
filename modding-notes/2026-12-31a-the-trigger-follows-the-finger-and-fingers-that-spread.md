@@ -63,3 +63,43 @@ PASS: RT-096 options screen, RT-097 sounds and racking, RT-099 med drink, RT-100
 secondgun, RT-103 sparework, RT-104 sparework empty. RT-105 spareshot: FAIL once (the M1911 fired twice in one "both triggers" pull, it
 repeats while LT is held and the busy PC stretched the pull), PASS on the second run with nothing else asked of the PC.
 RT-107 spareaside: FAIL twice, both on the overloaded PC (section 3; the second time the numbers were read before the state file was new).
+
+## 5. The trigger in the game: the first library came too late, the next one works
+
+- The first library (`e590880a021cec8f`) hooked at our plugin's start. On the busy PC that was 0.04 s AFTER praydog had made his controls
+  (02:35:36.581 against 36.542), so nothing of it ran `[verified-live 2026-12-31, n=1 log]`. Our library is LOADED five seconds before that
+  (02:35:31.261), so the three table entries are now written as Windows loads it (`DllMain` -> `pullread::early()`: no file, no log, no game
+  call there); the plugin's start only says in the log what was done. Next run: our action made 0.3 s after our start, in time.
+- `pullround.py` on `fbaf1c38cbb9f39d`, the LEMI with 6 rounds `[verified-live 2026-12-31, simulator, n=2]`, all PASS: the gun's trigger at 0.10 /
+  0.25 / 0.40 / 0.48 for the same pulls, no shot; 0.55 = one shot; 1.0 = all the way, no second shot; 0.45 still held, 0.30 let go, 0.60 the
+  second shot; the Trigger bone as drawn 5.5 / 13.2 / 22.0 degrees at 0.25 / 0.60 / 1.00; LT the same, on its own.
+- Not established: the REAL headset. Virtual Desktop's own layer has to take the longer list of buttons; if it refuses, his own list goes in
+  and the trigger is yes / no as before. The log says which: "pullread: the first pull amounts are in", state `"pull":{"live":[..]}`.
+
+## 6. The finger spread in the game
+
+`spreadround.py` on `e590880a021cec8f` `[verified-live 2026-12-31, simulator, n=2]`: the right index finger pushed into the gap between the left index
+and middle finger: they stand 25.6 -> 42.6 mm apart (25.8 with the switch off, the same push), 317 pictures with a widest step of 0.54 degrees and no
+swing back, and everything back at nothing when the finger is out. The fingers follow the empty hands' slow sway while they touch: smooth, wanted.
+
+A lesson for every probe: `probe.py` runs at UpdateMotion, where the bones still hold the game's own pose. What is DRAWN is read at LockScene
+(`q_hand_joints.lua`, `pullround.py`, `stomachround.py`: a small reader hooked there once, asked for its last picture).
+
+## 7. A name used twice in the state file (found and fixed)
+
+Since 2026-12-29 `fingers.cpp` wrote its calm-hands number as `"fingers":{"sway"}`, the name `fingerwall.cpp` has used since 2026-12-16 for every
+finger's gap and bend. Readers keep the last one, so the gaps were gone for Enhanced VR Presence (`Link.cs`, `GunShapes.cs`) and for
+our checks `[measured, the state file]`. The newer one is now `"calm"`.
+
+## 8. RE8-108: the stomach still, and nothing above it moved (a new way)
+
+Tefa (2026-12-06): "ethan's stomach area moves with the camera, in VR as well"; both earlier ways made the gun wobble (RE8-101).
+
+- What the game does, measured again as drawn: the head at 0 / +20 / -20 degrees: `Spine_0` -0.4 / 9.5 / -10.6, `Spine_1` 4.5 / -5.5 / 14.4,
+  `Spine_2` 0 `[verified-live 2026-12-31, simulator, n=1]`: half the head's angle into the lowest bone, the same out of the next one.
+- Why it wobbled: the old ways took the angle out of both bones, about two different up lines. In the no-game test that moves a hand by
+  up to 39 mm `[verified-numerically]`.
+- The new way (`spinemath.h`, `spinestill.cpp`): only `Spine_0` is turned back. `Spine_1` is not turned "back by an angle", it is PUT where it stood in
+  the world, place and turn, worked out from the lower bone's old and new stand. So nothing above it can be carried, whatever the
+  angle is. No-game test, 10,000 stands: the hand moves 0.0003 mm, the belly's front up to 30 mm `[verified-numerically 2026-12-31]`.
+- The script's try of 2026-11-29 (`"spine": 2`) is out. `bodyplace.json` `"spine"`: 1 = on, 0 = off; `off-live.txt` `spinestill` flips it in play.

@@ -6,6 +6,8 @@
 #include "bridge.h"
 #include "jointwriter.h"
 #include "ready.h"
+#include "spinemath.h"
+#include "switches.h"
 
 namespace vr8::spinestill {
 
@@ -21,11 +23,34 @@ bool g_looked = false, g_missing_told = false;
 bool g_script_told = false;                 // the last answer of the bridge's S_SPINE_SCRIPT that was logged
 unsigned g_generation = 0;
 
-Quat mul(const Quat& a, const Quat& b) {
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+// 2026-12-31: what each bone held and what we made of it. The motion writes the turns anew every frame, but a frame may be drawn twice, and
+// nothing says it writes the upper bone's PLACE: what still stands as we left it is not the motion's, its old value is
+struct Kept { posemath::Pose base, out; bool ours = false; };
+Kept g_low, g_up;
+float g_angle = 0.0f;                       // taken out this frame, radians (the state file)
+constexpr float SAME_TURN = 0.9999999f, SAME_PLACE_M = 1.0e-6f;
+
+Call& local_position() { static Call c("via.Joint", "get_LocalPosition", 0); return c; }
+bool same_turn(const Quat& a, const Quat& b) { return std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > SAME_TURN; }
+bool same_place(const Vec3& a, const Vec3& b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z) < SAME_PLACE_M; }
+
+bool read(MO* joint, const Kept& k, posemath::Pose& out) {
+    if (!jointwriter::read_local_rotation(joint, out.q) || !local_position().value(joint, &out.p, sizeof out.p) || !posemath::finite(out)) return false;
+    if (k.ours && same_turn(out.q, k.out.q)) out.q = k.base.q;
+    if (k.ours && same_place(out.p, k.out.p)) out.p = k.base.p;
+    return true;
 }
-Quat about_up(float angle) { return {0.0f, std::sin(angle * 0.5f), 0.0f, std::cos(angle * 0.5f)}; }
+// standing down: a place or turn of ours that nobody wrote over goes back once
+void give_back() {
+    g_angle = 0.0f;
+    if (!g_low.ours || g_lower == nullptr || g_upper == nullptr) return;
+    posemath::Pose low, up;
+    if (read(g_lower, g_low, low) && read(g_upper, g_up, up)) {
+        jointwriter::ask_local_rotation(jointwriter::Owner::SpineStill, g_lower, low.q);
+        jointwriter::ask_joint_local(jointwriter::Owner::SpineStill, g_upper, up.p, up.q);
+    }
+    g_low = g_up = Kept{};
+}
 } // namespace
 
 void pose() {
@@ -34,20 +59,18 @@ void pose() {
         g_generation = player.generation;
         g_lower = g_upper = nullptr;
         g_looked = false;
+        g_low = g_up = Kept{};
     }
-    if (player.transform == nullptr || bridge::flag(bridge::S_CUTSCENE)) return;
-    // 2026-11-29 (RE8-101): a spine turned here, after the loader's last hand solve, carries the arms with it. The
-    // script does the same two turns before that solve now and says so in this slot; bodyplace.json "spine": 1
-    // brings this late way back for a comparison in the headset.
+    if (player.transform == nullptr) return;
+    // bodyplace.json "spine": 1 = here; 0 = off; 2 = the script's try of 2026-11-29 (it carried the arms, RE8-101)
     const bool script_has_it = bridge::flag(bridge::S_SPINE_SCRIPT);
     if (script_has_it != g_script_told) {
         g_script_told = script_has_it;
-        LOGI("%s spine: %s", TAG, script_has_it ? "stands down, the script has the still stomach (or it is off)"
-                                               : "the plugin turns the stomach back, after the hand solve");
+        LOGI("%s spine: %s", TAG, script_has_it ? "stands down (bodyplace.json \"spine\"): the stomach turns with the head"
+                                               : "the stomach is held still, the bone above it stays where it is in the world");
     }
-    if (script_has_it) return;
     const float off = bodyturn::head_off();
-    if (std::fabs(off) < SMALL_RAD) return;
+    if (script_has_it || bridge::flag(bridge::S_CUTSCENE) || switches::off("spinestill") || std::fabs(off) < SMALL_RAD) { give_back(); return; }
     if (!g_looked) {
         g_looked = true;
         g_lower = jointwriter::joint_by_name(player.transform, L"Spine_0");
@@ -58,11 +81,20 @@ void pose() {
         }
     }
     if (g_lower == nullptr || g_upper == nullptr) return;
-    Quat lower{}, upper{};
-    if (!jointwriter::read_local_rotation(g_lower, lower) || !jointwriter::read_local_rotation(g_upper, upper)) return;
-    const float share = TWIST_SHARE * off;
-    jointwriter::ask_local_rotation(jointwriter::Owner::SpineStill, g_lower, mul(about_up(-share), lower));
-    jointwriter::ask_local_rotation(jointwriter::Owner::SpineStill, g_upper, mul(about_up(share), upper));
+    posemath::Pose low, up;
+    if (!read(g_lower, g_low, low) || !read(g_upper, g_up, up)) return;
+    g_angle = TWIST_SHARE * off;
+    const auto still = spinemath::still(low.q, up, g_angle);
+    g_low = {low, {low.p, still.lower}, true};
+    g_up = {up, still.upper, true};
+    jointwriter::ask_local_rotation(jointwriter::Owner::SpineStill, g_lower, still.lower);
+    jointwriter::ask_joint_local(jointwriter::Owner::SpineStill, g_upper, still.upper.p, still.upper.q);
+}
+
+std::string state_json() {
+    char t[60];
+    std::snprintf(t, sizeof t, ",\"spinestill\":{\"deg\":%.2f}", g_angle * 180.0f / 3.14159265f);
+    return t;
 }
 
 } // namespace vr8::spinestill

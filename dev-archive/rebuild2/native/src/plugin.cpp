@@ -18,7 +18,7 @@
 //   fingers      an empty hand's fingers stay still (2026-11-26)
 //   bodyturn     the body no longer turns as one chunk with the head; the walk follows the head (2026-11-26)
 //   sleephands   a hand whose controller fell asleep stays where it was (2026-11-26)
-//   spinestill   the stomach no longer turns with the head (2026-11-26)
+//   spinestill   the stomach no longer turns with the head (2026-11-26; since 2026-12-31 without moving anything above it, RE8-108)
 //   carryarms    the game's own arms held steady while Rose is carried (2026-11-26)
 //   gamearms     decides "the game's own arms are showing" (Rose); the scene list (2026-11-26, was a script)
 //   gate         THE REQUEST GATE: the only code that asks the game to start or switch something   rule 5
@@ -132,6 +132,8 @@
 #include "solids.h"
 #include "wall.h"
 
+#include <windows.h>   // DllMain
+
 using namespace vr8;
 
 namespace {
@@ -201,7 +203,7 @@ void on_prepare_rendering() {
     if (!switches::off("fingers")) fingers::pose();
     if (!switches::off("carryarms")) carryarms::pose();
     if (!switches::off("sleephands")) sleephands::pose();
-    if (!switches::off("bodyturn") && !switches::off("spinestill")) spinestill::pose();
+    if (!switches::off("bodyturn")) spinestill::pose();   // it looks at its own switch: what is ours must be given back
     if (!switches::off("doors")) doors::pose();
     if (!switches::off("kick") && !switches::off("fireclip")) kick::pose();   // 2026-12-11 (RE8-133): before every hand part: they read the kicked gun hand
     const bool boltright_on = !switches::off("boltright") && !switches::off("partmove") && !switches::off("leftgrip");
@@ -268,11 +270,18 @@ extern "C" __declspec(dllexport) bool reframework_plugin_initialize(const REFram
         return true;
     }
     LOGI("%s loaded: %s, the frame + still fingers + carry arms + body turn + sleeping hands + still spine + game arms + doors by hand + the recorders + the lean fix (measuring)", TAG, SERIES);
-    pullread::install();         // 2026-12-31 (RE8-210): how far each trigger is pulled; NOW: praydog's layer names its controls to the headset once, soon after this
+    pullread::install();         // 2026-12-31 (RE8-210): how far each trigger is pulled; its work was done in DllMain below, this says so
     gamevalues::start(SERIES);   // 2026-12-11 (DRK-039): the MCP Game Bridge: the tuning files' numbers by name
     param->functions->on_pre_application_entry("UpdateBehavior", []() { on_update(); });
     param->functions->on_post_application_entry("UpdateHID", []() { menubutton::hid(); });   // 2026-12-25 (RE8-256): the press is there only now
     param->functions->on_post_application_entry("PrepareRendering", []() { on_prepare_rendering(); });
     param->functions->on_post_application_entry("LockScene", []() { on_lock_scene(); });
     return true;
+}
+
+// 2026-12-31 (RE8-210): the one thing that cannot wait for the start above: praydog's layer names its controls to the headset once, and
+// that is sometimes over before our start. No file, no log, no game call here (Windows holds its loader lock)
+BOOL WINAPI DllMain(HINSTANCE, DWORD why, LPVOID) {
+    if (why == DLL_PROCESS_ATTACH) vr8::pullread::early();
+    return TRUE;
 }

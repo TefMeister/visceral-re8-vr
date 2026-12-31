@@ -2,6 +2,7 @@
 #define _CRT_SECURE_NO_WARNINGS   // the state and learned files use plain C file calls (as leftgrip.cpp does)
 #include "puppet.h"
 
+#include "spinestill.h"
 #include "steadylight.h"
 #include "accuracy.h"
 #include "solids.h"
@@ -439,6 +440,7 @@ void write_state() {
     out += fingers::state_json();       // 2026-12-29 (RE8-228)
     out += scopelens::state_json();     // 2026-12-29 (RE8-345)
     out += steadylight::state_json();   // 2026-12-29 (RE8-236)
+    out += spinestill::state_json();    // 2026-12-31 (RE8-108)
     out += accuracy::state_json();   // 2026-12-26 (RE8-230): the hold, the speed class, the last shot's angle
     out += holsters::state_json();   // 2026-12-17 (RE8-160): the holster spot the right hand is in
     std::snprintf(buf, sizeof buf, ",\"c2t\":[%.5f,%.5f,%.5f],\"c2t_ok\":%s,\"t\":%.2f}\n", g_c2t.x, g_c2t.y, g_c2t.z, g_c2t_ok ? "true" : "false", now);

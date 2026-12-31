@@ -115,6 +115,14 @@ if(MSVC)
     target_compile_options(walltest PRIVATE /utf-8 /W4)
 endif()
 
+# the stomach still, nothing above it moved (RE8-108): the shipped src/spinemath.h, no game
+add_executable(spinetest EXCLUDE_FROM_ALL tests/spinetest.cpp)
+target_include_directories(spinetest PRIVATE include src)
+target_compile_definitions(spinetest PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+if(MSVC)
+    target_compile_options(spinetest PRIVATE /utf-8 /wd4267 /wd4189)
+endif()
+
 # fingers that give way sideways (RE8-170): the shipped src/spreadmath.h, two hands made of numbers, no game
 add_executable(spreadtest EXCLUDE_FROM_ALL tests/spreadtest.cpp)
 if(MSVC)

@@ -105,7 +105,7 @@ float still_for(MO* transform) {
 
 std::string state_json() {
     char b[60];
-    std::snprintf(b, sizeof b, ",\"fingers\":{\"sway\":%.2f}", g_sway_k);
+    std::snprintf(b, sizeof b, ",\"calm\":{\"sway\":%.2f}", g_sway_k);
     return b;
 }
 

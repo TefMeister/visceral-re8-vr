@@ -106,3 +106,4 @@ RT-102	2026-12-30 21:49	2026-12-31 02:22	secondgun	spare.cpp	pass	PASS
 RT-103	2026-12-30 21:49	2026-12-31 02:23	sparework	spare.cpp	pass	PASS
 RT-104	2026-12-30 21:49	2026-12-31 02:24	sparework empty	spare.cpp	pass	PASS
 RT-105	2026-12-30 21:49	2026-12-31 02:27	spareshot	spare.cpp; sparefire.cpp; sparefire.h	pass	PASS
+RT-107	2026-12-30 21:49	2026-12-31 02:52	spareaside	spare.cpp	pass	PASS
