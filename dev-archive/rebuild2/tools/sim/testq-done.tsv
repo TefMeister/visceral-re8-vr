@@ -141,3 +141,32 @@ RT-137	2026-12-31 05:04	2026-12-31 05:12	sparework empty	backspots.cpp; backspot
 RT-138	2026-12-31 05:04	2026-12-31 05:13	spareshot	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	pass	PASS
 RT-139	2026-12-31 05:04	2026-12-31 05:13	spareshot lemi	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	pass	PASS
 RT-140	2026-12-31 05:04	2026-12-31 05:19	spareaside	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-141	2026-12-31 05:04	2026-12-31 05:19	sparescene	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-142	2026-12-31 05:04	2026-12-31 05:20	spareload	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-143	2026-12-31 05:04	2026-12-31 05:21	calmround	fingers.cpp; fingers.h	pass	PASS (0 fail)
+RT-144	2026-12-31 05:04	2026-12-31 05:24	magseen LEMI M1911 SYG-12	gun.cpp; gun.h; magrelease.h; reload.cpp; reloadstate.h; sides.h	pass	PASS (0 fail)
+RT-147	2026-12-31 05:04	2026-12-31 05:24	seconds right_hip	holsters.cpp	pass	PASS
+RT-148	2026-12-31 05:04	2026-12-31 05:25	seconds left_shoulder	holsters.cpp	pass	PASS
+RT-149	2026-12-31 05:04	2026-12-31 05:25	playround bombhip 1042576120	holsters.cpp	pass	PASS
+RT-150	2026-12-31 05:04	2026-12-31 05:26	playround holsters	holsters.cpp	pass	PASS
+RT-151	2026-12-31 05:04	2026-12-31 05:28	potround swap	holsters.cpp; magrelease.h; reload.cpp; reloadstate.h	pass	PASS: every sum stayed
+RT-153	2026-12-31 05:04	2026-12-31 05:29	sparemany	kick.cpp; sparefire.cpp	pass	PASS
+RT-154	2026-12-31 05:04	2026-12-31 05:30	spareround M1911	magrelease.h; reload.cpp; reloadstate.h	pass	PASS
+RT-155	2026-12-31 05:04	2026-12-31 05:31	rackround LEMI empty	magrelease.h; reload.cpp; reloadstate.h; sides.h	pass	PASS (kept 10, the part shut after the rack: True)
+RT-156	2026-12-31 05:04	2026-12-31 05:31	maground LEMI F2	magrelease.h; reload.cpp; reloadstate.h; sides.h	pass	2 of 2 pass
+RT-157	2026-12-31 05:04	2026-12-31 05:32	slowpull LEMI F2	magrelease.h; reload.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-158	2026-12-31 05:04	2026-12-31 05:34	slowpull worn LEMI F2	magrelease.h; reload.cpp; reloadstate.h	pass	PASS (2 of 2)
+RT-159	2026-12-31 05:04	2026-12-31 05:35	gripround	sides.h	pass	PASS: 24 of 24 pass
+RT-160	2026-12-31 05:04	2026-12-31 05:37	optround	smoothgate.cpp	pass	PASS
+RT-161	2026-12-31 05:04	2026-12-31 05:39	steerround F2 M1897 LEMI	steer.cpp	pass	3 of 3 pass
+RT-162	2026-12-31 05:04	2026-12-31 05:40	steerround F2:mag	steer.cpp	pass	1 of 1 pass
+RT-163	2026-12-31 05:04	2026-12-31 05:41	pumpround W870	steer.cpp	pass	PASS (shots 0, 0, 1; pumped True)
+RT-164	2026-12-31 05:04	2026-12-31 05:42	boltrightround	steer.cpp	pass	PASS
+RT-165	2026-12-31 05:09	2026-12-31 05:42	pullround	its reader stops with the check now (2026-12-31)	pass	PASS
+RT-166	2026-12-31 05:09	2026-12-31 05:42	stomachround	its reader stops with the check now; holsters and backspots changed	pass	PASS
+RT-167	2026-12-31 05:11	2026-12-31 05:46	leftyload	RE8-274 a gun change and a loaded save	pass	PASS
+RT-168	2026-12-31 05:11	2026-12-31 05:47	leftyround V61	RE8-274 the other guns of the first form	pass	PASS
+RT-169	2026-12-31 05:11	2026-12-31 05:48	leftyround USM-AI	RE8-274 the other guns of the first form	pass	PASS
+RT-170	2026-12-31 05:11	2026-12-31 05:49	leftyround Samurai	RE8-274 the other guns of the first form	pass	PASS
+RT-171	2026-12-31 05:11	2026-12-31 05:50	leftyround WCX	RE8-274 the other guns of the first form	pass	PASS
+RT-172	2026-12-31 05:11	2026-12-31 05:53	leftyround Dragoon	RE8-274 the other guns of the first form	pass	PASS

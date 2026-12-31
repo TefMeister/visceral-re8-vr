@@ -20,6 +20,7 @@ FILE = os.path.join(evp.DATA, "handed.txt")
 ARGS = sys.argv[1:]; EMPTY = "empty" in ARGS; NAMES = {g[0]: g[1] for g in M.GUNS}
 GUN = next((a for a in ARGS if a in NAMES), "LEMI"); FOLDER = next((a for a in ARGS if a != "empty" and a not in NAMES), None)
 LONG = ("SYG-12", "WCX", "Dragoon")
+ONE = 3 if GUN == "Dragoon" else 1      # rounds for one short tap: the Dragoon fires on by itself (2 in 0.12 s, in either hand)
 AWAY, POUCH = [0.32, 1.25, -0.30], [0.20, 1.08, -0.02]
 LUA = r"""
 local function read()
@@ -70,13 +71,13 @@ def main():
     print("      the %s loaded: %s" % (GUN, R.load(0 if EMPTY else 4))); time.sleep(1.2)
     s = evp.fresh_state(); d_right, grip = away(s, "rhand_w"), fingers()
     say("left"); h = wait_hung(True); G.mirrored_hold(); W.right(AWAY); time.sleep(0.5); s = evp.fresh_state(); d_left = away(s, "lhand_w")
-    if not P.check(h.get("hung") is True and abs(d_left - d_right) < 1.0 and s.get("gunname") == GUN, "hung: %s, %.1f cm from the left wrist (it was %.1f from the right one), the mod's gun '%s'" % (h, d_left, d_right, s.get("gunname"))): return
+    if not P.check(h.get("hung") is True and abs(d_left - d_right) < 1.0 and s.get("gun") == next(g[2] for g in M.GUNS if g[0] == GUN), "hung: %s, %.1f cm from the left wrist (it was %.1f from the right one), the mod's gun '%s'" % (h, d_left, d_right, s.get("gunname"))): return
     now = fingers(); G.picture(FOLDER, "hung"); mirror = lambda q: [q[0], -q[1], -q[2], q[3]]
     worst = max((off_deg(now[("L", f)], mirror(grip[("R", f)])), f) for h_, f in grip if h_ == "R")
     P.check(worst[0] < 12, "fingers: the left hand's stand as the right one's did, mirrored; the furthest %.1f degrees (%s)" % worst)
     if not EMPTY:
         a = rounds(); n0 = P.log_len(); pull("lt"); b = rounds(); time.sleep(0.6); pull("rt"); c = rounds()
-        P.check(b == a - 1 and c == b, "fires: LT %d -> %d, then RT %d -> %d | %s" % (a, b, b, c, " / ".join(l[:90] for l in P.log_since(n0, "kick:")[:2])))
+        P.check(1 <= a - b <= ONE and c == b, "fires: LT %d -> %d, then RT %d -> %d | %s" % (a, b, b, c, " / ".join(l[:90] for l in P.log_since(n0, "kick:")[:2])))
     m = R.hand_map(); G.mirrored_hold(); W.right(AWAY)
     if GUN in LONG:      # magrelease.h: a long gun's: the working hand on the magazine, its own trigger; then the hand away and open: it falls
         n0 = P.log_len(); _, off = W.steer(m, "mag", 0.4); R.pup("set", "rg=1"); time.sleep(0.8); on = evp.fresh_state().get("dock"); pull("rt"); st = W.mag_state()
@@ -102,7 +103,7 @@ def main():
         x, y, z = P.spots()[W.LEMI_SPOT]; s, said = left_at([-x, y, z]); s2, said2 = left_at([-x, y, z]); h = wait_hung(True, 5.0); s2 = evp.fresh_state()
         P.check(not s.get("gun") and s2.get("gunname") == "LEMI" and h.get("hung") is True and away(s2, "lhand_w") < d_right + 1.0, "holster: LG at the left shoulder: in hand '%s', again: '%s', hung %s, %.1f cm from the left wrist | %s" % (s.get("gunname") or "", s2.get("gunname"), h.get("hung"), away(s2, "lhand_w") if s2.get("gun") else -1, " / ".join(l[:100] for l in (said + said2)[:3])))
     say("right"); h = wait_hung(False); R.pup("hold", "village"); time.sleep(1.2); s = evp.fresh_state(); a = rounds(); pull("lt"); b = rounds(); pull("rt"); c = rounds(); G.picture(FOLDER, "right_again")
-    P.check(h.get("hung") is False and abs(away(s, "rhand_w") - d_right) < 1.0 and b == a and c == b - 1, "right: %.1f cm from the right wrist; LT %d -> %d, RT %d -> %d" % (away(s, "rhand_w"), a, b, b, c))
+    P.check(h.get("hung") is False and abs(away(s, "rhand_w") - d_right) < 1.0 and b == a and 1 <= b - c <= ONE, "right: %.1f cm from the right wrist; LT %d -> %d, RT %d -> %d" % (away(s, "rhand_w"), a, b, b, c))
 
 if __name__ == "__main__":
     was = open(FILE).read() if os.path.exists(FILE) else None

@@ -195,3 +195,24 @@ hand against walls; steering; what the headset shows. Everything in section 12's
 - **Two runs with 1,223 and 2,152 `getComponent` errors: OUR TEST SCRIPT.** `pullround.py`'s reader stayed in the game after its check and, with no gun in hand, asked every frame for a type Village does not have. Mended: it
   skips a missing type, and `pullround`, `leftyround` and `stomachround` take their readers out when they end.
 - 2026-12-31 02:47:17: `PlayerWeaponChange.equipWeapon` threw once (`NullReferenceException`): the robot asked for the LEMI one minute after the start, before the player was set up. The gun came on the next ask. n=1.
+
+## 17. The left-handed library breaks nothing right-handed `[verified-live 2026-12-31, simulator, n=1 each]`
+
+Library `786df073a11ff752` with no `handed.txt`: all 31 right-handed checks the change could touch PASS (RT-130 to RT-166: trip, accround, medround, healgrab, secondgun, sparework, spareshot, spareaside,
+sparescene, spareload, sparemany, calmround, magseen, seconds, playround bombhip / holsters, potround swap, spareround, rackround LEMI empty, maground, slowpull, gripround, optround, steerround, pumpround,
+boltrightround, pullround, stomachround).
+
+`leftyload.py`: the LEMI on the left, the F2 after it (a bolt: not of the first form) stays in the right hand and RT is its trigger, the LEMI hangs left again, a save loaded with the gun on the left: it hangs there
+again, LT fires, RT does not. In the one frame in which the old player is taken down four calls throw, with the gun on either side (05:20 right-handed, 05:43 left-handed): the usual ones of a load.
+
+Two checks were mended, not the mod: `spareaside` met a LEMI that the check before had fired empty; `leftyload` asked the F2 for a shot while its bolt was due (it clicks, as it should).
+
+## 18. All eight guns of the first form, and the numbered build b327 `[verified-live 2026-12-31, simulator, n=1 per gun, LEMI n=2]`
+
+`leftyround.py` PASS: LEMI (loaded and empty), M1911, V61, USM-AI, Samurai Edge, WCX, Dragoon, SYG-12; `leftyload.py` PASS. The Dragoon fires two rounds in a 0.12 s tap in either hand (it fires on by itself): the check allows
+that now, and asks for the gun by its number, not its name. The last LEMI row and `leftyload` ran after section 17 was written.
+
+- **b327** (v0.1.0-b321, library `786df073a11ff752`) = b326 + the left-handed profile's first form, off by default. Saved, NOT installed. The full reload suite was not played on it.
+- **b326** (v0.1.0-b320, library `b1fa3f325a2f2f88`) is back in the game folder for Tefa's wear, checked by its hash.
+
+Not looked at with the gun on the left: a cutscene, a door, enemies, two guns drawn quickly one after the other, steering, the round counter's side, and any of it in the real headset.

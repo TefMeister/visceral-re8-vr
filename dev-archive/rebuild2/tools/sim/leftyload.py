@@ -1,6 +1,6 @@
 """leftyload.py -- RE8-274 (2026-12-31): THE LEFT-HANDED PROFILE OVER A GUN CHANGE AND A LOADED SAVE, by the robot. About a minute and a half.
     python leftyload.py
-  other    the F2 (a bolt: not a gun of the first form) stays in the RIGHT hand and RT fires it, handed.txt on "left"
+  other    the F2 (a bolt: not a gun of the first form) stays in the RIGHT hand and RT is its trigger (a dry click: its bolt is due after the loading), LT is not; handed.txt on "left"
   back     the LEMI after it hangs on the left hand again, LT fires it
   save     Restart from the pause menu (restart_save.py) with the gun on the left: after the load it hangs there again, as far from the wrist, LT fires, RT does not
 Nothing is written over a save. Needs what leftyround.py needs.
@@ -18,8 +18,8 @@ def main():
     R.load(5); time.sleep(1.0); L.say("left"); h = L.wait_hung(True); G.mirrored_hold(); s = evp.fresh_state(); d0 = L.away(s, "lhand_w")
     if not P.check(h.get("hung") is True, "the LEMI hangs on the left hand, %.1f cm: %s" % (d0, h)): return
     if P.gun(F2, 5.0):
-        R.load(3); time.sleep(1.0); h = L.wait_hung(False); s = evp.fresh_state(); a, b = fires("rt"); time.sleep(1.5)
-        P.check(h.get("hung") is False and L.away(s, "rhand_w") < 25 and b == a - 1, "other: the F2: hung %s ('%s'), %.1f cm from the right wrist, RT %d -> %d" % (h.get("hung"), h.get("why"), L.away(s, "rhand_w"), a, b))
+        R.load(3); time.sleep(1.0); h = L.wait_hung(False); s = evp.fresh_state(); n0 = P.log_len(); L.pull("lt"); left = P.log_since(n0, "dryclick:", "kick:"); n0 = P.log_len(); L.pull("rt"); right = P.log_since(n0, "dryclick:", "kick:")
+        P.check(h.get("hung") is False and L.away(s, "rhand_w") < 25 and not left and right, "other: the F2, its bolt due: hung %s ('%s'), %.1f cm from the right wrist, LT: %s, RT: %s" % (h.get("hung"), h.get("why"), L.away(s, "rhand_w"), left[:1] or "nothing", [l[:70] for l in right[:1]]))
     if not P.gun(G.LEMI, 5.0): return
     h = L.wait_hung(True); G.mirrored_hold(); s = evp.fresh_state(); a, b = fires("lt")
     P.check(h.get("hung") is True and abs(L.away(s, "lhand_w") - d0) < 1.0 and b == a - 1, "back: the LEMI: hung %s, %.1f cm from the left wrist, LT %d -> %d" % (h.get("hung"), L.away(s, "lhand_w"), a, b)); n0 = P.log_len()
