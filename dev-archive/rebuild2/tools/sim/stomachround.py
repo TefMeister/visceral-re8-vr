@@ -3,6 +3,8 @@
 Tefa: "ethan's stomach area moves with the camera, in VR as well". The pretend head turns 20 degrees left and right (inside the body's free zone, so
 the body stays); Spine_0 and Spine_1, the chest, both hands and the gun are read as drawn (LockScene), in the player's own frame:
   still    with it on, Spine_0's turn stays within 2 degrees while the head goes from side to side (off: it follows by about half)
+  walk     the old ways' wobble showed only on the move (RE8-101): two seconds of walking with the head 20 degrees off, once with it on, once off:
+           picture by picture the right hand's bone against the point the arm was solved to; on must be no worse than off
   hands    at each head angle the part is switched off and on again (off-live.txt): chest, hands and gun stand at the same place, under a millimetre
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi, probe.py in); the app closed.
 """
@@ -45,6 +47,29 @@ def look():
     if not sets: return None
     mid = lambda a: sorted(a)[len(a) // 2]
     return {n: ([mid([s[n][0][k] for s in sets]) for k in range(3)], sets[-1][n][1], mid([(s[n][2] + 180) % 360 - 180 for s in sets])) for n in sets[0]}
+WALK = r"""
+local function read()
+    local v = rawget(_G, "re8vr"); local tf = v and v.transform; local ik = v and v.right_hand_ik; if not tf or not ik then return end
+    local t = ik:get_field("Target"); local j = tf:call("getJointByName", "R_Hand"); if not t or not j then return end
+    local a, b, s = t:call("get_Position"), j:call("get_Position"), tf:call("get_Position")
+    local w = P.keep.stomach_walk; if #w < 400 then w[#w + 1] = string.format("W %.3f %.3f %.3f %.4f %.4f", (b.x - a.x) * 1000, (b.y - a.y) * 1000, (b.z - a.z) * 1000, s.x, s.z) end
+end
+if not P.keep.stomach_walk_on then
+    P.keep.stomach_walk_on = true
+    re.on_application_entry("LockScene", function() if P.keep.stomach_walk then pcall(P.keep.stomach_walk_read) end end)
+end
+P.keep.stomach_walk_read = read
+local old = P.keep.stomach_walk; P.keep.stomach_walk = nil
+if "GO" == "GO" then P.keep.stomach_walk = {} end
+return old and table.concat(old, "\n") or "nothing yet"
+"""
+def walk(stick):
+    """two seconds of walking; the widest and the usual distance of the hand from its point, mm, and how far the player went, m"""
+    probe.run(WALK); R.pup("set", "lstick=0,%.2f" % stick); time.sleep(1.6); R.pup("set", "lstick=0,0"); time.sleep(0.3)
+    rows = [[float(x) for x in l.split()[1:]] for l in probe.run(WALK.replace('"GO" == "GO"', '"GO" == "NO"')).splitlines() if l.startswith("W ")]
+    if len(rows) < 10: return None
+    d = sorted(math.sqrt(r[0] ** 2 + r[1] ** 2 + r[2] ** 2) for r in rows); step = max(math.dist(a[:3], b[:3]) for a, b in zip(rows, rows[1:]))
+    return len(rows), d[len(d) // 2], d[-1], step, math.dist(rows[0][3:], rows[-1][3:])
 def mm(a, b): return 1000 * math.dist(a[0], b[0])
 def turn_deg(a, b): return 2 * math.degrees(math.acos(min(1.0, abs(sum(x * y for x, y in zip(a[1], b[1]))))))
 def head(deg): evp.head([0.0, 1.7, 0.0, deg, 0.0]); time.sleep(1.1)
@@ -62,6 +87,11 @@ def main(measure):
     P.check(max(on.values()) - min(on.values()) < 2.0 and max(off.values()) - min(off.values()) > 8, "still: with the head from side to side Spine_0 goes %.1f degrees, switched off %.1f" % (max(on.values()) - min(on.values()), max(off.values()) - min(off.values())))
     w = max(moved, key=lambda m: m[1]); t = max(moved, key=lambda m: m[3])
     P.check(w[1] < 1.0 + w[2] and w[1] < 3.0 and t[3] < 0.6, "hands: on against off the furthest move is %.2f mm (%s, head %d; on against on again %.2f mm), the widest turn %.2f degrees (%s)" % (w[1], w[4], w[5], w[2], t[3], t[4]))
+
+    head(20); on_w = walk(-0.8); head(20); switch(True); off_w = walk(0.8); switch(False)
+    if P.check(bool(on_w and off_w), "walk: both walks were recorded"):
+        say = lambda w: "%d pictures, usually %.2f mm, at most %.2f, the widest jump %.2f, %.2f m gone" % w
+        P.check(on_w[4] > 0.3 and on_w[2] < off_w[2] + 1.0 and on_w[3] < off_w[3] + 1.0, "walk: on: " + say(on_w) + " | off: " + say(off_w))
 
 if __name__ == "__main__":
     R.pup("set", "wobble=0")

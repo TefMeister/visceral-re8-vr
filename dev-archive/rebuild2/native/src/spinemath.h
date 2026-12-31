@@ -25,4 +25,17 @@ inline Still still(Quat lower, const Pose& upper, float angle) {
     return out;
 }
 
+inline float wrap(float a) { while (a > 3.14159265f) a -= 6.2831853f; while (a < -3.14159265f) a += 6.2831853f; return a; }
+// how far a bone is turned about its parent's up line, radians
+inline float twist(Quat q) { return wrap(2.0f * std::atan2(q.y, q.w)); }
+// THE GAME'S OWN SHARE. It turns the lowest bone by half the angle from the body to the camera, all the way round [measured 2026-12-31,
+// simulator, the fly camera at 20, 45, 90, 150, 180, -45, -90 degrees: 9.7, 22.4, 44.8, 74.7, -89.9, -22.7, -44.9]. Near straight behind, the
+// half angle may be the one or the other way round (90 or -90): the one the bone really stands at is meant
+inline float game_share(Quat lower, float camera_off_body) {
+    const float half = 0.5f * wrap(camera_off_body), other = half > 0.0f ? half - 3.14159265f : half + 3.14159265f, at = twist(lower);
+    return std::fabs(wrap(at - half)) <= std::fabs(wrap(at - other)) ? half : other;
+}
+// the way a thing looks, level, radians: its own z line (the body's) or against it (the camera looks along its -z)
+inline float yaw_of(Quat q, bool against) { const Vec3 z = rotate(q, {0, 0, against ? -1.0f : 1.0f}); return std::atan2(z.x, z.z); }
+
 } // namespace vr8::spinemath

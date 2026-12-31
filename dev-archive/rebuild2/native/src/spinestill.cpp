@@ -13,8 +13,6 @@ namespace vr8::spinestill {
 
 namespace {
 // ---- the named numbers ------------------------------------------------------------------------------------------
-constexpr float TWIST_SHARE = 0.5f;         // the lower spine turns by this much of the head's angle off the body
-                                            // [measured 2026-11-26, spinestill.h]
 constexpr float SMALL_RAD = 0.003f;         // under this (about 0.2 degrees) nothing is asked
 
 MO* g_lower = nullptr;                      // Spine_0: turned toward the view
@@ -31,6 +29,7 @@ float g_angle = 0.0f;                       // taken out this frame, radians (th
 constexpr float SAME_TURN = 0.9999999f, SAME_PLACE_M = 1.0e-6f;
 
 Call& local_position() { static Call c("via.Joint", "get_LocalPosition", 0); return c; }
+Call& turn_of() { static Call c("via.Transform", "get_Rotation", 0); return c; }
 bool same_turn(const Quat& a, const Quat& b) { return std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > SAME_TURN; }
 bool same_place(const Vec3& a, const Vec3& b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z) < SAME_PLACE_M; }
 
@@ -69,7 +68,13 @@ void pose() {
         LOGI("%s spine: %s", TAG, script_has_it ? "stands down (bodyplace.json \"spine\"): the stomach turns with the head"
                                                : "the stomach is held still, the bone above it stays where it is in the world");
     }
-    const float off = bodyturn::head_off();
+    float off = bodyturn::head_off();
+    if (bridge::flag(bridge::S_FLY)) {          // the app's fly camera (RE8-108): the game turns the stomach after THAT one; the head's own angle stands still
+        Quat cam{}, body{};
+        MO* camera = ready::camera_transform();
+        off = camera != nullptr && turn_of().value(camera, &cam, sizeof cam) && turn_of().value(player.transform, &body, sizeof body) && std::isfinite(cam.w) && std::isfinite(body.w)
+                  ? spinemath::wrap(spinemath::yaw_of(cam, true) - spinemath::yaw_of(body, false)) : 0.0f;
+    }
     if (script_has_it || bridge::flag(bridge::S_CUTSCENE) || switches::off("spinestill") || std::fabs(off) < SMALL_RAD) { give_back(); return; }
     if (!g_looked) {
         g_looked = true;
@@ -83,7 +88,7 @@ void pose() {
     if (g_lower == nullptr || g_upper == nullptr) return;
     posemath::Pose low, up;
     if (!read(g_lower, g_low, low) || !read(g_upper, g_up, up)) return;
-    g_angle = TWIST_SHARE * off;
+    g_angle = spinemath::game_share(low.q, off);
     const auto still = spinemath::still(low.q, up, g_angle);
     g_low = {low, {low.p, still.lower}, true};
     g_up = {up, still.upper, true};

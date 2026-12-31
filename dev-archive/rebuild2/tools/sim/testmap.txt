@@ -45,5 +45,7 @@ scopelens.*                                   -> none
 sparefire.*, kick.*                          -> spareshot; spareshot lemi; sparemany; accround    # 2026-12-30 (RE8-273)
 gun.*, gamevalues.*                         -> magseen LEMI M1911 SYG-12; playround trip; secondgun    # 2026-12-30: which gun is described, for which hand
 trigger.*                                   -> pullround; spareshot                 # 2026-12-30: the finger on the trigger, each hand
-pullread.*, pullmath.h, xrmini.h            -> pullround; spareshot; holsters; optround    # 2026-12-31 (RE8-210): every press of a trigger passes through it
+pullread.*, pullmath.h, xrmini.h            -> pullround; spareshot; playround holsters; optround    # 2026-12-31 (RE8-210): every press of a trigger passes through it
 gate.*                                      -> none    # 2026-12-30: a new kind of request is one name in a list; every check goes through the gate
+spinestill.*, spinemath.h                    -> stomachround    # 2026-12-31 (RE8-108): the stomach still, nothing above it moved
+pullround.py, spreadround.py, stomachround.py, restart_save.py -> none

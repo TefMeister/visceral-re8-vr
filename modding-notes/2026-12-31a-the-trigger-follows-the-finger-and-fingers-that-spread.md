@@ -103,3 +103,31 @@ Tefa (2026-12-06): "ethan's stomach area moves with the camera, in VR as well"; 
   the world, place and turn, worked out from the lower bone's old and new stand. So nothing above it can be carried, whatever the
   angle is. No-game test, 10,000 stands: the hand moves 0.0003 mm, the belly's front up to 30 mm `[verified-numerically 2026-12-31]`.
 - The script's try of 2026-11-29 (`"spine": 2`) is out. `bodyplace.json` `"spine"`: 1 = on, 0 = off; `off-live.txt` `spinestill` flips it in play.
+
+### In the game
+
+`stomachround.py` on `3e1fd3a03814690c` `[verified-live 2026-12-31, simulator, n=2]`, all PASS: the head from side to side by 20 degrees, `Spine_0` goes
+0.2 degrees (20.0 with the part switched off); chest, both hands on against off: 0.01 mm at the furthest, as much as two readings of the same stand
+differ. Walking with the head 20 degrees off, where the old ways wobbled: the hand is 0.01 mm from its point with it on and with it off, the widest
+jump from picture to picture 0.03 mm both ways. So the fault of RE8-101 cannot be seen in any number here. Tefa's eyes in the headset decide.
+
+The fly camera: the game turns the stomach after THAT camera, by half its angle, all the way round (at 90 degrees 44.8, at 180 the coat is
+wrung to -89.9) `[measured 2026-12-31, simulator]`; our own head angle stands still meanwhile, so the first form did nothing there. The angle is now read off the
+camera itself while the fly camera is on (`spinemath::game_share`).
+
+## 9. RE8-274, the trial of the short way for the left-handed profile: IT WORKS
+
+`mainleft.py` `[verified-live 2026-12-31, simulator, n=1]`: the LEMI, the game's own right-hand weapon, re-parented from `R_Wep` to `L_Wep` with its place mirrored:
+
+- hangs: 9.1 cm from the left hand, the same as it was from the right one, three looks in three seconds: the game does not put it back.
+- fires: RT, 4 -> 3 rounds, the bullet 1.06 degrees off the barrel in the LEFT hand (the accuracy's own cone, 1.25); the smoke and the kick run.
+- back on the right hand: as before.
+
+So the main gun can stay the game's right-hand weapon in everything, and only its body changes hands. Section 17 of note `2026-12-30a` is the list of
+what the script layer then needs (four small places), and `sides::gun_is_in(true)` with the mirrored zones is what the plugin needs.
+Not tried: a gun change, a save loaded, a cutscene, a reload with the gun on the left.
+
+## 10. Checks mended
+
+`restart_save.py` read the "load the last save?" screen once, 2 seconds after the press; on the busy PC it was still fading in (RT-109's fail was this, no load
+was asked for). It now waits up to 4 seconds for the lit answer, and keeps a picture when it stops.

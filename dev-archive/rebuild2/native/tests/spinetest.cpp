@@ -43,6 +43,19 @@ int main() {
     const Pose p1{{0, 0.12f, 0.01f}, {0, 0, 0, 1}};
     const auto none = spinemath::still({0, 0, 0, 1}, p1, 0.0f);
     is(mm(none.upper.p, p1.p) < 1e-4f && none.lower.w > 0.999999f, "no angle: nothing is changed");
+    // the game's share, the fly camera all the way round, the bone's own small turn on top
+    bool share = true;
+    for (int deg = -179; deg <= 179; ++deg) {
+        const float off = (float)deg * 3.14159265f / 180.0f, half = 0.5f * off;
+        for (float own : {-6.0f, 0.0f, 6.0f})
+            for (float flip : {0.0f, 180.0f}) {
+                if (flip != 0.0f && std::abs(deg) < 170) continue;                 // only near straight behind may it stand the other way round
+                const Quat lower = posemath::qmul(posemath::axis_turn({0, 1, 0}, (half * 180.0f / 3.14159265f) + flip), posemath::axis_turn({0, 1, 0}, own));
+                const float left = spinemath::twist(posemath::qmul(posemath::axis_turn({0, 1, 0}, -spinemath::game_share(lower, off) * 180.0f / 3.14159265f), lower));
+                share = share && std::fabs(left * 180.0f / 3.14159265f - own) < 0.05f;
+            }
+    }
+    is(share, "the fly camera at any angle: what is left in the bone is its own turn");
     std::printf("spinetest: %d checks, %d failed\n", n, bad);
     return bad ? 1 : 0;
 }

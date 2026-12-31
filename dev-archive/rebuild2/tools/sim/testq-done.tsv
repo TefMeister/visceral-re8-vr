@@ -107,3 +107,5 @@ RT-103	2026-12-30 21:49	2026-12-31 02:23	sparework	spare.cpp	pass	PASS
 RT-104	2026-12-30 21:49	2026-12-31 02:24	sparework empty	spare.cpp	pass	PASS
 RT-105	2026-12-30 21:49	2026-12-31 02:27	spareshot	spare.cpp; sparefire.cpp; sparefire.h	pass	PASS
 RT-107	2026-12-30 21:49	2026-12-31 02:52	spareaside	spare.cpp	pass	PASS
+RT-128	2026-12-31 03:02	2026-12-31 03:02	magseen LEMI	puppet.cpp	dropped	RT-120 plays the same check with two guns more
+RT-126	2026-12-31 03:02	2026-12-31 03:02	holsters	pullmath.h; pullread.cpp; pullread.h; xrmini.h	dropped	the map named it wrongly: it is playround holsters
