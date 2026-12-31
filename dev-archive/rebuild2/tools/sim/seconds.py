@@ -4,13 +4,12 @@ Bombs, mines and a med drink are put in the case first (the throwaway church sav
     python seconds.py right_hip | right_shoulder | left_shoulder      what second_items.txt gives there. With the spot's own gun in the hand a
         long press gives the second thing at once (F-729); RG kept down 2 s: it is neither aimed nor thrown; a short press swaps it for the
         spot's gun, a long one puts it away; an empty hand's long press gives it too; RG and at once a pull out of the spot = the main weapon
-    python seconds.py back [picture folder]          the left back spot (the right one, the med: medround.py)
-        by each hand: the map / journal screen comes up and goes away again
+    (The left back spot had the journal until 2026-12-30: it is the spare handgun's now, tested by secondgun.py; the right one, the med: medround.py.)
 Needs Village in play on the OpenXR Simulator (puppet.py run, robot_boot_slot.sh church-lemi, probe.py in) and evp.py run. About a minute each.
 """
 import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import evp, gameshot, playround as T, probe, rackround as R
+import evp, playround as T, probe, rackround as R
 
 BOMB, MINE, MED = 1042576120, 3213662355, 1429493426
 KEYS = ["right_shoulder", "right_hip", "left_hip", "left_shoulder"]
@@ -72,27 +71,9 @@ def health(set_to=None):
     return probe.run('local p = sdk.get_managed_singleton("app.PropsManager"):get_field("<Player>k__BackingField"); local c = p:call("getComponent(System.Type)", sdk.typeof("app.PlayerStatus")) or p:call("getComponent(System.Type)", sdk.typeof("app.PlayerHealth")); if c == nil then return "H none" end return "H " .. c:get_type_definition():get_full_name()').split("H ")[-1].strip()
 
 
-PAUSED = 'return "P " .. string.format("%d", sdk.find_type_definition("app.PauseProxy"):get_field("PauseRequestBits"):get_data(nil))'
-def screen(): return probe.run('return "UP " .. tostring(sdk.get_managed_singleton("app.GUIManager"):call("isShowingGUIGroup", 0x2fcffe1c))').split("UP ")[-1].strip()
-
-
-def back(folder):
-    v = [float(x) for x in open(os.path.join(evp.DATA, "backspots.txt")).read().split()[:8]] if os.path.exists(os.path.join(evp.DATA, "backspots.txt")) else [22, -62, -30, 15, -22, -62, -30, 15]
-    at = [[v[4 * i] / 100, 1.7 + v[4 * i + 1] / 100, -v[4 * i + 2] / 100] for i in range(2)]
-    if folder: os.makedirs(folder, exist_ok=True)
-    T.gun(97158149, 1.5)
-    for hand, key in (("right", "rg"), ("left", "lg")):      # the screen: a map first, then its Files page by itself (journal.cpp); X (the left controller's) shuts it
-        n0 = T.log_len(); R.pup("glide", hand, "%.3f,%.3f,%.3f" % tuple(at[1]), "0.8"); time.sleep(1.3); R.pup("set", key + "=1"); time.sleep(0.2); R.pup("set", key + "=0")
-        for i in range(8 if folder else 1): time.sleep(0.4); folder and gameshot.grab()[0].save(os.path.join(folder, "by-the-%s-%d.png" % (hand, i)))
-        time.sleep(2.0); up = screen(); say = " / ".join(l[:170] for l in T.log_since(n0, "journal:", "backspots:"))
-        T.check(up == "true", "the left back spot by the %s hand: the journal is up (%s) | %s" % (hand, up, say)); T.check("Files page is up" in say, "... on its Files page")
-        R.pup("hold", "village"); R.pup("tap", "x", "0.12"); time.sleep(2.0); up = screen(); paused = probe.run(PAUSED).split("P ")[-1].strip()
-        T.check(up == "false" and paused == "0", "X: it is gone (%s), the game runs on (pause bits %s), in hand '%s'" % (up, paused, T.name()))
-
-
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    if what not in KEYS + ["back"] or what == "left_hip": sys.exit(__doc__)
-    try: back(sys.argv[2] if len(sys.argv) > 2 else None) if what == "back" else holster(what)
+    if what not in KEYS or what == "left_hip": sys.exit(__doc__)
+    try: holster(what)
     finally: R.pup("set", "rg=0", "lg=0", "rt=0"); R.pup("hold", "village")
     print("PASS" if not T.bad else "FAIL: %d of the checks" % len(T.bad))

@@ -615,3 +615,13 @@ half a minute after the start, not at the close `[measured, n=2]`.
 - **Is the player set up?** `app.PlayerUpdaterBase.<isSetupFinished>k__BackingField`: false for about half a minute after a load, while the player object is already there and `get_equipController` throws `[verified-live 2026-12-30, n=1]`.
 - **Which gun fires on while the trigger is held:** `app.WeaponGunCore.enableFullAuto()`: M1911 true; LEMI, M1897, F2 false `[verified-live 2026-12-30]`; M1911 6 -> 1 in 1.5 s, LEMI 6 -> 5 (n=1).
 - `re8_vr.lua` aims from the weapon's own `MuzzleJoint`, wherever it hangs `[inferred-static 2026-12-30]`.
+
+## The trigger's amount, the lower spine in the fly camera, a gun on the other hand (2026-12-31, /pd, pretend headset; note 2026-12-31a)
+
+- **REFramework asks OpenXR for both triggers as yes / no only.** `dinput8.dll` reaches `openxr_loader.dll` through a DELAY import table of 39 functions `[measured, file]`; our library, when it hooks from
+  `DllMain`, is in time for `xrCreateAction` and `xrSuggestInteractionProfileBindings` `[verified-live 2026-12-31, n=3 starts]`; from the plugin's own start call it was too late once
+  `[verified-live, n=1]`. The delay stub writes itself back over the table entry on its first call: call the library's exports, never the old entry.
+- **`Spine_0` follows the camera that DRAWS, all the way round:** in the fly camera it turns by half of that camera's angle off the body (20 -> 9.7, 45 -> 22.4, 90 -> 44.8, 150 -> 74.7, 180 -> -89.9), `Spine_1` back
+  by the same `[measured 2026-12-31, simulator]`. Turning only `Spine_0` back and putting `Spine_1` where it stood in the world leaves everything above it in place: hands 0.01 mm `[verified-live 2026-12-31, simulator, n=3]`.
+- **The right-hand weapon's object may hang on `L_Wep`:** `set_ParentJoint` once, its local place mirrored; the game does not put it back in play (three seconds, three looks), its own `shoot` fires from the muzzle
+  where it is, smoke and rounds as usual `[verified-live 2026-12-31, simulator, n=1]`. Not looked at: a gun change, a load, a scene.

@@ -162,3 +162,9 @@ right; `off.txt` `handed`. The gun stays the game's own RIGHT-hand weapon; only 
 - **The robot's check:** `tools/sim/leftyround.py` (LEMI by default; `empty` = the rack too). Not run yet when this was written.
 
 The two that were still open when section 11 was written, on the same library: optround PASS (after section 10's mend), playround holsters PASS. The queue is empty.
+
+## 13. The full suite for b326: started, broken off by low memory
+
+2026-12-31 03:31 to 03:37, library `b1fa3f325a2f2f88`: spareround M1911, caseround M1897, caseround W870, rackround LEMI empty, rackround M1911, rackround V61: PASS, 6 of 6. Then the PC ran low on
+memory (another window making 3D models beside Village) and the robot's programs were stopped: not a fault of the mod. Tefa's word for this case: "if you do run low on memory, please pause until the
+other session finishes work, then carry on". Still to play: rackround USM-AI on to potround, then b326. The installed library is not a numbered build until then.
