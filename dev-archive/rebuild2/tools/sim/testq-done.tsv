@@ -109,3 +109,10 @@ RT-105	2026-12-30 21:49	2026-12-31 02:27	spareshot	spare.cpp; sparefire.cpp; spa
 RT-107	2026-12-30 21:49	2026-12-31 02:52	spareaside	spare.cpp	pass	PASS
 RT-128	2026-12-31 03:02	2026-12-31 03:02	magseen LEMI	puppet.cpp	dropped	RT-120 plays the same check with two guns more
 RT-126	2026-12-31 03:02	2026-12-31 03:02	holsters	pullmath.h; pullread.cpp; pullread.h; xrmini.h	dropped	the map named it wrongly: it is playround holsters
+RT-109	2026-12-30 21:49	2026-12-31 03:05	spareload	spare.cpp	pass	PASS
+RT-111	2026-12-31 03:01	2026-12-31 03:06	stomachround	spinemath.h; spinestill.cpp; spinestill.h	pass	PASS
+RT-112	2026-12-31 03:02	2026-12-31 03:07	playround trip	visceral_re8_bridge.lua; gamevalues.cpp; plugin.cpp; puppet.cpp	pass	PASS
+RT-113	2026-12-31 03:02	2026-12-31 03:08	steerround F2	visceral_re8_bridge.lua; plugin.cpp	pass	1 of 1 pass
+RT-114	2026-12-31 03:02	2026-12-31 03:10	accround	visceral_re8_bridge.lua; plugin.cpp	pass	PASS (0 fail)
+RT-115	2026-12-31 03:02	2026-12-31 03:10	playround bhold	bbutton.cpp	pass	PASS
+RT-116	2026-12-31 03:02	2026-12-31 03:11	playround tabletpick	bbutton.cpp	pass	PASS

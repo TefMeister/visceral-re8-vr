@@ -1,10 +1,3 @@
-RT-109	2026-12-30 21:49	spareload	spare.cpp	FAIL 2026-12-31 02:53 FAIL: 1 of the checks
-RT-111	2026-12-31 03:01	stomachround	spinemath.h; spinestill.cpp; spinestill.h	open
-RT-112	2026-12-31 03:02	playround trip	visceral_re8_bridge.lua; gamevalues.cpp; plugin.cpp; puppet.cpp	open
-RT-113	2026-12-31 03:02	steerround F2	visceral_re8_bridge.lua; plugin.cpp	open
-RT-114	2026-12-31 03:02	accround	visceral_re8_bridge.lua; plugin.cpp	open
-RT-115	2026-12-31 03:02	playround bhold	bbutton.cpp	open
-RT-116	2026-12-31 03:02	playround tabletpick	bbutton.cpp	open
 RT-117	2026-12-31 03:02	calmround	fingers.cpp	open
 RT-118	2026-12-31 03:02	spreadround	fingersettings.h; fingerwall.cpp; spreadmath.h	open
 RT-119	2026-12-31 03:02	tiltlook __pycache__/tilt.png	fingersettings.h; fingerwall.cpp; spreadmath.h	open
