@@ -96,5 +96,5 @@ def main(measure):
 if __name__ == "__main__":
     R.pup("set", "wobble=0")
     try: main("measure" in sys.argv[1:])
-    finally: open(OFF, "w").write(""); evp.head([0.0, 1.7, 0.0, 0.0, 0.0]); R.pup("set", "wobble=0.002"); R.pup("hold", "village")
+    finally: probe.run('P.keep.stomach_read = nil; return "off"'); open(OFF, "w").write(""); evp.head([0.0, 1.7, 0.0, 0.0, 0.0]); R.pup("set", "wobble=0.002"); R.pup("hold", "village")
     print("PASS" if not P.bad else "FAIL: %d of the checks" % len(P.bad)); sys.exit(1 if P.bad else 0)

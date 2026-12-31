@@ -112,5 +112,5 @@ if __name__ == "__main__":
         if was is None:
             if os.path.exists(FILE): os.remove(FILE)          # this check made it
         else: open(FILE, "w").write(was)
-        R.pup("set", "lg=0", "rg=0", "rt=0", "lt=0"); R.pup("hold", "village")
+        R.pup("set", "lg=0", "rg=0", "rt=0", "lt=0"); R.pup("hold", "village"); probe.run('P.keep.fingers_read = nil; return "off"')
     print("PASS" if not P.bad else "FAIL: %d of the checks" % len(P.bad)); sys.exit(1 if P.bad else 0)

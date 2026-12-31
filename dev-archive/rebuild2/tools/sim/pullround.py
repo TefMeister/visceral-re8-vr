@@ -20,7 +20,7 @@ local function read()
     local v = rawget(_G, "re8vr"); local player = v and v.player
     if not player then return "no player" end
     for _, t in ipairs({ "app.PlayerUpdaterFPS", "app.PlayerUpdater" }) do
-        local ok, up = pcall(function() return player:call("getComponent(System.Type)", sdk.typeof(t)) end)
+        local ty = sdk.typeof(t); local ok, up = pcall(function() return ty and player:call("getComponent(System.Type)", ty) end)   -- no such type here = nil: asked every frame it was 40 errors a second in the log
         local pg = ok and up and up:call("get_playerGun"); local w = pg and pg:call("get_equipWeaponObject")
         local go = w and (w:get_field("<owner>k__BackingField") or w:call("get_GameObject"))
         local j = go and go:call("get_Transform"):call("getJointByName", "Trigger")
@@ -65,5 +65,5 @@ def main(folder):
 
 if __name__ == "__main__":
     try: main(sys.argv[1] if len(sys.argv) > 1 else None)
-    finally: R.pup("set", "lt=0", "rt=0"); R.pup("hold", "village")
+    finally: R.pup("set", "lt=0", "rt=0"); R.pup("hold", "village"); probe.run('P.keep.trigger_joint_read = nil; return "off"')   # 2026-12-31: the reader went on after the check
     print("PASS" if not P.bad else "FAIL: %d of the checks" % len(P.bad)); sys.exit(1 if P.bad else 0)

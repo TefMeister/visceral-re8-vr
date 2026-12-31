@@ -49,4 +49,4 @@ pullread.*, pullmath.h, xrmini.h            -> pullround; spareshot; playround h
 gate.*                                      -> none    # 2026-12-30: a new kind of request is one name in a list; every check goes through the gate
 spinestill.*, spinemath.h                    -> stomachround    # 2026-12-31 (RE8-108): the stomach still, nothing above it moved
 pullround.py, spreadround.py, stomachround.py, restart_save.py -> none
-handed.*                                    -> leftyround; leftyround empty    # 2026-12-31 (RE8-274): the left-handed profile, off unless handed.txt says left
+handed.*                                    -> leftyround; leftyround empty; leftyround SYG-12; leftyload    # 2026-12-31 (RE8-274): the left-handed profile, off unless handed.txt says left

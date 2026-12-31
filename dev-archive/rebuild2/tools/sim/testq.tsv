@@ -1,13 +1,3 @@
-RT-130	2026-12-31 05:04	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; gun.cpp; gun.h; plugin.cpp	open
-RT-132	2026-12-31 05:04	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; kick.cpp; plugin.cpp; smoothgate.cpp; sparefire.cpp	open
-RT-133	2026-12-31 05:04	medround	backspots.cpp; backspots.h	open
-RT-134	2026-12-31 05:04	healgrab	backspots.cpp; backspots.h	open
-RT-135	2026-12-31 05:04	secondgun	backspots.cpp; backspots.h; gun.cpp; gun.h; sides.h; spare.cpp; spare.h	open
-RT-136	2026-12-31 05:04	sparework	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	open
-RT-137	2026-12-31 05:04	sparework empty	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	open
-RT-138	2026-12-31 05:04	spareshot	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	open
-RT-139	2026-12-31 05:04	spareshot lemi	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	open
-RT-140	2026-12-31 05:04	spareaside	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	open
 RT-141	2026-12-31 05:04	sparescene	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	open
 RT-142	2026-12-31 05:04	spareload	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	open
 RT-143	2026-12-31 05:04	calmround	fingers.cpp; fingers.h	open
@@ -29,3 +19,11 @@ RT-161	2026-12-31 05:04	steerround F2 M1897 LEMI	steer.cpp	open
 RT-162	2026-12-31 05:04	steerround F2:mag	steer.cpp	open
 RT-163	2026-12-31 05:04	pumpround W870	steer.cpp	open
 RT-164	2026-12-31 05:04	boltrightround	steer.cpp	open
+RT-165	2026-12-31 05:09	pullround	its reader stops with the check now (2026-12-31)	open
+RT-166	2026-12-31 05:09	stomachround	its reader stops with the check now; holsters and backspots changed	open
+RT-167	2026-12-31 05:11	leftyload	RE8-274 a gun change and a loaded save	open
+RT-168	2026-12-31 05:11	leftyround V61	RE8-274 the other guns of the first form	open
+RT-169	2026-12-31 05:11	leftyround USM-AI	RE8-274 the other guns of the first form	open
+RT-170	2026-12-31 05:11	leftyround Samurai	RE8-274 the other guns of the first form	open
+RT-171	2026-12-31 05:11	leftyround WCX	RE8-274 the other guns of the first form	open
+RT-172	2026-12-31 05:11	leftyround Dragoon	RE8-274 the other guns of the first form	open

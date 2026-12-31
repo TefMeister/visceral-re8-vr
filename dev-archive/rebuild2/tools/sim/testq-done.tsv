@@ -131,3 +131,13 @@ RT-145	2026-12-31 05:04	2026-12-31 05:05	leftyround	handed.cpp; handed.h	checked
 RT-146	2026-12-31 05:04	2026-12-31 05:05	leftyround empty	handed.cpp; handed.h	checked by hand	leftyround empty PASS on 786df073a11ff752: LEMI
 RT-152	2026-12-31 05:04	2026-12-31 05:05	magseen LEMI	kick.cpp	dropped	part of RT-144 (the LEMI is in it)
 RT-131	2026-12-31 05:04	2026-12-31 05:05	steerround F2	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; plugin.cpp; smoothgate.cpp	dropped	part of RT-161 (the F2 is in it)
+RT-130	2026-12-31 05:04	2026-12-31 05:06	playround trip	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; gun.cpp; gun.h; plugin.cpp	pass	PASS
+RT-132	2026-12-31 05:04	2026-12-31 05:08	accround	re8_vr.lua; visceral_re8_bridge.lua; bridge.h; kick.cpp; plugin.cpp; smoothgate.cpp; sparefire.cpp	pass	PASS (0 fail)
+RT-133	2026-12-31 05:04	2026-12-31 05:08	medround	backspots.cpp; backspots.h	pass	PASS
+RT-134	2026-12-31 05:04	2026-12-31 05:09	healgrab	backspots.cpp; backspots.h	pass	PASS
+RT-135	2026-12-31 05:04	2026-12-31 05:10	secondgun	backspots.cpp; backspots.h; gun.cpp; gun.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-136	2026-12-31 05:04	2026-12-31 05:11	sparework	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-137	2026-12-31 05:04	2026-12-31 05:12	sparework empty	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS
+RT-138	2026-12-31 05:04	2026-12-31 05:13	spareshot	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	pass	PASS
+RT-139	2026-12-31 05:04	2026-12-31 05:13	spareshot lemi	backspots.cpp; backspots.h; kick.cpp; sides.h; spare.cpp; spare.h; sparefire.cpp	pass	PASS
+RT-140	2026-12-31 05:04	2026-12-31 05:19	spareaside	backspots.cpp; backspots.h; sides.h; spare.cpp; spare.h	pass	PASS

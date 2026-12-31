@@ -17,6 +17,7 @@ def main(folder):
     if not P.gun(G.M1911, 4.0): return
     R.load(0); print("      the M1911 loaded: " + R.load(3) + ", out of its holster: " + G.unslot(G.M1911))
     if not P.gun(G.LEMI, 3.0): return
+    print("      the LEMI loaded: " + R.load(4))   # 2026-12-31: a check before it had left it empty, and an empty gun rightly does not fire
     m = R.hand_map(); R.pup("hold", "village"); time.sleep(0.6); s, _ = spot()
     if not P.check(not s.get("gun"), "the right hand is empty: in it is '%s'" % (s.get("gunname") or "")): return
     print("      " + G.press()); G.mirrored_hold(); W.right(W.AWAY)

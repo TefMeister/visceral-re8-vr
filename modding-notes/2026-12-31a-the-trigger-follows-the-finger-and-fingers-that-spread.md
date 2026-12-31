@@ -188,3 +188,10 @@ One fault found and mended: `reload.cpp` told the magazine's rule "the spare" fo
 
 **Not looked at yet:** V61, USM-AI, Samurai, WCX, Dragoon; a cutscene, a load, a door with the gun on the left; the round counter's place (it stood at the right hand's side in the last picture); the free right
 hand against walls; steering; what the headset shows. Everything in section 12's stage B is still right-handed.
+
+## 16. What the logs of 2026-12-30 and 31 said (Gold Digger, 17 runs)
+
+- Nothing new from the mod itself since the spare's faults of the 30th were fixed: about 3 `getComponent` errors per run (known, at a load), no crash after 2026-12-30 20:48 (`requestMotion`, a probe's own call).
+- **Two runs with 1,223 and 2,152 `getComponent` errors: OUR TEST SCRIPT.** `pullround.py`'s reader stayed in the game after its check and, with no gun in hand, asked every frame for a type Village does not have. Mended: it
+  skips a missing type, and `pullround`, `leftyround` and `stomachround` take their readers out when they end.
+- 2026-12-31 02:47:17: `PlayerWeaponChange.equipWeapon` threw once (`NullReferenceException`): the robot asked for the LEMI one minute after the start, before the player was set up. The gun came on the next ask. n=1.
