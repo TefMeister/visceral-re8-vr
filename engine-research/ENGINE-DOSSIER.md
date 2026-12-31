@@ -625,3 +625,8 @@ half a minute after the start, not at the close `[measured, n=2]`.
   by the same `[measured 2026-12-31, simulator]`. Turning only `Spine_0` back and putting `Spine_1` where it stood in the world leaves everything above it in place: hands 0.01 mm `[verified-live 2026-12-31, simulator, n=3]`.
 - **The right-hand weapon's object may hang on `L_Wep`:** `set_ParentJoint` once, its local place mirrored; the game does not put it back in play (three seconds, three looks), its own `shoot` fires from the muzzle
   where it is, smoke and rounds as usual `[verified-live 2026-12-31, simulator, n=1]`. Not looked at: a gun change, a load, a scene.
+- **Items the game's own way:** `app.Inventory.addItem(work, isSafety, isCheckSlot, canIntegrate)` with false, true, true finds a free place, merges stacks and refuses what does not fit; with isCheckSlot false the
+  item has no place and lies in the first cell. `addExtendLevel()` makes the case bigger (45, 77, 104, 126 cells), slot -1 = loaded in a gun `[verified-live 2026-12-31, simulator, n=2]`. Which gun takes which ammo:
+  `modding-notes/2026-12-31b-both-eyes-the-same-measured-and-items-the-games-own-way.md` section 2.
+- **Single Frame Multipass without a held exposure: the right eye 1.69 times as bright as the left; held, 1.004** `[verified-live 2026-12-31, simulator, pd-upscaler 76298bd, church save]`. The game writes AutoExposure 0 in
+  UpdateBehavior every frame; a write after `app.ToneMapController.lateUpdate` stands until the frame is drawn.
