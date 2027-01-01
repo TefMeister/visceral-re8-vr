@@ -18,13 +18,20 @@ void frame();               // UpdateBehavior, after gun::refresh()
 std::string state_json();   // ,"scopelens":{...}
 
 // a lens of `fov_deg` from top to bottom and `aspect` (width / height) written into a projection the headset's lens is in: `m` is 16 floats, column by
-// column. The depth terms stay (they are the frame's own near and far), the eye's sideways shift goes.
-inline bool own_lens(float* m, float fov_deg, float aspect) {
+// column. The eye's sideways shift goes. 2027-01-01: the depth terms are the camera's OWN near and far cut when those are given (the headset's
+// lens has the main camera's 1 cm cut: the scope camera, which asks for 0.6 m, saw the inside of its own tube [measured: both cameras' terms
+// read -1.000003 / -0.010000]); with none given they stay. The game's form, read off the main camera: m[10] = far / (near - far),
+// m[14] = near * far / (near - far), m[11] = -1.
+inline bool own_lens(float* m, float fov_deg, float aspect, float near_m = 0.0f, float far_m = 0.0f) {
     if (!(fov_deg > 0.5f && fov_deg < 170.0f && aspect > 0.1f && aspect < 10.0f)) return false;
     const float y = 1.0f / std::tan(fov_deg * 3.14159265f / 360.0f);
     m[0] = y / aspect;
     m[5] = y;
     m[1] = m[4] = m[8] = m[9] = 0.0f;
+    if (near_m > 0.001f && far_m > near_m * 2.0f && far_m < 1.0e6f) {
+        m[10] = far_m / (near_m - far_m);
+        m[14] = near_m * far_m / (near_m - far_m);
+    }
     return true;
 }
 

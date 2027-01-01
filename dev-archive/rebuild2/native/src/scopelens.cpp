@@ -24,7 +24,7 @@ constexpr intptr_t NEAR_BYTES = 0x70000000;         // a jump of 5 bytes reaches
 using Lens = float* (*)(void* camera, float* out);
 std::atomic<Lens> g_next{nullptr};                  // REFramework's jump target
 std::atomic<void*> g_camera{nullptr};               // the scope's camera, nullptr = none: compared, never read, on the render threads
-std::atomic<float> g_fov{0.0f}, g_aspect{0.0f};
+std::atomic<float> g_fov{0.0f}, g_aspect{0.0f}, g_near{0.0f}, g_far{0.0f};
 std::atomic<unsigned> g_answers{0};
 float g_look_at = -10.0f;
 enum class Patch { NONE, PUT, REFUSED } g_patch = Patch::NONE;
@@ -32,7 +32,8 @@ enum class Patch { NONE, PUT, REFUSED } g_patch = Patch::NONE;
 float* ours(void* camera, float* out) {
     float* const r = g_next.load(std::memory_order_acquire)(camera, out);
     if (camera != nullptr && camera == g_camera.load(std::memory_order_relaxed) && out != nullptr &&
-        own_lens(out, g_fov.load(std::memory_order_relaxed), g_aspect.load(std::memory_order_relaxed)))
+        own_lens(out, g_fov.load(std::memory_order_relaxed), g_aspect.load(std::memory_order_relaxed), g_near.load(std::memory_order_relaxed),
+                 g_far.load(std::memory_order_relaxed)))
         g_answers.fetch_add(1, std::memory_order_relaxed);
     return r;
 }
@@ -113,6 +114,9 @@ void frame() {
     const float f = fov.number(cam, 0.0f), a = aspect.number(cam, 0.0f);
     g_fov.store(f, std::memory_order_relaxed);
     g_aspect.store(a > 0.1f ? a : 16.0f / 9.0f, std::memory_order_relaxed);
+    static Call near_cut("via.Camera", "get_NearClipPlane", 0), far_cut("via.Camera", "get_FarClipPlane", 0);   // 2027-01-01: its own cut too
+    g_near.store(near_cut.number(cam, 0.0f), std::memory_order_relaxed);
+    g_far.store(far_cut.number(cam, 0.0f), std::memory_order_relaxed);
     if (g_patch == Patch::NONE) {
         const char* why = put_in();
         g_patch = why == nullptr ? Patch::PUT : Patch::REFUSED;
@@ -123,9 +127,9 @@ void frame() {
 }
 
 std::string state_json() {
-    char b[160];
-    std::snprintf(b, sizeof b, ",\"scopelens\":{\"patch\":%d,\"camera\":%s,\"fov\":%.2f,\"aspect\":%.3f,\"answers\":%u}", (int)g_patch, g_camera.load() != nullptr ? "true" : "false",
-                  g_fov.load(), g_aspect.load(), g_answers.load());
+    char b[200];
+    std::snprintf(b, sizeof b, ",\"scopelens\":{\"patch\":%d,\"camera\":%s,\"fov\":%.2f,\"aspect\":%.3f,\"near\":%.3f,\"far\":%.0f,\"answers\":%u}", (int)g_patch, g_camera.load() != nullptr ? "true" : "false",
+                  g_fov.load(), g_aspect.load(), g_near.load(), g_far.load(), g_answers.load());
     return b;
 }
 

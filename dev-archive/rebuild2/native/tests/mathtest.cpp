@@ -66,6 +66,12 @@ int main() {
         float m[16] = {0.81f, 0, 0, 0, 0, 0.81f, 0, 0, 0.12f, -0.05f, 0.001f, -1.0f, 0, 0, 0.02f, 0};
         const bool ok = scopelens::own_lens(m, 20.0f, 2.0f);
         if (!ok || std::fabs(m[5] - 5.6713f) > 0.001f || std::fabs(m[0] - 2.8356f) > 0.001f || m[8] != 0.0f || m[9] != 0.0f || m[10] != 0.001f || m[11] != -1.0f || m[14] != 0.02f) { ++g_bad; std::printf("scope lens: wrong\n"); }
+        // 2027-01-01: its own near and far cut: the main camera's own numbers give the main camera's own terms, the scope's give the scope's
+        float d[16] = {0.81f, 0, 0, 0, 0, 0.81f, 0, 0, 0, 0, -1.000003f, -1.0f, 0, 0, -0.01f, 0};
+        scopelens::own_lens(d, 102.0f, 1.0f, 0.01f, 4000.0f);
+        if (std::fabs(d[10] + 1.0000025f) > 1e-6f || std::fabs(d[14] + 0.01f) > 1e-6f) { ++g_bad; std::printf("scope lens: the main camera's own cut does not give its own terms (%f %f)\n", d[10], d[14]); }
+        scopelens::own_lens(d, 20.0f, 1.765f, 0.6f, 1000.0f);
+        if (std::fabs(d[10] + 1.00060036f) > 1e-5f || std::fabs(d[14] + 0.60036f) > 1e-4f || d[11] != -1.0f) { ++g_bad; std::printf("scope lens: the near cut is wrong (%f %f)\n", d[10], d[14]); }
         float n[16] = {0.81f};
         if (scopelens::own_lens(n, 0.0f, 1.0f) || n[0] != 0.81f) { ++g_bad; std::printf("scope lens: a lens of nothing was written\n"); }
     }
