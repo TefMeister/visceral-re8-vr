@@ -384,7 +384,8 @@ void frame() {
     if (new_gun || !g_was) look(g);
     g_was = true;
     const float now = now_s();
-    const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     const bool here = player.hands_are_players;
     const bool lg = here && leftgrip::grip_held(), lt = here && !spare::beside() && bridge::flag(bridge::S_L_TRIGGER), b = here && bridge::flag(bridge::S_R_B);
     const bool lg_press = lg && !g_lg_was;
@@ -401,7 +402,8 @@ void pose() {
     g_place_ok = false;
     if (!mine() || !g_part.ok) return;
     const float now = now_s();
-    const float dt = g_last_pose < 0.0f ? 0.0f : std::clamp(now - g_last_pose, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last_pose < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     g_last_pose = now;
     if (barrel()) g_k = g_barrel.ang;
     else g_k = toward(g_k, g_drum.open ? 1.0f : g_drum.pulled, dt, v(breechset::DRUM_S));

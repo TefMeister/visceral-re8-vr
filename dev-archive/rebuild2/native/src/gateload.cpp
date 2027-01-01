@@ -362,7 +362,8 @@ void carry() {
     g_place_ok = false;
     if (!ours() || !g_ok) return;
     const float now = now_s();
-    const float dt = g_last_carry < 0.0f ? 0.0f : std::clamp(now - g_last_carry, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last_carry < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     g_last_carry = now;
     if (g_take && g_phase == Phase::OFF && ready::now().hands_are_players && take()) {
         to(Phase::HELD, "LG with the cover open: the left hand has the gun");
@@ -428,7 +429,8 @@ namespace {
 // the right hand: the controller's while it is free, on the cover while docked, on the carried gun's grip on the way back.
 // true = `out` is asked for; false = left where the VR layer has it (which is what `out` then says)
 bool place_right(float now, Pose& out) {
-    const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     g_last = now;
     const Pose grip = mul(g_gun_w, g_right_in_gun);
     out = grip;

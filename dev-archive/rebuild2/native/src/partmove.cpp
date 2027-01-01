@@ -240,7 +240,8 @@ void pose() {
     if (g.generation != g_generation) { g_generation = g.generation; look(g); }
     g_lag_local = {0, 0, 0};
     const float now = now_s();
-    const float dt = g_last < 0.0f ? 0.0f : std::clamp(now - g_last, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     g_last = now;
     if (g_joint == nullptr || !g_rest_ok || g.kind == nullptr || !ready::now().hands_are_players) { g_driving = g_wrote = g_pulling = false; g_by = "none"; return; }
 

@@ -145,7 +145,8 @@ void pose() {
     const char* stand_down = nullptr;
     if (!player.hands_are_players) stand_down = "a cutscene, a resting controller, or no bridge";
     else if (bridge::flag(bridge::S_GAME_ARMS)) stand_down = "the game's own arms";
-    const float now = now_s(), dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, now - g_last);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float now = now_s(), dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, frame_gap);
     g_last = now;
     g_sway_k = posemath::toward(g_sway_k, stand_down == nullptr && !bridge::flag(bridge::S_WEAPON) && !switches::off("fingersway") ? 1.0f : 0.0f, dt, SWAY_EASE_S);
 

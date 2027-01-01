@@ -127,7 +127,8 @@ void pose() {
     if (player.transform == nullptr) return;
 
     const float now = now_s();
-    const float dt = g.last_time < 0.0f ? 0.0f : std::clamp(now - g.last_time, 0.0f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g.last_time < 0.0f ? 0.0f : std::clamp(frame_gap, 0.0f, 0.1f);
     g.last_time = now;
 
     const bool carrying = bridge::live() && bridge::flag(bridge::S_GAME_ARMS);

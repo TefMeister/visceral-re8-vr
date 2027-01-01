@@ -121,7 +121,8 @@ void frame() {
         return;
     }
     g_last_stamp = stamp;
-    const float dt = g_last_time < 0.0f ? 0.011f : std::clamp(now - g_last_time, 0.0005f, 0.1f);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last_time < 0.0f ? 0.011f : std::clamp(frame_gap, 0.0005f, 0.1f);
     g_last_time = now;
 
     const float head = bridge::read(bridge::S_HEAD_YAW);

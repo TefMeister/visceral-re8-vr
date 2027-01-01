@@ -29,9 +29,20 @@ API::Field* find_field_deep(API::TypeDefinition* td, std::string_view name) {
 }
 } // namespace
 
-float now_s() {
+namespace {
+double now_exact() {
     static const auto t0 = std::chrono::steady_clock::now();
-    return std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+}
+} // namespace
+
+float now_s() { return (float)now_exact(); }
+
+float Step::gap() {
+    const double now = now_exact();
+    const float gap = last < 0.0 ? 0.0f : (float)(now - last);
+    last = now;
+    return gap;
 }
 
 bool is_managed(void* p) {

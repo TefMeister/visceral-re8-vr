@@ -56,7 +56,8 @@ void render_tick() {
     static Call rotation("via.Transform", "get_Rotation", 0);
     const float now = now_s();
     Pace p;
-    p.dt = g_pace_at < 0.0f ? 0.011f : std::fmin(0.1f, std::fmax(0.0005f, now - g_pace_at));
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    p.dt = g_pace_at < 0.0f ? 0.011f : std::fmin(0.1f, std::fmax(0.0005f, frame_gap));
     g_pace_at = now;
     if (g_now.transform != nullptr && position.value(g_now.transform, &p.at, sizeof p.at) &&
         rotation.value(g_now.transform, &p.turn, sizeof p.turn)) {

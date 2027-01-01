@@ -38,6 +38,10 @@ inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}
 inline float length(Vec3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 float now_s();                                  // seconds since the plugin loaded (steady clock)
+// One picture's step for a part: the time since that part last asked, counted in whole precision. now_s() is a float:
+// after 68 minutes of play it steps in half milliseconds, after 2 h 16 min in one, after 4 h 33 min in two, too coarse to
+// take one picture's length from (RE8-320, 2027-01-01). Each part keeps its own Step and asks ONCE a picture; 0 the first time.
+struct Step { double last = -1.0; float gap(); };
 
 // REFramework's own test (readable memory, a type that points back at itself): false for null and for an object a
 // load has freed. Every helper below asks it before it reads a managed object's type.

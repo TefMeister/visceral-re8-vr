@@ -75,7 +75,8 @@ void pose() {
     const auto& g = gun::now();
     const auto& s = spare::now();
     const float now = now_s();
-    const float dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, now - g_last);
+    static Step frame_step; const float frame_gap = frame_step.gap();   // RE8-320: the step in whole precision
+    const float dt = g_last < 0.0f ? 0.0f : std::fmin(0.1f, frame_gap);
     g_last = now;
     const bool off = switches::off("trigger");
     if (!off) read_settings();
