@@ -8,7 +8,7 @@ holsters on the body, recoil and haptics.
 ## Where it stands
 
 <!-- where it stands: copied by Lanes from the front page's row; change the row, not this line -->
-**Newest (2027-01-01):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 326 (checked by the robot on the pretend headset, not worn yet): a second handgun for the left hand, taken from a spot at your back, fired with the left trigger, and reloaded and racked by the empty right hand; the gun's trigger follows how far you pull; fingers part around things; Ethan's stomach stays put when only your head turns; and a first left-handed profile with eight guns. Newest, at the desk: why the rifle scope's picture is black on the current REFramework is found (two faults of ours, one fixed so far), and the mod's clock no longer gets coarse in long sittings.
+**Newest (2027-01-01):** Started again from the plain game, rebuilt piece by piece as Tefa plays. Build 326 (checked by the robot on the pretend headset, not worn yet): a second handgun for the left hand, taken from a spot at your back, fired with the left trigger, and reloaded and racked by the empty right hand; the gun's trigger follows how far you pull; fingers part around things; Ethan's stomach stays put when only your head turns; and a first left-handed profile with eight guns. Newest, build 330 (robot-proven, not worn): grip zones can be shaped freely with nodes, and a second zone round a moving part starts the hand's way onto it early; the rifle scope's black picture is two faults of ours, one fixed.
 <!-- /where it stands -->
 
 - **Started again on 2026-11-25, from the plain game.** The mod is being rebuilt piece by piece while Tefa plays the
