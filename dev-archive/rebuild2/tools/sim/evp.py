@@ -93,6 +93,9 @@ def room_map():
     c, s = math.cos(yaw), math.sin(yaw)
     ox = a[0] - (c * a_room[0] - s * a_room[2]); oz = a[2] - (s * a_room[0] + c * a_room[2]); oy = a[1] - a_room[1]
     went = dist(a, b)
+    # 2027-01-01 (shapeproof.py: the robot's hand went half a metre wrong): in some runs the camera does not follow the pretend head
+    # at all, and a turn worked out from a move that did not happen is noise. Say so; rackround.hand_map() measures with the hand.
+    if not 0.2 < went < 0.4: print("   WARNING: the camera went %.3f m for a 0.30 m move of the head: do NOT trust this map (use rackround.hand_map())" % went)
     m.update({"yaw": yaw, "origin": [ox, oy, oz], "head": a_room, "home": a_room, "went_m": went})
     save(m, MAP)
     return m

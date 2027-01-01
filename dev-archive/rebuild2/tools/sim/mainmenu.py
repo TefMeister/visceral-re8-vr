@@ -37,6 +37,13 @@ def until(want, secs, press=None):
     return None
 
 
+def player_here():
+    """the mod's own log of THIS start says the player is there (the screen asked of the game stays "GUISaveLoad" all through play: stale)"""
+    try:
+        with open(os.path.join(os.environ.get("RE8_DIR", r"C:\Steam\steamapps\common\Resident Evil Village BIOHAZARD VILLAGE"), "re2_framework_log.txt"), "rb") as f: return b"ready: the player is here" in f.read()
+    except OSError: return False
+
+
 def stop(why): print("STOPPED: %s; now: %s %d" % ((why,) + where())); sys.exit(1)
 
 
@@ -44,6 +51,10 @@ if __name__ == "__main__":
     if len(sys.argv) < 2: sys.exit(__doc__)
     if sys.argv[1] == "where": print(*where()); sys.exit(0)
     slot = int(sys.argv[1]); w = where()
+    # 2027-01-01: NEVER in play. The typewriter's SAVE list is the same screen class as Load Game (GUISaveLoad), and there A on a line
+    # SAVES AT ONCE: run a second time after a start that had already loaded, this walked that list and pressed A on it. The mod's own
+    # log says when the player is there ("ready: the player is here"); then this stops before any key.
+    if player_here(): print("NOT RUN: the game is already in play (the player is there). A list up now is a typewriter's SAVE list: close it with the left X (puppet.py tap x)."); sys.exit(1)
     if w[0] != "GUISaveLoad":
         if not until("GUIMainMenu", 60, "a"): stop("the main menu did not come")
         time.sleep(1.0); print("the main menu:", probe.run(LOAD, 3.0).strip().replace("\n", " "))
@@ -58,7 +69,12 @@ if __name__ == "__main__":
     time.sleep(0.4)
     if where() != ("GUISaveLoad", slot): stop("the lit line moved")
     R.pup("tap", "a"); w = until("GUIDialog", 6)
-    if not w: stop("no question after A on line %d" % slot)
+    if not w:
+        # 2027-01-01: the save loaded two seconds after the A with no question ever seen as the screen on top; the start then said
+        # "NOT in play" about a game that was. The mod's log knows.
+        time.sleep(4.0)
+        if player_here(): print("line %d chosen; no question was seen, but the player is there: in the save" % slot); sys.exit(0)
+        stop("no question after A on line %d" % slot)
     print("line %d chosen; the question's lit answer: %d (0 = Yes)" % (slot, w[1]))
     if w[1] not in (0, -1): stop("the question does not have Yes lit")
     time.sleep(0.8); R.pup("tap", "a"); print("loading"); time.sleep(3.0); print("now:", *where())

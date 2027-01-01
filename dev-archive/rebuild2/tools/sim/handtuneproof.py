@@ -167,6 +167,8 @@ def t_show(m):
 
 if __name__ == "__main__":
     which = sys.argv[1:] or ["free", "near", "hold", "mag", "show"]
-    m = evp.load(evp.MAP, {})
-    if "yaw" not in m: m = evp.room_map()
+    # 2027-01-01: the room measured with the LEFT HAND (rackround.hand_map): evp.room_map() moves the pretend head, and in some runs
+    # the camera does not follow it, so its turn is noise (seen again today: the hand went half a metre wrong)
+    import rackround
+    m = rackround.hand_map()
     for w in which: {"free": t_free, "near": t_near, "hold": t_hold, "mag": t_mag, "show": t_show}[w](m)

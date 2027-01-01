@@ -90,6 +90,21 @@ app). The method below is for placing the hand roughly and checking it; do not s
   `lg=0, move="", step=0` but the ZONE KEPT (an empty zone sends the hand to the pouch). Stop a loop by a stop file and
   wait for it to end before starting another (two loops fight).
 
+## Zones shaped with nodes, and the grip animation zone (2027-01-01, b330; note `2027-01-01c`)
+
+- A row of zones.json may carry `nodes` + `links` (the grip zone's shape) and `anim` + `anim_links` (the grip animation zone, about the part's own
+  JOINT). Made in Enhanced VR Presence: SHAPE, NODE, ADD NODE, REMOVE NODE, LINK under the open row. A row with neither is the sphere / stretched zone
+  it always was: nothing tuned moves.
+- **Which point is measured:** a grip zone by the PALM as drawn (F-504); the animation zone by the CONTROLLER's point, 7 cm from the drawn hand. So a
+  hold is judged where Tefa sees the hand, and the way in by where the controller is. Keep that in mind when a shape looks "too small" in the picture.
+- The hand's way in is still HAND APPROACH (`near-<row>` in tracks.json, the `ready at <spot>` poses): the animation zone only moves its edge out.
+  No `near-<row>` move = the animation zone does nothing, and the hand outside the grip zone stays "free".
+- A key that TURNS the hand turns it about the hand's target: the controller's point swings (2 cm for 20 degrees), so near the edge a turned key can
+  carry the point out of a thin shape. Shift first, turn in the last frames.
+- The game draws a shaped zone as ONE tube (its first link) or sphere (its first node). The whole shape is the window's picture.
+- Proof by numbers: `tools/sim/shapeproof.py` (held / anim / plain / app). It copies zones.json and tracks.json away and puts them back.
+- Before any robot run: exactly ONE `puppet.py run` in the process list (a second one makes the hand jump to the hip every second; F-822).
+
 ## Guns done
 
 ### LEMI (ri3046), slide from the left: the overhand claw (2026-12-20, b281 + the thumb fix)
