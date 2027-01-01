@@ -97,6 +97,11 @@ before: HAND APPROACH, the slider, the hand and fingers set at a few frames.
 - A hand move's key that TURNS the hand swings the controller's point round the hand's target (2 cm for 20 degrees). Not a fault; a test that measures
   a place uses a key that only shifts.
 
+- Gold Digger, this run's log against the 602 before it: three lines nothing before had. One is the new proof's own (`approach: ... depth 0.99`). The
+  other two are from the minutes the second set of robot hands pressed LG at the hip: `reload: LG pressed: the pouch cannot be reached now: the headset
+  could not be read`. Never logged before; not followed up (it went with the stray hands). Ghost Hand's report of the run says the same thing its own
+  way: "a controller jumped 1533 times".
+
 ## 6. Left
 
 - Tefa's eye on a fast hand through an animation zone (does the shift snap: there is no ease in time yet), once he shapes one.
