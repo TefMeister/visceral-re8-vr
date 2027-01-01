@@ -480,6 +480,9 @@ void pose() {
         float af = 0.0f;
         int as = 0;
         if (puppet::on() && !switches::off("approach") && approach::live_move(am, aspot, af, as) && !aspot.empty()) { lspot = aspot; lchain = {aspot}; }
+        // 2027-01-01 (RE8-369): a REAL hand in a row's grip animation zone is on its way onto that row before it is in any grip zone:
+        // "free" gives way to the row's "ready at" spot, as if it were in the zone (approach.cpp is live only for a row that has a move)
+        else if (lspot == "free" && !switches::off("approach") && approach::live_move(am, aspot, af, as) && !aspot.empty()) { lspot = aspot; lchain = {aspot, "ready"}; }
     }
     if (!beside) {
         g_at[worker] = lspot;

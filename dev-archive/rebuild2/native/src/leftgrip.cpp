@@ -20,6 +20,8 @@
 #include "sides.h"
 #include "spare.h"
 #include "switches.h"
+#include "zonenear.h"
+#include "zoneshape.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -52,7 +54,7 @@ constexpr size_t ARRAY_DATA_AT = 0x20;      // a managed array's first element (
 // a zone may be STRETCHED: "len" (metres, 0 = a ball) along one of the gun's own axes ("axis": "x" left-right, "y" up-down,
 // "z" along the barrel, the default). The zone is then a tube with round ends, as the finger shapes: the hand is inside
 // when its distance to the tube's middle line is within r, and the nearest-centre rule measures to that line.
-struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; bool fitted = true; float len = 0.0f; int axis = 2; };
+struct Zone { float r = 0.0f; Vec3 off{0, 0, 0}; bool on = true; bool fitted = true; float len = 0.0f; int axis = 2; zoneshape::Ptr shape; };   // shape: nodes and / or an animation zone (RE8-370, zoneshape.h); null = none
 Vec3 axis_vec(int a) { return a == 0 ? Vec3{1, 0, 0} : a == 1 ? Vec3{0, 1, 0} : Vec3{0, 0, 1}; }
 // the distance from p to the line a..b (a point when a == b)
 float seg_dist(const Vec3& p, const Vec3& a, const Vec3& b) {
@@ -235,6 +237,7 @@ void read_zones() {
     if (!json::load_file(path, v) || v.kind != json::Value::OBJ) return;   // caught mid-write: the next look gets it
     g_zone_time = t;
     g_zone_file = std::move(v);
+    zoneshape::forget();   // the rows' shapes are read anew from the new file
     LOGI("%s leftgrip: zones.json read (%zu entries)", TAG, g_zone_file.obj.size());
 }
 
@@ -291,6 +294,7 @@ Zone zone_of(const gun::Kind& kind, Part p) {
     }
     if (!(z.len > 0.0f) || !std::isfinite(z.len)) z.len = 0.0f;
     if (z.len > 1.0f) z.len = 1.0f;
+    z.shape = zoneshape::of(g_zone_file, layers(kind, num), names);   // RE8-370 / RE8-369: its nodes, its animation zone (null for a row with neither)
     // a zone this gun does not have stays off unless the file switches it on by name for this gun
     if (!builtin) {
         const json::Value* own = g_zone_file.get(num);
@@ -405,7 +409,9 @@ bool joint_at(MO* joint, Vec3& p) { return joint != nullptr && joint_position().
 
 struct Seen;
 extern std::vector<Seen> g_seen;   // F-691: the zones of the last pose(), for zone_gap()
-struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; Vec3 a{}, b{}; };   // a, b: the zone's line (a == b == centre for a ball)   // a zone of the gun in hand, for the window and the spheres
+struct Seen { Part part; Zone zone; float hand_m; Vec3 centre{}; bool placed = false; Vec3 a{}, b{}; Vec3 anchor{}; Quat gq{0, 0, 0, 1}; bool inside = false; float draw_r = 0.0f;
+    const evph::Shape* nodes() const { return zone.shape != nullptr && zone.shape->shaped ? &zone.shape->grip : nullptr; } };   // nodes(): the grip zone's shape when zones.json gave it one (RE8-370)
+// a, b: the zone's line (a == b == centre for a ball); a zone of the gun in hand, for the window and the spheres
 
 std::vector<Seen> g_seen;
 
@@ -429,11 +435,19 @@ Part nearest(const gun::Kind& kind, const Vec3* hand, const Vec3& rp, const Quat
         if (!have_anchor) { seen.push_back({p, z, -1.0f}); return; }
         const Vec3 centre = anchor + rotate(gq, sides::fit(z.off));
         const Vec3 ax = rotate(gq, axis_vec(z.axis)), half{ax.x * z.len * 0.5f, ax.y * z.len * 0.5f, ax.z * z.len * 0.5f};   // RE8-180: the stretched zone's line
-        const Vec3 a = centre - half, b = centre + half;
-        const float d = hand != nullptr ? seg_dist(*hand, a, b) : -1.0f;
-        seen.push_back({p, z, d, centre, true, a, b});
+        Vec3 a = centre - half, b = centre + half;
+        float d = hand != nullptr ? seg_dist(*hand, a, b) : -1.0f, draw_r = z.r;
+        bool holds = d <= z.r;
+        if (z.shape != nullptr && z.shape->shaped) {   // RE8-370: a zone with nodes: inside = the shape holds the hand; nearest = nearest to its spine
+            evph::Vec3 la, lb;
+            double lr = 0;
+            zoneshape::drawn(z.shape->grip, la, lb, lr);
+            a = zonenear::world_of(la, centre, gq); b = zonenear::world_of(lb, centre, gq); draw_r = (float)lr;
+            if (hand != nullptr) { const evph::Vec3 l = zonenear::local_of(*hand, centre, gq); d = (float)zoneshape::spine(z.shape->grip, l); holds = z.shape->grip.Holds(l); }
+        }
+        seen.push_back({p, z, d, centre, true, a, b, anchor, gq, hand != nullptr && holds, draw_r});
         if (hand == nullptr || !z.fitted) return;
-        if (d <= z.r && d < best_d) { best_d = d; best = p; }
+        if (holds && d < best_d) { best_d = d; best = p; }
     };
     // 2026-12-01 23:4x: each anchor read FIRST into its own variable. b199/b200 wrote consider(p, joint_at(j, a), a):
     // the arguments are evaluated right to left here, so each zone was measured around the PREVIOUS anchor (the
@@ -578,7 +592,7 @@ void pose() {
     {   // the zones by the window's row names, for Enhanced VR Presence (zones_now())
         g_zones_now.clear();
         for (const auto& z : seen)
-            if (z.placed) g_zones_now.push_back({z.part == Part::SLIDE ? "part" : part_name(z.part), z.centre, z.zone.r, z.zone.fitted});
+            if (z.placed) g_zones_now.push_back({z.part == Part::SLIDE ? "part" : part_name(z.part), z.centre, z.zone.r, z.zone.fitted, z.anchor, z.gq, z.zone.off, z.part != Part::GRIP, z.zone.len, z.zone.shape});
         Vec3 wc{};
         float wr = 0.0f, wd = -1.0f;
         if (well_now(wc, wr, wd)) g_zones_now.push_back({"well", wc, wr, true});
@@ -590,9 +604,10 @@ void pose() {
         for (const auto& z : seen) {
             if (!z.placed || !z.zone.fitted || n >= pool::ZONE_COUNT) continue;
             if (sphere_wanted(z.part == Part::SLIDE ? "part" : part_name(z.part))) {
-                const int slot = pool::ball_slot(pool::ZONE_FIRST + n, have_real && seg_dist(real, z.a, z.b) < z.zone.r && see_through());
-                if (z.zone.len > 0.0f) pool::tube(slot, z.a, z.b, z.zone.r, colour_of(z.part));   // RE8-180: stretched
-                else pool::ball(slot, z.centre, z.zone.r, colour_of(z.part));
+                const bool shaped = z.nodes() != nullptr;   // RE8-370: drawn as its first link (a tube) or its first node (a sphere)
+                const int slot = pool::ball_slot(pool::ZONE_FIRST + n, have_real && (shaped ? z.inside : seg_dist(real, z.a, z.b) < z.zone.r) && see_through());
+                if (shaped ? dist(z.a, z.b) > 1e-4f : z.zone.len > 0.0f) pool::tube(slot, z.a, z.b, z.draw_r, colour_of(z.part));   // RE8-180: stretched
+                else pool::ball(slot, shaped ? z.a : z.centre, z.draw_r, colour_of(z.part));
             }
             ++n;                                  // a zone keeps its own sphere whichever rows are open
         }
@@ -752,7 +767,7 @@ bool zone_gap(const Vec3& back, float& gap_m) {
     bool any = false;
     for (const auto& z : g_seen) {
         if (!z.placed || !z.zone.fitted || (!mag_there && (z.part == Part::MAG || z.part == Part::MAG_HC))) continue;
-        const float gap = seg_dist(palm, z.a, z.b) - z.zone.r;
+        const float gap = z.nodes() != nullptr ? (float)z.nodes()->Distance(zonenear::local_of(palm, z.centre, z.gq)) : seg_dist(palm, z.a, z.b) - z.zone.r;
         if (!any || gap < gap_m) gap_m = gap;
         any = true;
     }

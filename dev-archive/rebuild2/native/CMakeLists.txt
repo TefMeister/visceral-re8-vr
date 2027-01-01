@@ -61,6 +61,7 @@ add_library(visceral_re8 SHARED
     src/partmove.cpp
     src/magtune.cpp
     src/approach.cpp
+    src/zonenear.cpp
     src/fingerwall.cpp
     src/solids.cpp
     src/gunshapes.cpp
@@ -209,6 +210,13 @@ endif()
 add_executable(gripruletest EXCLUDE_FROM_ALL tests/gripruletest.cpp)
 if(MSVC)
     target_compile_options(gripruletest PRIVATE /utf-8 /W4)
+endif()
+
+# a zone shaped with nodes and the grip animation zone (RE8-370, RE8-369): the shipped src/zoneshape.h and the lifted src/evp_half_shapes.h, no game
+add_executable(zoneshapetest EXCLUDE_FROM_ALL tests/zoneshapetest.cpp src/json_mini.cpp)
+target_compile_definitions(zoneshapetest PRIVATE NOMINMAX)
+if(MSVC)
+    target_compile_options(zoneshapetest PRIVATE /utf-8 /W4)
 endif()
 
 # what a press of the right grip in a holster means (RE8-270): the shipped src/holstermath.h and src/thingslist.h, no game

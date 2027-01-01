@@ -9,6 +9,7 @@
 #include "reload.h"
 #include "sides.h"
 #include "switches.h"
+#include "zonenear.h"
 
 #include <algorithm>
 #include <cmath>
@@ -32,6 +33,7 @@ Quat g_turn{0, 0, 0, 1};                   // the keys' turn at the frame (2026-
 Vec3 g_dir{0, 0, 0};                       // the side the app's hand comes from, as puppet uses it
 int g_lines = 0;
 std::string g_said_row;
+const char* g_read_in = "";                // the shape the depth was read in: "anim" (the grip animation zone), "grip" (a zone with nodes), "ball" (a plain row), "app"
 
 Call& tf_position() { static Call c("via.Transform", "get_Position", 0); return c; }
 Call& tf_rotation() { static Call c("via.Transform", "get_Rotation", 0); return c; }
@@ -62,7 +64,7 @@ const char* spot_of_row(const std::string& row) {   // handpose.cpp's names for 
     if (row == "grip") return "ready at front grip";
     return "";
 }
-void clear() { g_live = g_wrote = false; g_move.clear(); g_spot.clear(); g_row.clear(); g_depth = g_frame = 0.0f; g_steps = 0; g_shift = {0, 0, 0}; g_turn = {0, 0, 0, 1}; g_dir = {0, 0, 0}; }
+void clear() { g_read_in = ""; g_live = g_wrote = false; g_move.clear(); g_spot.clear(); g_row.clear(); g_depth = g_frame = 0.0f; g_steps = 0; g_shift = {0, 0, 0}; g_turn = {0, 0, 0, 1}; g_dir = {0, 0, 0}; }
 } // namespace
 
 std::string row_of_move(const std::string& move) { return move.rfind(PREFIX, 0) == 0 ? move.substr(5) : std::string(); }
@@ -81,6 +83,7 @@ void pose() {
         g_row = zone; g_move = move; g_spot = spot_of_row(zone); g_steps = std::max(1, v.steps);
         g_frame = std::clamp(step, 0.0f, (float)g_steps); g_depth = g_frame / (float)g_steps;
         g_live = !g_spot.empty();
+        g_read_in = "app";
         // 2026-12-17 (b262): what the keys shift the app's hand by at this frame (puppet.cpp applies it), and the side
         Vec3 kp{};
         Quat kq{0, 0, 0, 1};
@@ -90,16 +93,24 @@ void pose() {
     }
     // a real hand: in a zone, not holding it, nothing carried
     const leftgrip::Part in = leftgrip::hand_in();
-    if (in == leftgrip::Part::NONE || leftgrip::docked() != leftgrip::Part::NONE || reload::state_code() != 0) return;
-    g_row = row_of(in);
+    if (leftgrip::docked() != leftgrip::Part::NONE || reload::state_code() != 0) return;
     Vec3 centre{}, hand{};
-    float r = 0.0f;
-    if (g_row.empty() || !leftgrip::zone_place(g_row, centre, r) || r <= 0.001f || !leftgrip::real_work_hand(hand)) return;
+    float r = 0.0f, shape_depth = 0.0f;
+    // 2027-01-01 (RE8-369 / RE8-370, zonenear.h): a row with a grip animation zone (or with nodes) is read in that SHAPE, and a hand in
+    // an animation zone is on its way before it is in any grip zone. A row with neither: the sum below, as it always was.
+    const std::string shaped = leftgrip::real_work_hand(hand) ? zonenear::coming(row_of(in), hand, shape_depth, g_read_in) : std::string();
+    if (!shaped.empty()) g_row = shaped;
+    else {
+        if (in == leftgrip::Part::NONE) return;
+        g_row = row_of(in);
+        if (g_row.empty() || !leftgrip::zone_place(g_row, centre, r) || r <= 0.001f || !leftgrip::real_work_hand(hand)) return;
+        g_read_in = "ball";
+    }
     g_move = PREFIX + g_row;
     const auto v = puppet::track_view(g_move.c_str());
     if (!v.ok) { g_move.clear(); return; }               // no move for this row: nothing is done
     g_steps = std::max(1, v.steps);
-    g_depth = std::clamp(1.0f - length(hand - centre) / r, 0.0f, 1.0f);
+    g_depth = !shaped.empty() ? std::clamp(shape_depth, 0.0f, 1.0f) : std::clamp(1.0f - length(hand - centre) / r, 0.0f, 1.0f);
     g_frame = g_depth * (float)g_steps;
     g_spot = spot_of_row(g_row);
     g_live = !g_spot.empty();
@@ -135,11 +146,11 @@ bool live_move(std::string& move, std::string& spot, float& frame, int& steps) {
 }
 
 std::string state_json() {
-    char text[400];
+    char text[440];
     std::snprintf(text, sizeof text, ",\"near\":{\"row\":\"%s\",\"move\":\"%s\",\"depth\":%.3f,\"frame\":%.2f,\"wrote\":%s,\"shift\":[%.4f,%.4f,%.4f],"
-                  "\"turn_q\":[%.4f,%.4f,%.4f,%.4f],\"dir\":[%.3f,%.3f,%.3f]}",
+                  "\"turn_q\":[%.4f,%.4f,%.4f,%.4f],\"dir\":[%.3f,%.3f,%.3f],\"in\":\"%s\"}",
                   g_row.c_str(), g_move.c_str(), g_depth, g_frame, g_wrote ? "true" : "false", g_shift.x, g_shift.y, g_shift.z,
-                  g_turn.x, g_turn.y, g_turn.z, g_turn.w, g_dir.x, g_dir.y, g_dir.z);
+                  g_turn.x, g_turn.y, g_turn.z, g_turn.w, g_dir.x, g_dir.y, g_dir.z, g_read_in);
     return text;
 }
 

@@ -16,6 +16,7 @@
 #include "json_mini.h"
 #include "jointwriter.h"
 #include "approach.h"
+#include "zonenear.h"
 #include "fingerwall.h"
 #include "gunshapes.h"
 #include "shells.h"
@@ -310,7 +311,11 @@ bool target_now(Pose& out) {
             dir = scaled(dir, 1.0f / length(dir));
             // 2026-12-17 (b262): a hair inside the edge at frame 0, so leftgrip's "in the zone" (distance / radius <= 1)
             // never reads it as outside by rounding: the fingers then stay "ready at <zone>" all the way (the reader's catch)
-            out.p = out.p + rotate(gun.q, scaled(dir, r * (1.0f - step / steps) * EDGE_INSIDE));
+            // 2027-01-01 (RE8-369 / RE8-370, zonenear.h): a row with a grip animation zone (or nodes): from THAT shape's edge to its middle
+            Vec3 mid = c;
+            float edge = r;
+            if (zonenear::app_edge(g_said.zone, dir, mid, edge)) out.p = out.p + (mid - c);
+            out.p = out.p + rotate(gun.q, scaled(dir, edge * (1.0f - step / steps) * EDGE_INSIDE));
             Vec3 key_pos{};
             Quat key_rot{0, 0, 0, 1};
             if (tr.ok && track_hand(g_said.move.c_str(), step, key_pos, key_rot)) {
@@ -406,9 +411,9 @@ void write_state() {
     std::string zl;
     for (const auto& z : leftgrip::zones_now()) {
         char one[200];
-        std::snprintf(one, sizeof one, "%s{\"id\":\"%s\",\"w\":[%.5f,%.5f,%.5f],\"r\":%.4f,\"fitted\":%s}", zl.empty() ? "" : ",", z.key.c_str(),
+        std::snprintf(one, sizeof one, "%s{\"id\":\"%s\",\"w\":[%.5f,%.5f,%.5f],\"r\":%.4f,\"fitted\":%s", zl.empty() ? "" : ",", z.key.c_str(),
                       z.centre.x, z.centre.y, z.centre.z, z.r, z.fitted ? "true" : "false");
-        zl += one;
+        zl += one + zonenear::row_json(z) + "}";   // 2027-01-01: its nodes, its animation zone, where it stands on its part (zonenear.h)
     }
     out += ",\"zone\":\"" + (g_on ? g_said.zone : std::string()) + "\",\"zones\":[" + zl + "]";
     // 2026-12-09: the hand poses (handpose.h: where each hand is, the pose file in use) and FIRE (fireclip.h)

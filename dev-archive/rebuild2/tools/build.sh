@@ -30,8 +30,8 @@ echo "scans: clean"
 [ -f "$BUILD/CMakeCache.txt" ] || cmake -S "$HERE/native" -B "$BUILD" -G "Visual Studio 17 2022" -A x64 >/dev/null
 # 2026-12-29: an anonymous namespace in a header gives every file its own copy of what it declares (reloadparts.h: the magazine stayed drawn on the gun)
 if grep -lE "^[[:space:]]*namespace[[:space:]]*\{" "$HERE"/native/src/*.h; then echo "HEADER WITH AN ANONYMOUS NAMESPACE (above): give it a name"; exit 1; fi
-rm -f "$DLL" "$BUILD"/Release/{spinetest,spreadtest,pulltest,sidestest,sparetest,mathtest,optionstest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest}.exe   # a failed build must never leave an old DLL (or an old test) behind
-cmake --build "$BUILD" --config Release --parallel 4 --target visceral_re8 spinetest spreadtest pulltest sidestest sparetest mathtest optionstest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
+rm -f "$DLL" "$BUILD"/Release/{spinetest,spreadtest,pulltest,sidestest,sparetest,mathtest,optionstest,lighttest,medtest,journaltest,holstertest,cardnumstest,gunsoundstest,magroundstest,walltest,fingertest,breechtest,tablettest,gripruletest,shellruletest,magthrowtest,accuracytest,zoneshapetest}.exe   # a failed build must never leave an old DLL (or an old test) behind
+cmake --build "$BUILD" --config Release --parallel 4 --target visceral_re8 spinetest spreadtest pulltest sidestest sparetest mathtest optionstest lighttest medtest journaltest holstertest cardnumstest gunsoundstest magroundstest walltest fingertest breechtest tablettest gripruletest shellruletest magthrowtest accuracytest zoneshapetest --parallel 4 2>&1 | tee "$BUILD/last-build.log" | grep -E "warning|error|FAILED" || true
 [ -f "$DLL" ] || { echo "BUILD FAILED"; exit 1; }
 ls -l "$DLL"; sha256sum "$DLL"
 for e in reframework_plugin_required_version reframework_plugin_initialize; do
@@ -68,6 +68,8 @@ check medtest "MED / PUMP PARTS TEST FAILED"
 check journaltest "journaltest FAILED"
 # when a pistol's two-handed grip may be taken (RE8-285, RE8-287): the shipped src/griprules.h, no game
 check gripruletest "GRIP RULE TEST FAILED"
+# zones shaped with nodes, the grip animation zone (RE8-370, RE8-369): the shipped src/zoneshape.h and the lifted shape maths, no game
+check zoneshapetest "ZONE SHAPE TEST FAILED"
 # which hand holds the gun, which works on it, and the mirror (RE8-273, RE8-274): the shipped src/sidestable.h, no game
 check sidestest "SIDES TEST FAILED"
 # when a trigger pulled by an amount counts as pressed (RE8-210): the shipped src/pullmath.h, and src/xrmini.h against the real openxr.h, no game

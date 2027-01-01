@@ -15,8 +15,11 @@
 #pragma once
 #include "base.h"
 
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace vr8::zoneshape { struct Row; }   // zoneshape.h: a row's nodes and its grip animation zone (RE8-370, RE8-369)
 
 namespace vr8::leftgrip {
 
@@ -74,7 +77,10 @@ MO* ik_right();
 // 2026-12-06 (RE8-107 step 2c, Enhanced VR Presence's Grip zones tab): every zone of the gun in hand as measured at the last
 // pose(), by the Grip Zones window's row name ("part" = the slide, "slide-left", "mag", "mag-hc", "grip", "well"):
 // its middle in the world and its size. The app puts the held hand on one and lists them for picking in the picture.
-struct ZoneNow { std::string key; Vec3 centre{0, 0, 0}; float r = 0.0f; bool fitted = true; };
+// 2027-01-01 (RE8-370 / RE8-369, zonenear.h): and how it stands on the gun: the joint it hangs from (anchor), the gun's turn, its
+// offset as zones.json has it, whether that joint is a moving part's, its stretch, and its shapes (null = a plain sphere or stretched zone)
+struct ZoneNow { std::string key; Vec3 centre{0, 0, 0}; float r = 0.0f; bool fitted = true;
+                 Vec3 anchor{0, 0, 0}; Quat gq{0, 0, 0, 1}; Vec3 off{0, 0, 0}; bool onpart = false; float len = 0.0f; std::shared_ptr<const zoneshape::Row> shape; };
 const std::vector<ZoneNow>& zones_now();
 bool zone_place(const std::string& window_key, Vec3& centre, float& r);
 // 2026-12-26 (F-691, wall.cpp): how far the left palm (zone_hand: what the zones are measured from), moved back by `back`,
